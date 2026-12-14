@@ -8,22 +8,21 @@ import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/motion.dart';
 
 import 'ref_glyph.dart';
+import 'ref_hud_shapes.dart';
 import 'ref_hud_tokens.dart';
 
-/// 播放器控件的**三个层级**（P5-4 §3）。
+/// 播放器控件的**三个层级**（P5-4 §3，P5-4-R1 保留）。
 ///
-/// 层级决定表面材质、视觉尺寸与触觉语义，调用处不再自己挑颜色/尺寸：
-/// * [primary] —— 中央播放/暂停，最大、实色表面、形状随状态 morph；
-/// * [assist] —— 前后 10 秒，中等、弱一档表面；
-/// * [tool] —— 顶栏与底部工具键，最小、最弱表面。
+/// 层级只决定**尺寸与表面透明度**；轮廓一律来自 [PlayerHudShapes]，
+/// 因此三档控件是同一个家族的不同成员，而不是三套设计。
 enum PlayerHudLevel { primary, assist, tool }
 
 /// 播放器 HUD 统一图标按钮。
 ///
-/// 视觉尺寸与命中尺寸分离：任何层级的热区都不小于 [PlayerHudTokens.minHit]。
-/// 形状与按压几何来自 [ExpressiveIconButton]（`ExpressiveControlGeometry` +
-/// `MotionPressable`），这里只负责**层级 → 材质/尺寸/触觉**的映射，
-/// 保证全部常驻控件用同一套语汇（P5-4 §3.2）。
+/// * 视觉尺寸与命中尺寸分离：热区恒不小于 [PlayerHudTokens.minHit]；
+/// * 轮廓 = 家族根形状（cookie4Sided），按压收拢成 clover4Leaf；
+/// * 选中态（锁定）走**激活形状**（cookie7Sided）+ 更亮的表面，
+///   状态由真实业务字段驱动，不在这里猜。
 class PlayerHudIconButton extends StatelessWidget {
   const PlayerHudIconButton({
     super.key,
@@ -78,49 +77,66 @@ class PlayerHudIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
-    return ExpressiveIconButton(
-      label: label,
-      onPressed: onTap,
-      selected: selected,
-      visualSize: _visualSize,
-      iconSize: _iconSize,
-      foreground: PlayerHudTokens.hudForeground,
-      containerColor: _container,
-      hapticLevel: _haptic,
-      icon: AnimatedSwitcher(
-        duration: ExpressiveSpringProfile.durationFor(context),
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        transitionBuilder: (Widget child, Animation<double> a) {
-          final Widget faded = FadeTransition(opacity: a, child: child);
-          if (reduce) {
-            return faded;
-          }
-          return FadeTransition(
-            opacity: a,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.86, end: 1).animate(a),
-              child: child,
+    return SizedBox.square(
+      dimension: _visualSize,
+      child: PlayerHudShapeFrame(
+        rest: PlayerHudShapes.rest,
+        pressed: PlayerHudShapes.pressed,
+        stateTo: selected ? PlayerHudShapes.active : null,
+        stateT: selected ? 1 : 0,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            // 暗底与浅面同形，保证明亮画面上的对比（见 tokens.surfaceUnderlay）。
+            const ColoredBox(color: PlayerHudTokens.surfaceUnderlay),
+            ExpressiveIconButton(
+              key: const ValueKey<String>('hud-button'),
+              label: label,
+              onPressed: onTap,
+              selected: selected,
+              visualSize: _visualSize,
+              iconSize: _iconSize,
+              foreground: PlayerHudTokens.hudForeground,
+              containerColor: _container,
+              hapticLevel: _haptic,
+              icon: AnimatedSwitcher(
+                duration: ExpressiveSpringProfile.durationFor(context),
+                switchInCurve: AppMotion.enter,
+                switchOutCurve: AppMotion.exit,
+                transitionBuilder: (Widget child, Animation<double> a) {
+                  final Widget faded = FadeTransition(opacity: a, child: child);
+                  if (reduce) {
+                    return faded;
+                  }
+                  return FadeTransition(
+                    opacity: a,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.86, end: 1).animate(a),
+                      child: child,
+                    ),
+                  );
+                },
+                child: RefGlyphIcon(
+                  glyph,
+                  key: ValueKey<RefGlyph>(glyph),
+                  size: _iconSize,
+                ),
+              ),
             ),
-          );
-        },
-        child: RefGlyphIcon(
-          glyph,
-          key: ValueKey<RefGlyph>(glyph),
-          size: _iconSize,
+          ],
         ),
       ),
     );
   }
 }
 
-/// 中央主操作键：**形状随状态变化**（P5-4 §3.2）。
+/// 中央主操作键：**形状随真实播放状态变化**（P5-4-R1 §四）。
 ///
-/// 机制取自 BunPod `play_button.dart`：同一根弹簧驱动半径 ——
-/// 播放中 = 正圆，暂停 = 收窄超椭圆（[PlayerHudTokens.primaryPausedCorner]，
-/// 与 BunPod `pausedRadius = round * 0.42` 等价），按下另有
-/// `ExpressiveIconButton` 自己的收角几何。缓冲中在按钮内**交叉淡入**加载指示器，
-/// 但不改形状、也不阻断点击（用户仍可暂停）。
+/// 播放中 = 家族根形状（cookie4Sided），暂停 = 激活形状（cookie7Sided）；
+/// 按压时向 clover4Leaf 收拢。状态形变由 [ExpressiveMotionTier.standard]
+/// 驱动，按压由 [PlayerHudShapeFrame] 的 light 弹簧驱动，两者可叠加。
+///
+/// 缓冲中在按钮内**交叉淡入**加载指示器，但不改形状、也不阻断点击。
 class PlayerPlayButton extends StatelessWidget {
   const PlayerPlayButton({
     super.key,
@@ -133,11 +149,6 @@ class PlayerPlayButton extends StatelessWidget {
   final bool buffering;
   final VoidCallback onTap;
 
-  /// 形状真值表：播放 = 正圆，暂停 = 收窄超椭圆。
-  static double cornerFor(bool playing) => playing
-      ? PlayerHudTokens.primaryVisualSize / 2
-      : PlayerHudTokens.primaryPausedCorner;
-
   @override
   Widget build(BuildContext context) {
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
@@ -146,26 +157,34 @@ class PlayerPlayButton extends StatelessWidget {
       dimension: side,
       child: ExpressiveSpringValue(
         value: playing ? 0 : 1,
-        animateWhen: !reduce,
         tier: ExpressiveMotionTier.standard,
-        builder: (BuildContext context, double t) {
-          final double k = t.clamp(0.0, 1.0);
-          final double radius =
-              side / 2 + (PlayerHudTokens.primaryPausedCorner - side / 2) * k;
-          return ClipPath(
-            clipper: PlayerHudCornerClipper(radius),
-            child: ExpressiveIconButton(
-              label: playing ? '暂停' : '播放',
-              onPressed: onTap,
-              visualSize: side,
-              iconSize: PlayerHudTokens.primaryIconSize,
-              foreground: PlayerHudTokens.hudForeground,
-              containerColor: PlayerHudTokens.primarySurface,
-              hapticLevel: ExpressiveHapticLevel.press,
-              icon: _PlayGlyph(playing: playing, buffering: buffering, reduce: reduce),
-            ),
-          );
-        },
+        builder: (BuildContext context, double t) => PlayerHudShapeFrame(
+          rest: PlayerHudShapes.primaryRest(true),
+          stateTo: PlayerHudShapes.primaryRest(false),
+          stateT: t,
+          pressed: PlayerHudShapes.primaryPressed(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              // 与工具键同一层暗底：明亮画面上主键不能"消失"。
+              const ColoredBox(color: PlayerHudTokens.surfaceUnderlay),
+              ExpressiveIconButton(
+                label: playing ? '暂停' : '播放',
+                onPressed: onTap,
+                visualSize: side,
+                iconSize: PlayerHudTokens.primaryIconSize,
+                foreground: PlayerHudTokens.hudForeground,
+                containerColor: PlayerHudTokens.primarySurface,
+                hapticLevel: ExpressiveHapticLevel.press,
+                icon: _PlayGlyph(
+                  playing: playing,
+                  buffering: buffering,
+                  reduce: reduce,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -234,41 +253,56 @@ class _PlayGlyph extends StatelessWidget {
   }
 }
 
-/// 画面比例的**当前值**胶囊（P5-4 §3.2，唯一非圆形状，已登记）。
+/// 画面比例的**当前值**胶囊：家族里唯一的长条成员（pill 形状）。
+///
+/// P5-4-R1 起它与比例键**同一语义**（点一下切下一个比例），因此这里
+/// 不再是纯展示：`onTap` 为空时才是只读标签。
 class PlayerAspectPill extends StatelessWidget {
-  const PlayerAspectPill({super.key, required this.label});
+  const PlayerAspectPill({super.key, required this.label, this.onTap, this.semanticLabel});
 
   final String label;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     if (label.isEmpty) {
       return const SizedBox.shrink();
     }
-    return ExcludeSemantics(
-      child: Container(
-        margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(
-          horizontal: PlayerHudTokens.pillPaddingH,
-          vertical: 5,
+    final Widget pill = Container(
+      margin: const EdgeInsets.only(right: PlayerHudTokens.clusterInnerGap),
+      padding: const EdgeInsets.symmetric(
+        horizontal: PlayerHudTokens.pillPaddingH,
+        vertical: 5,
+      ),
+      constraints: const BoxConstraints(minHeight: PlayerHudTokens.pillHeight),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: PlayerHudTokens.pillSurface,
+        borderRadius: BorderRadius.circular(PlayerHudTokens.pillHeight / 2),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: PlayerHudTokens.hudForeground,
+          fontSize: PlayerHudTokens.timeFontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          height: 1.1,
+          decoration: TextDecoration.none,
         ),
-        constraints: const BoxConstraints(minHeight: PlayerHudTokens.pillHeight),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: PlayerHudTokens.pillSurface,
-          borderRadius: BorderRadius.circular(PlayerHudTokens.pillCorner),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: PlayerHudTokens.hudForeground,
-            fontSize: PlayerHudTokens.timeFontSize,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.2,
-            height: 1.1,
-            decoration: TextDecoration.none,
-          ),
-        ),
+      ),
+    );
+    if (onTap == null) {
+      return ExcludeSemantics(child: pill);
+    }
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ExcludeSemantics(child: pill),
       ),
     );
   }
@@ -276,8 +310,8 @@ class PlayerAspectPill extends StatelessWidget {
 
 /// 超椭圆近似的圆角裁剪（半径由弹簧逐帧给出）。
 ///
-/// 公开而非私有：测试要能读到「弹簧当前给出的半径」，否则只能靠截图比对，
-/// 那既不稳定也无法覆盖 Reduced Motion 的直接落位分支。
+/// 保留给「按半径表达」的场景（如面板内的小色块）；HUD 常驻控件自 P5-4-R1
+/// 起统一走 [PlayerHudShapeFrame] 的形状家族，不再用这个裁剪器。
 class PlayerHudCornerClipper extends CustomClipper<Path> {
   const PlayerHudCornerClipper(this.radius);
 

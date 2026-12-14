@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'dart:ui' show PathMetric;
+
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
+import 'package:m3_catvod/ui/expressive/expressive_shape.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_glyph.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_hud_buttons.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_hud_shapes.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_hud_tokens.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_palette.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_progress.dart';
@@ -174,33 +178,29 @@ void main() {
   });
 
   group('C PlayerPlayButton', () {
-    testWidgets('C1 播放态=圆、暂停态=收窄（弹簧终态）', (WidgetTester tester) async {
-      expect(
-        PlayerPlayButton.cornerFor(true),
-        PlayerHudTokens.primaryVisualSize / 2,
-      );
-      expect(
-        PlayerPlayButton.cornerFor(false),
-        PlayerHudTokens.primaryPausedCorner,
-      );
+    testWidgets('C1 播放态=家族根形状、暂停态=激活形状（弹簧终态）',
+        (WidgetTester tester) async {
+      // 形状真值表来自 Shape Family（不再用半径表达）。
+      expect(PlayerHudShapes.primaryRest(true), same(ExpressiveShapes.cookie4Sided));
+      expect(PlayerHudShapes.primaryRest(false), same(ExpressiveShapes.cookie7Sided));
+      final double restPerimeter = _shapePerimeter(ExpressiveShapes.cookie4Sided);
+      final double activePerimeter = _shapePerimeter(ExpressiveShapes.cookie7Sided);
+      expect((restPerimeter - activePerimeter).abs(), greaterThan(1));
 
       await tester.pumpWidget(
         _host(PlayerPlayButton(playing: false, onTap: () {})),
       );
       await tester.pump(const Duration(seconds: 1));
-      expect(_clipRadius(tester), closeTo(PlayerHudTokens.primaryPausedCorner, 0.6));
+      expect(_clipPerimeter(tester), closeTo(activePerimeter, 0.8));
 
       await tester.pumpWidget(
         _host(PlayerPlayButton(playing: true, onTap: () {})),
       );
       await tester.pump(const Duration(seconds: 1));
-      expect(
-        _clipRadius(tester),
-        closeTo(PlayerHudTokens.primaryVisualSize / 2, 0.6),
-      );
+      expect(_clipPerimeter(tester), closeTo(restPerimeter, 0.8));
     });
 
-    testWidgets('C2 Reduced Motion：不做半径动画，直接落终态', (WidgetTester tester) async {
+    testWidgets('C2 Reduced Motion：不做形状动画，直接落终态', (WidgetTester tester) async {
       await tester.pumpWidget(
         _host(
           PlayerPlayButton(playing: true, onTap: () {}),
@@ -209,8 +209,8 @@ void main() {
       );
       await tester.pump();
       expect(
-        _clipRadius(tester),
-        closeTo(PlayerHudTokens.primaryVisualSize / 2, 0.6),
+        _clipPerimeter(tester),
+        closeTo(_shapePerimeter(ExpressiveShapes.cookie4Sided), 0.8),
       );
     });
 
@@ -254,7 +254,8 @@ void main() {
   });
 
   group('D PlayerAspectPill', () {
-    testWidgets('D1 空标签不占位；有标签用 Token 表面与小圆角', (WidgetTester tester) async {
+    testWidgets('D1 空标签不占位；有标签用 Token 表面与长条圆角（家族一致）',
+        (WidgetTester tester) async {
       await tester.pumpWidget(_host(const PlayerAspectPill(label: '')));
       expect(find.byType(Container), findsNothing);
 
@@ -263,10 +264,38 @@ void main() {
       final Container box = tester.widget<Container>(find.byType(Container));
       final BoxDecoration deco = box.decoration! as BoxDecoration;
       expect(deco.color, PlayerHudTokens.pillSurface);
+      // P5-4-R1：胶囊不再用「小圆角矩形」，改为半高圆角的长条成员，
+      // 与家族里的曲边形状放到一起不打架。
       expect(
         (deco.borderRadius! as BorderRadius).topLeft.x,
-        PlayerHudTokens.pillCorner,
+        PlayerHudTokens.pillHeight / 2,
       );
+    });
+
+    testWidgets('D2 有 onTap 时可点并带语义；无 onTap 时是只读标签',
+        (WidgetTester tester) async {
+      int taps = 0;
+      await tester.pumpWidget(
+        _host(
+          PlayerAspectPill(
+            label: '16:9',
+            onTap: () => taps++,
+            semanticLabel: '画面比例 16:9，点按切换下一个',
+          ),
+        ),
+      );
+      await tester.tap(find.text('16:9'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(taps, 1);
+      expect(
+        find.bySemanticsLabel('画面比例 16:9，点按切换下一个'),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(_host(const PlayerAspectPill(label: '4:3')));
+      await tester.tap(find.text('4:3'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(taps, 1, reason: '只读标签不应吃掉点击');
     });
   });
 
@@ -505,9 +534,37 @@ void main() {
   });
 }
 
-double _clipRadius(WidgetTester tester) {
+/// 当前控件被裁出来的轮廓周长：形状不同则周长不同，用它断言「形状真的换了」，
+/// 比截图比对稳定，也不依赖某个具体裁切实现。
+double _clipPerimeter(WidgetTester tester) {
   final ClipPath clip = tester.widget<ClipPath>(find.byType(ClipPath).first);
-  return (clip.clipper! as PlayerHudCornerClipper).radius;
+  final Path path = clip.clipper!.getClip(
+    const Size(
+      PlayerHudTokens.primaryVisualSize,
+      PlayerHudTokens.primaryVisualSize,
+    ),
+  );
+  double total = 0;
+  for (final PathMetric metric in path.computeMetrics()) {
+    total += metric.length;
+  }
+  return total;
+}
+
+/// 形状本身的周长，作为期望值。
+double _shapePerimeter(ExpressivePolygon shape) {
+  final Path path = ExpressiveShapes.scaledPath(
+    shape,
+    const Size(
+      PlayerHudTokens.primaryVisualSize,
+      PlayerHudTokens.primaryVisualSize,
+    ),
+  );
+  double total = 0;
+  for (final PathMetric metric in path.computeMetrics()) {
+    total += metric.length;
+  }
+  return total;
 }
 
 

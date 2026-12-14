@@ -55,6 +55,7 @@ import 'package:m3_catvod/ui/player/player_palette.dart';
 import 'package:m3_catvod/ui/player/player_theme.dart';
 import 'package:m3_catvod/ui/player/player_watch_status.dart';
 import 'package:m3_catvod/ui/player/player_window.dart';
+import 'package:m3_catvod/ui/player/stage_v2/aspect_cycle.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_more_sheet.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_palette.dart';
 import 'package:m3_catvod/ui/player/player_layout_decision.dart';
@@ -76,7 +77,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../l10n/app_strings.dart';
-import 'panels/player_aspect_panel.dart';
 import 'panels/player_audio_panel.dart';
 import 'panels/player_episodes_panel.dart';
 import 'panels/player_panel.dart';

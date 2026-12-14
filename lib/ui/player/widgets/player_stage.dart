@@ -175,6 +175,9 @@ class PlayerStageState extends ConsumerState<PlayerStage>
   bool _ready = false;
   bool _showControls = true;
   bool _locked = false;
+
+  /// 比例正在下发/回读中：连点合并成一次，避免两次回读互相覆盖（P5-4-R1 §五.7）。
+  bool _aspectCycling = false;
   bool _boosting = false;
   bool _fullscreen = false;
 
@@ -1206,6 +1209,46 @@ class PlayerStageState extends ConsumerState<PlayerStage>
   /// 面板只负责收集点击，真正的能力仍走既有链路：
   /// 选集 → `_openLibrary()`；字幕/音轨 → 既有选择器；换源/刷新/重新解析
   /// → 页面注入的回调；画面比例与倍速 → 舞台自己的 `_setAspect`/`_setSpeed`。
+  /// 画面比例**即点即切**（P5-4-R1 §五，取代 P5-3-4 的面板入口）。
+  ///
+  /// 顺序来自真实业务枚举 `_aspectLabels`（自适应 → 16:9 → 4:3 → 充满 → 回自适应），
+  /// 每次点击都**先读当前生效值**再取下一个，因此快速连点不会错位；
+  /// 下发后必须回读确认（`_applyAspectMode`），确认不成立就保持原状态并如实记日志。
+  Future<void> _cycleAspect() async {
+    if (!mounted || _locked) {
+      // 锁定态不得通过任何入口改比例（与 HUD 锁定真值表一致）。
+      return;
+    }
+    if (_aspectCycling) {
+      // 连点合并成一次：正在下发时忽略重复触发，避免两次回读互相覆盖。
+      return;
+    }
+    _aspectCycling = true;
+    try {
+      final PlayerAspectMode current = _facade.aspectMode.value;
+      // 顺序只由 aspect_cycle.dart 定义一次（与胶囊标签一一对应）。
+      final PlayerAspectMode target = nextAspectMode(current);
+      final bool confirmed = await _applyAspectMode(target);
+      debugPrint(
+        'SOURCE_03_B player.aspectCycle from=${current.name} to=${target.name} '
+        'confirmed=$confirmed',
+      );
+    } finally {
+      _aspectCycling = false;
+    }
+  }
+
+  /// 下发比例并**回读**：只有 `aspectMode.value == 目标` 才返回 true。
+  Future<bool> _applyAspectMode(PlayerAspectMode mode) async {
+    await _setAspect(_indexOfAspect(mode));
+    final PlayerAspectMode got = _facade.aspectMode.value;
+    final bool confirmed = got == mode;
+    debugPrint(
+      'SOURCE_03_B player.aspect request=${mode.name} got=${got.name} confirmed=$confirmed',
+    );
+    return confirmed;
+  }
+
   Future<void> _openRefMore() async {
     if (!mounted) {
       return;
@@ -1217,16 +1260,10 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       summary: '低频功能都收在这里',
       semanticsLabel: '关闭更多设置',
       child: RefMoreSheet(
-        aspectLabel: _aspectLabels[_indexOfAspect(_facade.aspectMode.value)],
         speedLabel: '${s.playbackSpeed.toStringAsFixed(2)}x',
         qualitySummary: _qualitySummary(),
-        locked: _locked,
         hasEpisodes: true,
         hasLines: widget.onSwitchLine != null,
-        tracksSummary: s.isInitialized ? '音频 / 字幕可切换' : '尚未就绪',
-        subtitleSummary: (widget.subtitleCues?.isEmpty ?? true)
-            ? '无外挂字幕'
-            : '已加载字幕',
         onAction: (RefMoreAction a) => Navigator.of(context).pop(a),
       ),
     );
@@ -1238,8 +1275,6 @@ class PlayerStageState extends ConsumerState<PlayerStage>
         await _openLibrary();
       case RefMoreAction.quality:
         await _openQuality();
-      case RefMoreAction.aspect:
-        await _setAspect((_indexOfAspect(_facade.aspectMode.value) + 1) % _aspectLabels.length);
       case RefMoreAction.speed:
         final List<double> speeds = <double>[0.5, 0.75, 1, 1.25, 1.5, 2, 3];
         final double now = _facade.snapshot.value.playbackSpeed;
@@ -1251,12 +1286,6 @@ class PlayerStageState extends ConsumerState<PlayerStage>
         widget.onRefreshSession?.call();
       case RefMoreAction.reparse:
         widget.onReparse?.call();
-      case RefMoreAction.subtitle:
-        await _openSubtitlePicker();
-      case RefMoreAction.audio:
-        await _openTracks();
-      case RefMoreAction.lock:
-        _toggleLock();
     }
   }
 
@@ -1421,9 +1450,8 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       onSubtitle: () => unawaited(_openSubtitlePicker()),
       onAudio: () => unawaited(_openTracks()),
       onSettings: () => unawaited(_openRefMore()),
-      onDisplayMode: () => unawaited(
-        _setAspect((_indexOfAspect(mode) + 1) % _aspectLabels.length),
-      ),
+      aspectLabel: _aspectLabels[_indexOfAspect(mode)],
+      onAspect: () => unawaited(_cycleAspect()),
       onTapSurface: () {
         // P8.5 §3.3：锁定（隐藏其余控制）时，触摸**只负责唤醒**，不做切换，
         // 否则用户点一下又把控件藏起来，等于把自己锁死。
@@ -2372,13 +2400,6 @@ class PlayerStageState extends ConsumerState<PlayerStage>
         setState(() => _seekPreview = null);
       }
     });
-  }
-
-  /// 比例循环切换（顶栏胶囊用）：自适应 → 16:9 → 4:3 → 充满 → 自适应。
-  void _cycleAspect() {
-    final int next =
-        (_indexOfAspect(_facade.aspectMode.value) + 1) % _aspectLabels.length;
-    _setAspect(next);
   }
 }
 

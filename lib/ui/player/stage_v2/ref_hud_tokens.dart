@@ -13,7 +13,11 @@ import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 /// * 视觉尺寸与命中尺寸分开：[minHit] 恒为 48dp，视觉尺寸可以更小。
 abstract final class PlayerHudTokens {
   // ── 形状 ────────────────────────────────────────────────────────────────
-  /// 主操作键（播放）：播放态是正圆。
+  // 控件的**轮廓**不在这里：P5-4-R1 起统一由 `ref_hud_shapes.dart` 的
+  // `PlayerHudShapes`（cookie4Sided → clover4Leaf 按压 / cookie7Sided 状态）
+  // 提供，这里只保留「承载文字的长条」与「按压收角」两个仍然按**半径**表达的项。
+
+  /// 主操作键（播放）旧半径档：保留给 `ExpressiveIconButton` 的内部收角参考。
   static const double primaryRestCorner = ExpressiveTokens.cornerFull;
 
   /// 主操作键暂停态：收窄的超椭圆（BunPod `pausedRadius = round * 0.42` 的等价档位）。
@@ -83,6 +87,13 @@ abstract final class PlayerHudTokens {
   /// 工具键表面（最弱）。
   static const Color toolSurface = Color(0x1AFFFFFF);
 
+  /// 底面暗色：先铺一层极淡的黑，再叠半透明白。
+  ///
+  /// 单靠 `0x??FFFFFF` 在明亮画面（雪景、白墙、字幕背景）上会「消失」——
+  /// 真机暂停帧里中央键一度看不见就是这个原因。叠一层暗底后，
+  /// 亮画面有对比、暗画面也不显脏，仍是同一套半透明材质。
+  static const Color surfaceUnderlay = Color(0x40000000);
+
   /// 画面比例胶囊表面。
   static const Color pillSurface = Color(0x33FFFFFF);
 
@@ -92,11 +103,33 @@ abstract final class PlayerHudTokens {
   static const Color progressThumbHalo = Color(0x66000000);
 
   // ── 间距 ────────────────────────────────────────────────────────────────
-  /// 中央 transport 三个控件之间的间距。
-  static const double transportGap = 34;
+  /// 中央控制簇：主键与两侧辅助键之间的间距（BunPod `_heroGap = 8`）。
+  static const double clusterHeroGap = 8;
+
+  /// 中央控制簇：辅助键之间的间距（BunPod `_innerGap = 6`）。
+  ///
+  /// 两个值一起把「三个散开的圆」收成一簇 —— 只借 BunPod 的**组合机制**，
+  /// 不为了凑 2×2 添加空按钮（MAZHA 中央只有 −10 / 播放 / +10 三键）。
+  static const double clusterInnerGap = 6;
 
   /// 进度行左右与时间文字的间距。
   static const double progressRowGap = 10;
+
+  // ── 波形反馈（P5-4-R1 §三.3） ────────────────────────────────────────────
+  /// 拖动期波浪幅度上限（dp）。**只在拖动时存在**，静止恒为 0。
+  static const double progressWaveAmplitude = 3;
+
+  /// 波浪波长（dp）：一个完整起伏占多宽。
+  static const double progressWaveWavelength = 18;
+
+  /// 波浪推进周期：一次完整波形推进的时间（拖动中循环，松手即停）。
+  static const Duration progressWavePeriod = Duration(milliseconds: 620);
+
+  /// 松手后波形回落时长（与弹簧同量级，避免「啪」地一下消失）。
+  static const Duration progressWaveRelease = Duration(milliseconds: 220);
+
+  /// 进度拇指直径（形状取自 Shape Family 的 cookie4Sided）。
+  static const double progressThumbSize = 12;
 
   // ── 动效 ────────────────────────────────────────────────────────────────
   /// 缓冲态交叉淡入（与 BunPod play_button 的 200ms 一致）。

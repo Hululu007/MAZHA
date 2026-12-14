@@ -168,3 +168,50 @@
 - 不伪造缓冲、进度、预览帧、Logo；
 - 不升级 Flutter SDK 或既有依赖；
 - 不把 HUD 改成浅色玻璃（控制层保持深色）。
+
+---
+
+## 11. R1 修订（P5-4-R1）
+
+### 11.1 形状家族（取代「半径 morph」）
+
+| 成员 | 图形 | 用在哪 | 说明 |
+|---|---|---|---|
+| `PlayerHudShapes.rest` | `cookie4Sided` | 全部常驻按钮的静息态 | **家族根形状**，主/辅/工具只差尺寸与表面透明度 |
+| `PlayerHudShapes.pressed` | `clover4Leaf` | 任意按钮按下 | 比静息更紧，表达"压下去" |
+| `PlayerHudShapes.active` | `cookie7Sided` | 播放键暂停态、锁定键选中 | 只有**真有二态**的控件才用第三枚 |
+| `PlayerHudShapes.pill` | `pill` | 画面比例胶囊 | 唯一长条成员，圆角取半高 |
+
+层级（尺寸 | 表面透明度 | 图标）：
+
+| 层级 | 视觉尺寸 | 图标 | 表面 | 触觉 |
+|---|---|---|---|---|
+| `primary`（播放/暂停） | 52 | 36 | `primarySurface 0x33FFFFFF` | `press` |
+| `assist`（±10s） | 44 | 24 | `assistSurface 0x24FFFFFF` | `selection` |
+| `tool`（关闭/比例/设置/锁定/字幕/音轨） | 40（常规 48） | 22 | `toolSurface 0x1AFFFFFF` | `selection`（选中 `toggle`） |
+
+热区恒 `minTapTarget = 48`；形状变化必须由**真实状态**驱动（暂停/选中/按下），不做装饰性 morph。
+
+### 11.2 簇间距
+
+- 中央簇：主键与辅助键 `clusterHeroGap = 8`，辅助键之间 `clusterInnerGap = 6`（BunPod `_heroGap/_innerGap`）。
+- 比例胶囊右边距 `clusterInnerGap`，与工具键同簇。
+
+### 11.3 进度条三段 + 拖动波形
+
+- 绘制顺序：轨道（`progressTrack`）→ 缓冲（`progressBuffered`）→ 已播（`palette.primary → tertiary` 渐变）→ 拇指（家族形状）。
+- 波形：**只在拖动时存在**。`amplitude = progressWaveAmplitude(3) × grab`，`wavelength 18`，`period 620ms`，`amplitude ≤ 0.02` 不画；松手 `stop + value = 0`。
+- 静止态不挂 `AnimatedBuilder`（零订阅、零 ticker）。
+- 拇指：`PlayerHudShapes.pathOf(rest, Size(progressThumbSize))` + 内圈小圆，与按钮同族。
+
+### 11.4 画面比例 = 即点即切（取代面板）
+
+- 交互：点胶囊或点比例键 → 立刻切到**下一个**模式；顺序 `自适应 → 16:9 → 4:3 → 充满 → 自适应`（`aspect_cycle.dart`）。
+- 禁止：弹抽屉/菜单/底部面板；只改标签不改画面；锁定态放行。
+- 反馈：胶囊标签实时跟随 `facade.aspectMode`；失败时保持原状态并如实记录（`player.p52/p129` 口径仍适用于其它面板）。
+- 语义：胶囊 `Semantics(button: true)`，标签「画面比例 {当前}，点按切换下一个」；比例键「切换画面比例（当前 {当前}）」。
+
+### 11.5 时间文字
+
+- 已播：`timeFontSize 11`，拖动时 `timeFontSizeActive 12 / w600`；剩余：`hudForegroundMuted`；两者均 `tabularFigures`。
+- 不引入第三方字体（离线/中文/体积原因，见 mapping 文档 §5）。

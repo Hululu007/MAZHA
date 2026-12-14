@@ -148,3 +148,19 @@ Select-String -Path C:\Users\Administrator\AppData\Local\Pub\Cache\hosted\pub.de
 # MAZHA
 Select-String -Path lib\ui\player\stage_v2\ref_progress.dart -Pattern "height: 28|_BarPainter|_hapticFor"
 ```
+
+---
+
+## 附录 R1（P5-4-R1 修订，取代本文早期「不采用」结论）
+
+P5-4 首轮把 clover/cookie 形状、2×2 控制簇、Wave Amplitude 判为「不采用」，理由是当时的任务书禁止「用波浪冒充进度」并把品牌形状视为皮肤。P5-4-R1 重新划界后，结论改动如下（完整依据见 `docs/player/P5_4_R1_SHAPE_AND_ASPECT_MAPPING.md`）：
+
+| 机制 | P5-4 首轮 | R1 修订 | 依据 |
+|---|---|---|---|
+| clover4Leaf / cookie7Sided | 不采用（视为品牌皮肤） | **采用设计机制**：一族共享静息形状、按压换紧一档、只有真有二态的键换第三枚 | BunPod `shape_values.dart` 的 `cover/coverFocused/coverBorder(t)`；`play_button.dart` 的 radius 三段；`morphing_shape_badge.dart` 的 from→to + restBetween |
+| 2×2 控制簇 | 不采用（怕照搬布局） | **采用簇语义与间距**（`_heroGap 8` / `_innerGap 6`），不搬 2×2 的具体功能格 | BunPod `player_controls.dart` |
+| Wave Amplitude | 不采用（怕冒充进度） | **采用，但只做拖动反馈**：`amplitude = 3 * grab`，松手归零、停表 | BunPod `player_progress.dart` 的 `amplitude: 3 * (1 - grab)` 与 `strokeWidth: 4 + 2 * grab` |
+| motor | 不采用（怕重复依赖） | **本来就在用**（`motor: ^1.1.0`，MIT，P3-2 起），`ExpressiveSpringProfile` 已把 BunPod 同款预设登记成档位 | `pubspec.yaml`、`motor-1.1.0/LICENSE`、`expressive_spring_profile.dart` 档位表 |
+| GoogleFonts | 不采用（一句话带过） | **仍不采用，但给出可比证据**：离线静默回退、Unbounded 无 CJK、APK 体积、与既有字阶并行 | `grep google_fonts lib/` = 0；`FontFeature.tabularFigures` 全仓 30+ 处（含 `ref_player_stage.dart:675/691`）；`theme/app_theme.dart:60` |
+
+仍然成立的「不采用」：2×2 里 BunPod 专属的下载/收藏格（MAZHA 无此业务，不得为空按钮凑格）；`RoundedSuperellipseBorder` 类型（`material_ui` 未导出，改用 `ExpressiveShapes` 的 M3 形状 + `clipperOf`）；逐集大号 Unbounded 时间码（见上）。

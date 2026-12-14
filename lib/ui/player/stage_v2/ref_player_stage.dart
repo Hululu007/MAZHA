@@ -425,13 +425,16 @@ class _Controls extends StatelessWidget {
                         onTap: onBack,
                       ),
                       const Spacer(),
-                      // P5-3-4-α-UI §5.2：右上角不再是「切一下」的屏幕按钮，
-                      // 而是画面比例入口 —— 先把**当前真实比例**写出来，
-                      // 点开才是完整的比例面板（面板里勾选同样来自真实状态）。
-                      PlayerAspectPill(label: aspectLabel),
+                      // P5-4-R1 §五：比例入口**即点即切**——胶囊与比例键同一语义，
+                      // 都不再打开任何面板；胶囊同时就是「当前真实比例」的读数。
+                      PlayerAspectPill(
+                        label: aspectLabel,
+                        onTap: onAspect,
+                        semanticLabel: '画面比例 $aspectLabel，点按切换下一个',
+                      ),
                       PlayerHudIconButton(
                         glyph: RefGlyph.aspect,
-                        label: '画面比例 · $aspectLabel',
+                        label: '切换画面比例（当前 $aspectLabel）',
                         onTap: onAspect,
                       ),
                       PlayerHudIconButton(
@@ -443,7 +446,9 @@ class _Controls extends StatelessWidget {
                   ),
                 ),
               ),
-            // 中央：-15 / 播放暂停 / +15（只有这三个）。锁定态整排隐藏。
+            // 中央：−10 / 播放暂停 / +10（只有这三个）。
+            // P5-4-R1 §三.2：只借 BunPod 控制簇的**组合机制**（heroGap 8 / 等大格子），
+            // 不为凑 2×2 添加空按钮；锁定态整排隐藏。
             if (chrome.transport)
               Center(
                 child: Row(
@@ -455,7 +460,7 @@ class _Controls extends StatelessWidget {
                       level: PlayerHudLevel.assist,
                       onTap: () => onSeekBy(-10),
                     ),
-                    const SizedBox(width: PlayerHudTokens.transportGap),
+                    const SizedBox(width: PlayerHudTokens.clusterHeroGap),
                     ValueListenableBuilder<PlayerSnapshot>(
                       valueListenable: snapshot,
                       builder: (BuildContext context, PlayerSnapshot snap, Widget? _) =>
@@ -465,7 +470,7 @@ class _Controls extends StatelessWidget {
                             onTap: onPlayPause,
                           ),
                     ),
-                    const SizedBox(width: PlayerHudTokens.transportGap),
+                    const SizedBox(width: PlayerHudTokens.clusterHeroGap),
                     PlayerHudIconButton(
                       glyph: RefGlyph.forward10,
                       label: '前进 10 秒',

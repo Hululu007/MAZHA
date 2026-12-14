@@ -420,7 +420,9 @@ void main() {
     test('C4 比例入口只在右上角接线一次，音轨入口只在右下角接线一次', () {
       final String stage = _source('lib/ui/player/widgets/player_stage.dart');
       int count(String needle) => needle.allMatches(stage).length;
-      expect(count('showPlayerAspectPanel('), 1);
+      // P5-4-R1 §五：比例入口**即点即切**，舞台内不再出现面板调用。
+      expect(count('showPlayerAspectPanel('), 0);
+      expect(count('onAspect: () => unawaited(_cycleAspect())'), 1);
       expect(count('showPlayerAudioPanel('), 1);
       expect(count('showPlayerSubtitlePanel('), 1);
       expect(
