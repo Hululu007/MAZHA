@@ -335,16 +335,23 @@ void main() {
     ) async {
       // 形状变形在私有 widget 里，行为层面无法单独挂载；这里守住真实机制：
       // 中央键必须是 Spring 形状变形 + 尊重 Reduced Motion，不是简单换图标。
+      // P5-4：中央键被抽成 PlayerPlayButton，形状弹簧与 Reduced Motion 的
+      // 真值就在 ref_hud_buttons 里；stage 只负责把它放到中央。
       final String stage = _source('lib/ui/player/stage_v2/ref_player_stage.dart');
-      expect(stage.contains('_PlayPauseMorph'), isTrue);
-      expect(stage.contains('_RoundedClipper'), isTrue);
-      expect(stage.contains('ExpressiveSpringValue('), isTrue);
-      expect(stage.contains('ExpressiveSpringProfile.reduceMotionOf(context)'), isTrue);
-      expect(
-        stage.contains('Icons.play_arrow_rounded'),
-        isFalse,
-        reason: '中央键不得退化为「换图标」实现',
-      );
+      final String hud =
+          _source('lib/ui/player/stage_v2/ref_hud_buttons.dart');
+      expect(stage.contains('PlayerPlayButton('), isTrue);
+      expect(hud.contains('class PlayerPlayButton'), isTrue);
+      expect(hud.contains('PlayerHudCornerClipper'), isTrue);
+      expect(hud.contains('ExpressiveSpringValue('), isTrue);
+      expect(hud.contains('ExpressiveSpringProfile.reduceMotionOf(context)'), isTrue);
+      for (final String src in <String>[stage, hud]) {
+        expect(
+          src.contains('Icons.play_arrow_rounded'),
+          isFalse,
+          reason: '中央键不得退化为「换图标」实现',
+        );
+      }
     });
   });
 

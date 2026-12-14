@@ -172,13 +172,30 @@ void main() {
         DartCodeView.parse('ref_player_stage.dart', stage);
     // P5-1：按压几何收进 ExpressiveIconButton（来自 ExpressiveControlGeometry），
     // 播放器不再自己写 16 / 12 / 14 的收角字面量。
+    // P5-4：按钮层被抽到 ref_hud_buttons（stage 只引用它）。几何来源必须
+    // 仍是 ExpressiveIconButton，两个文件都不许出现 pressedRadius 字面量。
+    final String hudButtons = File(
+      'lib/ui/player/stage_v2/ref_hud_buttons.dart',
+    ).readAsStringSync();
+    final DartCodeView hudView =
+        DartCodeView.parse('ref_hud_buttons.dart', hudButtons);
     expect(
-      stageView.importLines('ui/expressive/expressive_icon_button.dart'),
+      hudView.importLines('ui/expressive/expressive_icon_button.dart'),
       isNotEmpty,
     );
-    expect(stageView.calls('ExpressiveIconButton'), isNotEmpty);
+    expect(hudView.calls('ExpressiveIconButton'), isNotEmpty);
+    expect(
+      stageView.calls('PlayerHudIconButton'),
+      isNotEmpty,
+      reason: 'stage 只能通过 HUD 按钮层拼控件',
+    );
     expect(
       stageView.regexp(RegExp(r'pressedRadius\s*:')),
+      isEmpty,
+      reason: '按压收角只能来自 ExpressiveControlGeometry',
+    );
+    expect(
+      hudView.regexp(RegExp(r'pressedRadius\s*:')),
       isEmpty,
       reason: '按压收角只能来自 ExpressiveControlGeometry',
     );

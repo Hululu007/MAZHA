@@ -72,7 +72,8 @@ Widget _stage() {
     onSubtitle: () {},
     onAudio: () {},
     onSettings: () {},
-    onDisplayMode: () {},
+    onAspect: () {},
+    aspectLabel: '16:9',
     onTapSurface: () {},
   );
 }
@@ -422,12 +423,18 @@ void main() {
     String read(String path) => File(path).readAsStringSync();
 
     test('播放器层不得再写死动效毫秒或用旧档位常量做形变时长', () {
+      // P5-4：HUD 的形状/图标/按钮拆到 ref_hud_buttons 一层，守卫跟着覆盖
+      // 这个新文件——「播放器层」= stage + hud 组件，两者都不得写死毫秒。
       final String src = read('lib/ui/player/stage_v2/ref_player_stage.dart');
-      expect(src.contains('Duration(milliseconds: 180)'), isFalse);
-      expect(src.contains('ExpressiveTokens.durationFast'), isFalse);
-      expect(src.contains('ExpressiveSpringProfile.durationFor('), isTrue);
-      expect(src.contains('AppMotion.enter'), isTrue);
-      expect(src.contains('AppMotion.exit'), isTrue);
+      final String hud = read('lib/ui/player/stage_v2/ref_hud_buttons.dart');
+      for (final String file in <String>[src, hud]) {
+        expect(file.contains('Duration(milliseconds: 180)'), isFalse);
+        expect(file.contains('ExpressiveTokens.durationFast'), isFalse);
+      }
+      final String both = '$src\n$hud';
+      expect(both.contains('ExpressiveSpringProfile.durationFor('), isTrue);
+      expect(both.contains('AppMotion.enter'), isTrue);
+      expect(both.contains('AppMotion.exit'), isTrue);
     });
 
     test('进度条触觉只能走 ExpressiveHaptics.play', () {

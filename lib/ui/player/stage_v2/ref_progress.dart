@@ -4,6 +4,7 @@ import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ref_hud_tokens.dart';
 import 'ref_palette.dart';
 
 /// 参考播放器的时间轴。
@@ -11,7 +12,7 @@ import 'ref_palette.dart';
 /// 视觉（对齐 `ref_016.png` 量到的比例）：
 /// - 轨道高 3dp、两端圆角，未播放部分是 22% 白；
 /// - 已播放部分是 [PlayerPalette] 的 primary→tertiary 渐变（M3 Expressive）；
-/// - 命中高度 28dp，不改动视觉高度。
+/// - 命中高度 48dp（P5-4：由 28dp 提升到 `PlayerHudTokens.progressHitHeight`），视觉高度不变。
 ///
 /// 交互（取 Bunpod `PlayerProgress` 的机制，但不搬它的视觉）：
 /// - **grab 弹簧**：按下/拖动时 `grab` 由 [ExpressiveSprings.press] 弹到 1，
@@ -162,21 +163,23 @@ class _RefProgressBarState extends State<RefProgressBar> {
                 }
               : null,
           child: SizedBox(
-            height: 28,
+            height: PlayerHudTokens.progressHitHeight,
             child: Center(
               child: ExpressiveSpringValue(
                 value: _dragging ? 1 : 0,
                 animateWhen: widget.enabled,
                 builder: (BuildContext context, double grab) {
-                  return SizedBox(
-                    height: 14,
-                    child: CustomPaint(
-                      size: Size(width, 14),
-                      painter: _BarPainter(
-                        fraction: fraction,
-                        bufferedFraction: bufferedFraction,
-                        palette: widget.palette,
-                        grab: grab.clamp(0.0, 1.0),
+                  return RepaintBoundary(
+                    child: SizedBox(
+                      height: PlayerHudTokens.progressCanvasHeight,
+                      child: CustomPaint(
+                        size: Size(width, PlayerHudTokens.progressCanvasHeight),
+                        painter: PlayerProgressPainter(
+                          fraction: fraction,
+                          bufferedFraction: bufferedFraction,
+                          palette: widget.palette,
+                          grab: grab.clamp(0.0, 1.0),
+                        ),
                       ),
                     ),
                   );
@@ -190,8 +193,9 @@ class _RefProgressBarState extends State<RefProgressBar> {
   }
 }
 
-class _BarPainter extends CustomPainter {
-  _BarPainter({
+/// 进度条画笔（公开：测试要能验证三段各自的真实输入值）。
+class PlayerProgressPainter extends CustomPainter {
+  PlayerProgressPainter({
     required this.fraction,
     required this.bufferedFraction,
     required this.palette,
@@ -207,9 +211,9 @@ class _BarPainter extends CustomPainter {
   /// 0 = 静止细条，1 = 抓紧加粗（弹簧驱动）。
   final double grab;
 
-  static const double _trackHeight = 3;
-  static const double _grabTrackHeight = 6;
-  static const double _thumbRadius = 6;
+  static const double _trackHeight = PlayerHudTokens.progressTrackHeight;
+  static const double _grabTrackHeight = PlayerHudTokens.progressGrabTrackHeight;
+  static const double _thumbRadius = PlayerHudTokens.progressThumbRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -220,7 +224,7 @@ class _BarPainter extends CustomPainter {
     final Rect track = Rect.fromLTWH(0, cy - r, w, h);
     canvas.drawRRect(
       RRect.fromRectAndRadius(track, Radius.circular(r)),
-      Paint()..color = const Color(0x38FFFFFF),
+      Paint()..color = PlayerHudTokens.progressTrack,
     );
 
     final double fw = (w * fraction).clamp(0.0, w);
@@ -230,7 +234,7 @@ class _BarPainter extends CustomPainter {
       final Rect buffered = Rect.fromLTWH(fw, cy - r, bw - fw, h);
       canvas.drawRRect(
         RRect.fromRectAndRadius(buffered, Radius.circular(r)),
-        Paint()..color = const Color(0x5CFFFFFF),
+        Paint()..color = PlayerHudTokens.progressBuffered,
       );
     }
     if (fw > 0.5) {
@@ -245,14 +249,22 @@ class _BarPainter extends CustomPainter {
     if (grab > 0.02) {
       final Offset c = Offset(fw, cy);
       final double scale = grab.clamp(0.0, 1.0);
-      canvas.drawCircle(c, (_thumbRadius + 2) * scale, Paint()..color = const Color(0x66000000));
+      canvas.drawCircle(
+        c,
+        (_thumbRadius + PlayerHudTokens.progressThumbHaloExtra) * scale,
+        Paint()..color = PlayerHudTokens.progressThumbHalo,
+      );
       canvas.drawCircle(c, _thumbRadius * scale, Paint()..color = palette.primary);
-      canvas.drawCircle(c, (_thumbRadius - 3) * scale, Paint()..color = palette.onPrimary);
+      canvas.drawCircle(
+        c,
+        (_thumbRadius - PlayerHudTokens.progressThumbInnerInset) * scale,
+        Paint()..color = palette.onPrimary,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(_BarPainter old) =>
+  bool shouldRepaint(PlayerProgressPainter old) =>
       old.fraction != fraction ||
       old.bufferedFraction != bufferedFraction ||
       old.grab != grab ||

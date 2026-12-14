@@ -295,15 +295,23 @@ void main() {
       'lib/ui/player/stage_v2/ref_player_stage.dart',
     ).readAsStringSync();
 
-    expect(stage.contains('expressive_icon_button.dart'), isTrue);
+    // P5-4：HUD 按钮收敛到 ref_hud_buttons 这一层，几何来源仍必须是
+    // ExpressiveIconButton（= ExpressiveControlGeometry），只是隔了一层。
+    final String hudButtons = File(
+      'lib/ui/player/stage_v2/ref_hud_buttons.dart',
+    ).readAsStringSync();
+    expect(hudButtons.contains('expressive_icon_button.dart'), isTrue);
+    expect(stage.contains("import 'ref_hud_buttons.dart';"), isTrue);
     // 旧实现里这三处是页面自写的几何，迁到 ExpressiveIconButton 后必须消失。
-    expect(stage.contains('pressedRadius: 12'), isFalse);
-    expect(stage.contains('pressedRadius: 16'), isFalse);
-    expect(
-      RegExp(r'restRadius:\s*\d+(\.\d+)?\s*,').hasMatch(stage),
-      isFalse,
-      reason: '图标按钮的圆角只能来自 ExpressiveControlGeometry',
-    );
+    for (final String src in <String>[stage, hudButtons]) {
+      expect(src.contains('pressedRadius: 12'), isFalse);
+      expect(src.contains('pressedRadius: 16'), isFalse);
+      expect(
+        RegExp(r'restRadius:\s*\d+(\.\d+)?\s*,').hasMatch(src),
+        isFalse,
+        reason: '图标按钮的圆角只能来自 ExpressiveControlGeometry',
+      );
+    }
   });
 
   test('反向：图标按钮的几何只有一处来源（本文件不得再出现字面量）', () {

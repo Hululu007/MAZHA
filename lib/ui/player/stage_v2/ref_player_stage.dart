@@ -1,18 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:m3_catvod/diag/diag_log.dart';
-
-
-import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
-import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart';
-import 'package:m3_catvod/ui/expressive/expressive_spring.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
-import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
-import 'package:m3_catvod/ui/motion.dart';
 
 import '../controller/player_snapshot.dart';
 import 'ref_glyph.dart';
+import 'ref_hud_buttons.dart';
+import 'ref_hud_tokens.dart';
 import 'ref_mirror.dart';
 import 'ref_palette.dart';
 import 'scrub_preview.dart';
@@ -377,6 +371,8 @@ class _Controls extends StatelessWidget {
     final MediaQueryData mq = MediaQuery.of(context);
     final EdgeInsets safe = mq.padding;
     final RefHudChrome chrome = RefHudChrome(visible: visible, locked: locked);
+    // 拖动中：当前时间升一级、剩余时间保持次要层级（P5-4 §4）。
+    final bool scrubbing = preview != null;
 
     return IgnorePointer(
       // 控件隐藏时必须同时「看不见」和「点不到」；锁定态另有锁屏层负责拦截。
@@ -423,18 +419,22 @@ class _Controls extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(8, 6 + safe.top, 8, 0),
                   child: Row(
                     children: <Widget>[
-                      _IconButton(glyph: RefGlyph.close, label: '退出', onTap: onBack),
+                      PlayerHudIconButton(
+                        glyph: RefGlyph.close,
+                        label: '退出',
+                        onTap: onBack,
+                      ),
                       const Spacer(),
                       // P5-3-4-α-UI §5.2：右上角不再是「切一下」的屏幕按钮，
                       // 而是画面比例入口 —— 先把**当前真实比例**写出来，
                       // 点开才是完整的比例面板（面板里勾选同样来自真实状态）。
-                      _AspectPill(label: aspectLabel),
-                      _IconButton(
+                      PlayerAspectPill(label: aspectLabel),
+                      PlayerHudIconButton(
                         glyph: RefGlyph.aspect,
                         label: '画面比例 · $aspectLabel',
                         onTap: onAspect,
                       ),
-                      _IconButton(
+                      PlayerHudIconButton(
                         glyph: RefGlyph.settings,
                         label: '更多设置',
                         onTap: onSettings,
@@ -449,23 +449,27 @@ class _Controls extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    _IconButton(
+                    PlayerHudIconButton(
                       glyph: RefGlyph.replay10,
-                      size: 32,
                       label: '后退 10 秒',
+                      level: PlayerHudLevel.assist,
                       onTap: () => onSeekBy(-10),
                     ),
-                    const SizedBox(width: 34),
+                    const SizedBox(width: PlayerHudTokens.transportGap),
                     ValueListenableBuilder<PlayerSnapshot>(
                       valueListenable: snapshot,
                       builder: (BuildContext context, PlayerSnapshot snap, Widget? _) =>
-                          _PlayPauseMorph(playing: snap.isPlaying, onTap: onPlayPause),
+                          PlayerPlayButton(
+                            playing: snap.isPlaying,
+                            buffering: snap.isBuffering,
+                            onTap: onPlayPause,
+                          ),
                     ),
-                    const SizedBox(width: 34),
-                    _IconButton(
+                    const SizedBox(width: PlayerHudTokens.transportGap),
+                    PlayerHudIconButton(
                       glyph: RefGlyph.forward10,
-                      size: 32,
                       label: '前进 10 秒',
+                      level: PlayerHudLevel.assist,
                       onTap: () => onSeekBy(10),
                     ),
                   ],
@@ -513,8 +517,11 @@ class _Controls extends StatelessWidget {
                                   children: <Widget>[
                                     Row(
                               children: <Widget>[
-                                Text(_fmt((preview ?? snap.position)), style: _timeStyle),
-                                const SizedBox(width: 10),
+                                Text(
+                                  _fmt((preview ?? snap.position)),
+                                  style: scrubbing ? _timeStyleActive : _timeStyle,
+                                ),
+                                const SizedBox(width: PlayerHudTokens.progressRowGap),
                                 Expanded(
                                   child: LayoutBuilder(
                                     builder: (BuildContext context, BoxConstraints barC) {
@@ -540,10 +547,10 @@ class _Controls extends StatelessWidget {
                                     },
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: PlayerHudTokens.progressRowGap),
                                 Text(
                                   _remainingLabel(snap, preview),
-                                  style: _timeStyle.copyWith(color: const Color(0xB3FFFFFF)),
+                                  style: _timeStyleMuted,
                                 ),
                               ],
                             ),
@@ -573,9 +580,8 @@ class _Controls extends StatelessWidget {
                             ),
                             Row(
                               children: <Widget>[
-                                _IconButton(
+                                PlayerHudIconButton(
                                   glyph: locked ? RefGlyph.unlock : RefGlyph.lock,
-                                  size: 22,
                                   compact: true,
                                   selected: locked,
                                   label: locked ? '解锁' : '锁定',
@@ -589,24 +595,22 @@ class _Controls extends StatelessWidget {
                                     child: Text(
                                       '已锁定 · 点按左下角解锁',
                                       style: TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xB3FFFFFF),
+                                        fontSize: PlayerHudTokens.timeFontSizeActive,
+                                        color: PlayerHudTokens.hudForegroundMuted,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ),
                                 if (chrome.bottomExtras)
-                                  _IconButton(
+                                  PlayerHudIconButton(
                                     glyph: RefGlyph.subtitle,
-                                    size: 22,
                                     compact: true,
                                     label: '字幕',
                                     onTap: onSubtitle,
                                   ),
                                 if (chrome.bottomExtras)
-                                  _IconButton(
+                                  PlayerHudIconButton(
                                     glyph: RefGlyph.audio,
-                                    size: 22,
                                     compact: true,
                                     label: '音轨',
                                     onTap: onAudio,
@@ -628,8 +632,8 @@ class _Controls extends StatelessWidget {
                   child: Text(
                     bufferingLabel!,
                     style: const TextStyle(
-                      color: Color(0xCCFFFFFF),
-                      fontSize: 11,
+                      color: PlayerHudTokens.hudForegroundMuted,
+                      fontSize: PlayerHudTokens.timeFontSize,
                       decoration: TextDecoration.none,
                     ),
                   ),
@@ -642,8 +646,24 @@ class _Controls extends StatelessWidget {
   }
 
   static const TextStyle _timeStyle = TextStyle(
-    color: Color(0xF2FFFFFF),
-    fontSize: 11,
+    color: PlayerHudTokens.hudForeground,
+    fontSize: PlayerHudTokens.timeFontSize,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.2,
+    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+    decoration: TextDecoration.none,
+  );
+
+  /// 拖动中的当前时间：字号升一级、字重加粗（层级让位给「正在定位」）。
+  static final TextStyle _timeStyleActive = _timeStyle.copyWith(
+    fontSize: PlayerHudTokens.timeFontSizeActive,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// 剩余时间：恒为次要层级。
+  static const TextStyle _timeStyleMuted = TextStyle(
+    color: PlayerHudTokens.hudForegroundMuted,
+    fontSize: PlayerHudTokens.timeFontSize,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,
     fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
@@ -678,192 +698,4 @@ class _Controls extends StatelessWidget {
     final String ss = s.toString().padLeft(2, '0');
     return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
   }
-}
-
-/// 播放器按钮：视觉尺寸与触控尺寸分离（任务书 §4.10）。
-///
-/// P5-1：不再自己写圆角、触觉与语义 —— 统一交给 [ExpressiveIconButton]
-/// （几何来自 `ExpressiveControlGeometry`，触觉走 `ExpressiveHaptics`，
-/// 命中区不小于 48dp）。这里只保留播放器自己的字形切换动画与配色。
-class _IconButton extends StatelessWidget {
-  const _IconButton({
-    required this.glyph,
-    required this.label,
-    required this.onTap,
-    this.size = 24,
-    this.compact = false,
-    this.selected = false,
-  });
-
-  final RefGlyph glyph;
-  final String label;
-  final VoidCallback onTap;
-  final double size;
-  final bool compact;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExpressiveIconButton(
-      label: label,
-      onPressed: onTap,
-      selected: selected,
-      // 视觉尺寸沿用原设计：普通键 48、紧凑键 40；命中区恒 ≥ 48dp。
-      visualSize: compact ? 40 : 48,
-      iconSize: size,
-      foreground: const Color(0xF2FFFFFF),
-      icon: AnimatedSwitcher(
-        // 图标形变：时长来自 profile，曲线用登记过的进/出场曲线。
-        duration: ExpressiveSpringProfile.durationFor(context),
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        transitionBuilder: (Widget child, Animation<double> a) {
-          final Widget faded = FadeTransition(opacity: a, child: child);
-          // 减少动效：只淡入淡出，不再缩放（缩放属于装饰性位移）。
-          if (ExpressiveSpringProfile.reduceMotionOf(context)) {
-            return faded;
-          }
-          return FadeTransition(
-            opacity: a,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.86, end: 1).animate(a),
-              child: child,
-            ),
-          );
-        },
-        child: RefGlyphIcon(
-          glyph,
-          key: ValueKey<RefGlyph>(glyph),
-          size: size,
-        ),
-      ),
-    );
-  }
-}
-
-/// 画面比例的**当前值**胶囊（P5-3-4-α-UI §5.2）。
-///
-/// 只显示真实状态：文字由舞台按 `PlayerAspectMode` 给出，空串就不画。
-/// 语义合并进右侧按钮的 label（`画面比例 · 16:9`），这里 `ExcludeSemantics`
-/// 避免读屏把同一个状态念两遍。
-class _AspectPill extends StatelessWidget {
-  const _AspectPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    if (label.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return ExcludeSemantics(
-      child: Container(
-        margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: const Color(0x33FFFFFF),
-          borderRadius: BorderRadius.circular(ExpressiveTokens.cornerSm),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Color(0xF2FFFFFF),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.2,
-            height: 1.1,
-            decoration: TextDecoration.none,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 中央主操作键：**形状随状态变化**（P5-3-4-α-UI §5.5）。
-///
-/// 机制取自 BunPod `lib/features/player/widgets/play_button.dart`：
-/// 同一根弹簧驱动半径，播放中 = 正圆（`side / 2`），暂停 = 圆角方形（`_pausedRadius = 16`，与 BunPod 同值，
-/// 即 BunPod 的 `roundRadius * 0.42`），按下另有 `ExpressiveIconButton` 自己的
-/// 收角几何。减少动效时直接落终态，不做半径动画。
-class _PlayPauseMorph extends StatelessWidget {
-  const _PlayPauseMorph({required this.playing, required this.onTap});
-
-  final bool playing;
-  final VoidCallback onTap;
-
-  static const double _side = 52;
-  static const double _iconSize = 36;
-
-  /// 暂停态收角：BunPod play_button.dart 的 _pressedRadius = 16。
-  static const double _pausedRadius = 16;
-
-  @override
-  Widget build(BuildContext context) {
-    final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
-    final Widget glyph = AnimatedSwitcher(
-      duration: ExpressiveSpringProfile.durationFor(context),
-      switchInCurve: AppMotion.enter,
-      switchOutCurve: AppMotion.exit,
-      transitionBuilder: (Widget child, Animation<double> a) {
-        final Widget faded = FadeTransition(opacity: a, child: child);
-        if (reduce) {
-          return faded;
-        }
-        return FadeTransition(
-          opacity: a,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.86, end: 1).animate(a),
-            child: child,
-          ),
-        );
-      },
-      child: RefGlyphIcon(
-        playing ? RefGlyph.pause : RefGlyph.play,
-        key: ValueKey<bool>(playing),
-        size: _iconSize,
-        filled: !playing,
-      ),
-    );
-    return SizedBox.square(
-      dimension: _side,
-      child: ExpressiveSpringValue(
-        value: playing ? 0 : 1,
-        animateWhen: !reduce,
-        tier: ExpressiveMotionTier.standard,
-        builder: (BuildContext context, double t) {
-          final double k = t.clamp(0.0, 1.0);
-          final double radius = _side / 2 + (_pausedRadius - _side / 2) * k;
-          return ClipPath(
-            clipper: _RoundedClipper(radius),
-            child: ExpressiveIconButton(
-              label: playing ? '暂停' : '播放',
-              onPressed: onTap,
-              visualSize: _side,
-              iconSize: _iconSize,
-              foreground: const Color(0xF2FFFFFF),
-              containerColor: const Color(0x33FFFFFF),
-              hapticLevel: ExpressiveHapticLevel.press,
-              icon: glyph,
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _RoundedClipper extends CustomClipper<Path> {
-  const _RoundedClipper(this.radius);
-
-  final double radius;
-
-  @override
-  Path getClip(Size size) => Path()
-    ..addRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
-    );
-
-  @override
-  bool shouldReclip(_RoundedClipper oldClipper) => oldClipper.radius != radius;
 }
