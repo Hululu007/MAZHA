@@ -295,13 +295,19 @@ void main() {
       'lib/ui/player/stage_v2/ref_player_stage.dart',
     ).readAsStringSync();
 
-    // P5-4：HUD 按钮收敛到 ref_hud_buttons 这一层，几何来源仍必须是
-    // ExpressiveIconButton（= ExpressiveControlGeometry），只是隔了一层。
+    // P5-4-R3：HUD 控件改为 M3 相连控制组 / 工具栏 / 胶囊，不再使用独立图标按钮；
+    // 几何随之收敛到 PlayerHudTokens（其值来自 ExpressiveTokens / ExpressivePressGeometry），
+    // 本文件仍然不允许出现任何自写圆角/按压半径字面量。
     final String hudButtons = File(
       'lib/ui/player/stage_v2/ref_hud_buttons.dart',
     ).readAsStringSync();
-    expect(hudButtons.contains('expressive_icon_button.dart'), isTrue);
+    expect(hudButtons.contains('PlayerHudTokens.'), isTrue);
     expect(stage.contains("import 'ref_hud_buttons.dart';"), isTrue);
+    expect(
+      RegExp(r'BorderRadius\.circular\(\s*\d').hasMatch(hudButtons),
+      isFalse,
+      reason: '圆角只能来自 PlayerHudTokens',
+    );
     // 旧实现里这三处是页面自写的几何，迁到 ExpressiveIconButton 后必须消失。
     for (final String src in <String>[stage, hudButtons]) {
       expect(src.contains('pressedRadius: 12'), isFalse);

@@ -7,6 +7,7 @@ import 'package:m3_catvod/ui/player/controller/player_snapshot.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_glyph.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_mirror.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_palette.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_hud_buttons.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_player_stage.dart';
 
 /// P-REF：新播放器组件的可验证契约。
@@ -203,10 +204,10 @@ void main() {
       await tester.pumpWidget(
         host(snapshot: ValueNotifier<PlayerSnapshot>(snap()), taps: <String>[]),
       );
-      final Finder icons = find.byType(RefGlyphIcon);
-      final Offset back = tester.getCenter(icons.at(3));
-      final Offset play = tester.getCenter(icons.at(4));
-      final Offset fwd = tester.getCenter(icons.at(5));
+      // P5-4-R3：中央是相连控制组，图标来自 M3 图标集（不再是手绘 RefGlyph）。
+      final Offset back = tester.getCenter(find.byIcon(Icons.replay_10_rounded));
+      final Offset play = tester.getCenter(find.byIcon(Icons.pause_rounded));
+      final Offset fwd = tester.getCenter(find.byIcon(Icons.forward_10_rounded));
       expect(back.dx, lessThan(play.dx));
       expect(play.dx, lessThan(fwd.dx));
       expect((back.dy - play.dy).abs(), lessThan(2));
@@ -218,10 +219,9 @@ void main() {
       await tester.pumpWidget(
         host(snapshot: ValueNotifier<PlayerSnapshot>(snap()), taps: taps),
       );
-      final Finder icons = find.byType(RefGlyphIcon);
-      await tester.tap(icons.at(3));
-      await tester.tap(icons.at(4));
-      await tester.tap(icons.at(5));
+      await tester.tap(find.byIcon(Icons.replay_10_rounded));
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.tap(find.byIcon(Icons.forward_10_rounded));
       await tester.pump();
       expect(taps, <String>['seek-10', 'play', 'seek10']);
     });
@@ -230,13 +230,13 @@ void main() {
       final ValueNotifier<PlayerSnapshot> n =
           ValueNotifier<PlayerSnapshot>(snap(playing: true));
       await tester.pumpWidget(host(snapshot: n, taps: <String>[]));
-      RefGlyphIcon iconAt(int i) =>
-          tester.widget<RefGlyphIcon>(find.byType(RefGlyphIcon).at(i));
-      expect(iconAt(4).glyph, RefGlyph.pause);
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
       n.value = snap(playing: false);
-      // AnimatedSwitcher 做 150ms 交叉淡出，等动画收敛后只剩一个新图标。
+      // AnimatedSwitcher 交叉淡出，等动画收敛后只剩一个新图标。
       await tester.pumpAndSettle();
-      expect(iconAt(4).glyph, RefGlyph.play);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.pause_rounded), findsNothing);
     });
 
     testWidgets('控件隐藏时不接受按钮点击', (WidgetTester tester) async {
@@ -248,9 +248,12 @@ void main() {
           controlsVisible: false,
         ),
       );
-      await tester.tap(find.byType(RefGlyphIcon).first, warnIfMissed: false);
+      // 控制层隐藏时播放控制组根本不构建（比"可点但被忽略"更强）；
+      // 在它原来的位置点一下只应该落到画面层（onTapSurface），绝不能触发播放。
+      expect(find.byType(PlayerPlaybackGroup), findsNothing);
+      await tester.tapAt(tester.getCenter(find.byType(RefPlayerStage)));
       await tester.pump();
-      expect(taps, isEmpty);
+      expect(taps.contains('play'), isFalse);
     });
 
     testWidgets('下半屏是镜像而不是纯色面板', (WidgetTester tester) async {

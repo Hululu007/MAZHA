@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 
 import '../controller/player_snapshot.dart';
-import 'ref_glyph.dart';
 import 'ref_hud_buttons.dart';
 import 'ref_hud_tokens.dart';
 import 'ref_mirror.dart';
@@ -410,74 +409,50 @@ class _Controls extends StatelessWidget {
               ),
             // 顶部：退出 + 画面比例（真实当前值）+ 更多设置。
             // 锁定态按既定设计「隐藏其余控制」：只留解锁入口，避免显示锁却还能误触。
+            // P5-4-R3 §2/§3：左上横向椭圆返回 + 右上 M3 Floating Toolbar（字幕/音轨/设置）。
+            // 比例入口已移到右下（§4），这里不再有比例胶囊与比例键。
             if (chrome.topBar)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(8, 6 + safe.top, 8, 0),
+                  padding: EdgeInsets.fromLTRB(
+                    PlayerHudTokens.edge,
+                    PlayerHudTokens.gapSm + safe.top,
+                    PlayerHudTokens.edge,
+                    0,
+                  ),
                   child: Row(
                     children: <Widget>[
-                      PlayerHudIconButton(
-                        glyph: RefGlyph.close,
-                        label: '退出',
-                        onTap: onBack,
-                      ),
+                      PlayerHudBackButton(onTap: onBack),
                       const Spacer(),
-                      // P5-4-R1 §五：比例入口**即点即切**——胶囊与比例键同一语义，
-                      // 都不再打开任何面板；胶囊同时就是「当前真实比例」的读数。
-                      PlayerAspectPill(
-                        label: aspectLabel,
-                        onTap: onAspect,
-                        semanticLabel: '画面比例 $aspectLabel，点按切换下一个',
-                      ),
-                      PlayerHudIconButton(
-                        glyph: RefGlyph.aspect,
-                        label: '切换画面比例（当前 $aspectLabel）',
-                        onTap: onAspect,
-                      ),
-                      PlayerHudIconButton(
-                        glyph: RefGlyph.settings,
-                        label: '更多设置',
-                        onTap: onSettings,
+                      PlayerHudToolbar(
+                        onSubtitle: onSubtitle,
+                        onAudio: onAudio,
+                        onSettings: onSettings,
                       ),
                     ],
                   ),
                 ),
               ),
-            // 中央：−10 / 播放暂停 / +10（只有这三个）。
-            // P5-4-R1 §三.2：只借 BunPod 控制簇的**组合机制**（heroGap 8 / 等大格子），
-            // 不为凑 2×2 添加空按钮；锁定态整排隐藏。
+            // P5-4-R3 §5：三个操作合成**相连的三段控制组**，中央段是唯一主操作。
             if (chrome.transport)
               Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    PlayerHudIconButton(
-                      glyph: RefGlyph.replay10,
-                      label: '后退 10 秒',
-                      level: PlayerHudLevel.assist,
-                      onTap: () => onSeekBy(-10),
-                    ),
-                    const SizedBox(width: PlayerHudTokens.clusterHeroGap),
-                    ValueListenableBuilder<PlayerSnapshot>(
-                      valueListenable: snapshot,
-                      builder: (BuildContext context, PlayerSnapshot snap, Widget? _) =>
-                          PlayerPlayButton(
-                            playing: snap.isPlaying,
-                            buffering: snap.isBuffering,
-                            onTap: onPlayPause,
-                          ),
-                    ),
-                    const SizedBox(width: PlayerHudTokens.clusterHeroGap),
-                    PlayerHudIconButton(
-                      glyph: RefGlyph.forward10,
-                      label: '前进 10 秒',
-                      level: PlayerHudLevel.assist,
-                      onTap: () => onSeekBy(10),
-                    ),
-                  ],
+                child: ValueListenableBuilder<PlayerSnapshot>(
+                  valueListenable: snapshot,
+                  builder: (BuildContext context, PlayerSnapshot snap, Widget? _) =>
+                      ValueListenableBuilder<PlayerPalette>(
+                        valueListenable: palette,
+                        builder: (BuildContext context, PlayerPalette pal, Widget? _) =>
+                            PlayerPlaybackGroup(
+                              playing: snap.isPlaying,
+                              buffering: snap.isBuffering,
+                              onPlayPause: onPlayPause,
+                              onSeekBy: onSeekBy,
+                              accent: pal.primary,
+                            ),
+                      ),
                 ),
               ),
             // 底部：Logo + 时间 + 进度 + 时长；下一行是锁定 / 字幕 / 音轨。
@@ -526,7 +501,7 @@ class _Controls extends StatelessWidget {
                                   _fmt((preview ?? snap.position)),
                                   style: scrubbing ? _timeStyleActive : _timeStyle,
                                 ),
-                                const SizedBox(width: PlayerHudTokens.progressRowGap),
+                                const SizedBox(width: PlayerHudTokens.gapMd),
                                 Expanded(
                                   child: LayoutBuilder(
                                     builder: (BuildContext context, BoxConstraints barC) {
@@ -552,7 +527,7 @@ class _Controls extends StatelessWidget {
                                     },
                                   ),
                                 ),
-                                const SizedBox(width: PlayerHudTokens.progressRowGap),
+                                const SizedBox(width: PlayerHudTokens.gapMd),
                                 Text(
                                   _remainingLabel(snap, preview),
                                   style: _timeStyleMuted,
@@ -637,7 +612,7 @@ class _Controls extends StatelessWidget {
                   child: Text(
                     bufferingLabel!,
                     style: const TextStyle(
-                      color: PlayerHudTokens.hudForegroundMuted,
+                      color: PlayerHudTokens.overlayForegroundMuted,
                       fontSize: PlayerHudTokens.timeFontSize,
                       decoration: TextDecoration.none,
                     ),
@@ -651,7 +626,7 @@ class _Controls extends StatelessWidget {
   }
 
   static const TextStyle _timeStyle = TextStyle(
-    color: PlayerHudTokens.hudForeground,
+    color: PlayerHudTokens.overlayForeground,
     fontSize: PlayerHudTokens.timeFontSize,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,
@@ -667,7 +642,7 @@ class _Controls extends StatelessWidget {
 
   /// 剩余时间：恒为次要层级。
   static const TextStyle _timeStyleMuted = TextStyle(
-    color: PlayerHudTokens.hudForegroundMuted,
+    color: PlayerHudTokens.overlayForegroundMuted,
     fontSize: PlayerHudTokens.timeFontSize,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,

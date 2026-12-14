@@ -1,0 +1,391 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:m3_catvod/ui/liquid_glass.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_hud_buttons.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_hud_surface.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_hud_tokens.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_palette.dart';
+import 'package:m3_catvod/ui/player/stage_v2/ref_progress.dart';
+
+/// P5-4-R3：HUD 改为 M3 Expressive（用户 2026-12-14 判定），
+/// 本文件锁住「形态 / 层级 / 热区 / 入口 / 玻璃接入 / 底部上下两层」这些**可回归**的事实。
+Widget _host(Widget child, {bool disableAnimations = false, bool glass = false}) {
+  final Widget body = MaterialApp(
+    theme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
+    home: MediaQuery(
+      data: MediaQueryData(disableAnimations: disableAnimations),
+      child: Material(
+        color: Colors.transparent,
+        child: GlassApplier(enabled: glass, child: Center(child: child)),
+      ),
+    ),
+  );
+  return body;
+}
+
+class GlassApplier extends StatelessWidget {
+  const GlassApplier({super.key, required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LiquidGlassScope(
+        enabled: enabled,
+        quality: LiquidGlassQuality.standard,
+        child: child,
+      );
+}
+
+String _src(String path) => File(path).readAsStringSync();
+
+void main() {
+  group('A 尺寸与 M3 形态 Token', () {
+    test('A1 返回按钮是横向椭圆：宽 > 高，圆角 = 高/2', () {
+      expect(PlayerHudTokens.backHeight, 44);
+      expect(PlayerHudTokens.backRadius, 22);
+      final double w = PlayerHudTokens.backIcon + PlayerHudTokens.backPadH * 2;
+      expect(w, greaterThan(PlayerHudTokens.backHeight));
+    });
+
+    test('A2 Toolbar 三段等高、每段都是 48 热区', () {
+      expect(PlayerHudTokens.toolbarHeight, 48);
+      expect(PlayerHudTokens.toolbarSegment, PlayerHudTokens.minTapTarget);
+      expect(PlayerHudTokens.toolbarRadius, 24);
+    });
+
+    test('A3 控制组高于工具栏，中央段 flex 更大（主操作）', () {
+      expect(PlayerHudTokens.groupHeight, greaterThan(PlayerHudTokens.toolbarHeight));
+      expect(PlayerHudTokens.groupHeroFlexInt, greaterThan(PlayerHudTokens.groupSideFlexInt));
+      expect(PlayerHudTokens.groupHeroIcon, greaterThan(PlayerHudTokens.groupIcon));
+    });
+
+    test('A4 进度条是粗线性：静止 6dp / 拖动 8dp / 命中 48dp', () {
+      expect(PlayerHudTokens.progressIdleHeight, 6);
+      expect(PlayerHudTokens.progressActiveHeight, 8);
+      expect(PlayerHudTokens.progressHitHeight, 48);
+      expect(PlayerHudTokens.progressActiveHeight,
+          greaterThan(PlayerHudTokens.progressIdleHeight));
+    });
+  });
+
+  group('B 左上返回按钮', () {
+    testWidgets('B1 用返回箭头（不是 X）并可点击，语义为「返回」', (WidgetTester tester) async {
+      int taps = 0;
+      await tester.pumpWidget(_host(PlayerHudBackButton(onTap: () => taps++)));
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+      expect(find.bySemanticsLabel('返回'), findsOneWidget);
+      await tester.tap(find.byType(PlayerHudBackButton));
+      await tester.pump();
+      expect(taps, 1);
+    });
+
+    testWidgets('B2 命中高度不小于 48dp', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(PlayerHudBackButton(onTap: () {})));
+      final Size size = tester.getSize(find.byType(PlayerHudBackButton));
+      expect(size.height, greaterThanOrEqualTo(PlayerHudTokens.minTapTarget));
+    });
+  });
+
+  group('C 右上 Floating Toolbar', () {
+    testWidgets('C1 字幕 / 音轨 / 设置三段各点各的', (WidgetTester tester) async {
+      final List<String> taps = <String>[];
+      await tester.pumpWidget(_host(PlayerHudToolbar(
+        onSubtitle: () => taps.add('subtitle'),
+        onAudio: () => taps.add('audio'),
+        onSettings: () => taps.add('settings'),
+      )));
+      expect(find.byIcon(Icons.subtitles_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.audiotrack_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('字幕'));
+      await tester.tap(find.bySemanticsLabel('音轨'));
+      await tester.tap(find.bySemanticsLabel('更多设置'));
+      await tester.pump();
+      expect(taps, <String>['subtitle', 'audio', 'settings']);
+    });
+
+    testWidgets('C2 三个分区共用一个表面（不是三块独立底板）', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(PlayerHudToolbar(
+        onSubtitle: () {},
+        onAudio: () {},
+        onSettings: () {},
+      )));
+      expect(find.byType(PlayerHudSurface), findsOneWidget);
+      expect(tester.getSize(find.byType(PlayerHudSurface)).height,
+          PlayerHudTokens.toolbarHeight);
+    });
+  });
+
+  group('D 中央相连控制组', () {
+    testWidgets('D1 播放态显示暂停图标，中央段填充主色', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(PlayerPlaybackGroup(
+        playing: true,
+        buffering: false,
+        onPlayPause: () {},
+        onSeekBy: (_) {},
+      )));
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      expect(find.byType(PlayerHudSurface), findsOneWidget);
+    });
+
+    testWidgets('D2 暂停态显示播放图标', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(PlayerPlaybackGroup(
+        playing: false,
+        buffering: false,
+        onPlayPause: () {},
+        onSeekBy: (_) {},
+      )));
+      await tester.pump();
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    });
+
+    testWidgets('D3 ±10 与播放各自触发、互不覆盖', (WidgetTester tester) async {
+      final List<String> log = <String>[];
+      await tester.pumpWidget(_host(PlayerPlaybackGroup(
+        playing: true,
+        buffering: false,
+        onPlayPause: () => log.add('toggle'),
+        onSeekBy: (int s) => log.add('seek$s'),
+      )));
+      await tester.tap(find.bySemanticsLabel('后退 10 秒'));
+      await tester.tap(find.bySemanticsLabel('暂停'));
+      await tester.tap(find.bySemanticsLabel('前进 10 秒'));
+      await tester.pump();
+      expect(log, <String>['seek-10', 'toggle', 'seek10']);
+    });
+
+    testWidgets('D4 缓冲时显示加载但仍可点播放', (WidgetTester tester) async {
+      int taps = 0;
+      await tester.pumpWidget(_host(PlayerPlaybackGroup(
+        playing: false,
+        buffering: true,
+        onPlayPause: () => taps++,
+        onSeekBy: (_) {},
+      )));
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      await tester.tap(find.bySemanticsLabel('播放'));
+      await tester.pump();
+      expect(taps, 1);
+    });
+  });
+
+  group('E 锁定胶囊', () {
+    testWidgets('E1 未锁定用解锁图标；锁定用锁图标 + selected 语义', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(PlayerLockCapsule(locked: false, onTap: () {})));
+      expect(find.byIcon(Icons.lock_open_rounded), findsOneWidget);
+      await tester.pumpWidget(_host(PlayerLockCapsule(locked: true, onTap: () {})));
+      await tester.pump();
+      expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+      expect(find.bySemanticsLabel('解锁'), findsOneWidget);
+    });
+
+    testWidgets('E2 点击触发真实回调', (WidgetTester tester) async {
+      int taps = 0;
+      await tester.pumpWidget(_host(PlayerLockCapsule(locked: false, onTap: () => taps++)));
+      await tester.tap(find.byType(PlayerLockCapsule));
+      await tester.pump();
+      expect(taps, 1);
+    });
+  });
+
+  group('F 右下画面比例：纯图标', () {
+    testWidgets('F1 不显示任何文字，只显示图标与语义', (WidgetTester tester) async {
+      int taps = 0;
+      await tester.pumpWidget(_host(PlayerAspectButton(
+        aspectLabel: '16:9',
+        onTap: () => taps++,
+      )));
+      expect(find.byType(Text), findsNothing);
+      // 比例状态体现在图标上：16:9 用 M3 的 crop_16_9 字形，而不是文字胶囊。
+      expect(find.byIcon(Icons.crop_16_9_rounded), findsOneWidget);
+      expect(PlayerAspectButton.iconFor('自适应'), Icons.fit_screen_rounded);
+      expect(PlayerAspectButton.iconFor('4:3'), Icons.crop_7_5_rounded);
+      expect(PlayerAspectButton.iconFor('充满'), Icons.fullscreen_rounded);
+      expect(find.bySemanticsLabel('画面比例 16:9，点按切换下一个'), findsOneWidget);
+      await tester.tap(find.byType(PlayerAspectButton));
+      await tester.pump();
+      expect(taps, 1);
+    });
+  });
+
+  group('G 粗线性进度条', () {
+    const PlayerPalette palette = PlayerPalette.fallback;
+
+    testWidgets('G1 命中高度 48，画布比例与缓冲都来自真实输入', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(SizedBox(
+        width: 400,
+        child: RefProgressBar(
+          position: const Duration(seconds: 25),
+          duration: const Duration(seconds: 100),
+          buffered: const Duration(seconds: 60),
+          palette: palette,
+          onSeek: (_) {},
+        ),
+      )));
+      expect(tester.getSize(find.byType(RefProgressBar)).height,
+          PlayerHudTokens.progressHitHeight);
+      final PlayerProgressPainter painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((CustomPaint p) => p.painter)
+          .whereType<PlayerProgressPainter>()
+          .first;
+      expect(painter.fraction, closeTo(0.25, 0.001));
+      expect(painter.bufferedFraction, closeTo(0.60, 0.001));
+      expect(painter.grab, 0);
+    });
+
+    testWidgets('G2 拖动会回调 dragging + preview，松手才 seek', (WidgetTester tester) async {
+      final List<String> log = <String>[];
+      await tester.pumpWidget(_host(SizedBox(
+        width: 400,
+        child: RefProgressBar(
+          position: const Duration(seconds: 10),
+          duration: const Duration(seconds: 100),
+          palette: palette,
+          onSeek: (Duration d) => log.add('seek${d.inSeconds}'),
+          onDraggingChanged: (bool v) => log.add('drag$v'),
+          onPreviewChanged: (Duration? d) => log.add('preview${d?.inSeconds}'),
+        ),
+      )));
+      final Offset center = tester.getCenter(find.byType(RefProgressBar));
+      final TestGesture g = await tester.startGesture(center + const Offset(-100, 0));
+      await tester.pump();
+      await g.moveBy(const Offset(200, 0));
+      await tester.pump();
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(log.first.startsWith('preview'), isTrue);
+      expect(log.contains('dragtrue'), isTrue);
+      expect(log.any((String s) => s.startsWith('seek')), isTrue);
+      expect(log.last.startsWith('seek'), isTrue);
+    });
+
+    testWidgets('G3 波形只在拖动时存在（静止 grab=0）', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(SizedBox(
+        width: 400,
+        child: RefProgressBar(
+          position: const Duration(seconds: 50),
+          duration: const Duration(seconds: 100),
+          palette: palette,
+          onSeek: (_) {},
+        ),
+      )));
+      PlayerProgressPainter painter() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((CustomPaint p) => p.painter)
+          .whereType<PlayerProgressPainter>()
+          .first;
+      // P9 不变式恢复后，抓取态是弹簧过渡而不是瞬时跳变：
+      // 静止必须为 0，按下后在有限时间内收敛到 1，松手后回落到 0。
+      expect(painter().grab, 0);
+      expect(painter().wavePhase, 0);
+      final TestGesture g =
+          await tester.startGesture(tester.getCenter(find.byType(RefProgressBar)));
+      await g.moveBy(const Offset(40, 0));
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(painter().grab, greaterThan(0.95));
+      await g.up();
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(painter().grab, lessThan(0.05));
+      expect(painter().wavePhase, 0);
+    });
+  });
+
+  group('H 全局液态玻璃接入', () {
+    testWidgets('H1 关闭玻璃时退回 M3 实色，不出现 LiquidGlass', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(
+        PlayerLockCapsule(locked: false, onTap: () {}),
+        glass: false,
+      ));
+      expect(find.byType(LiquidGlass), findsNothing);
+      expect(find.byType(PlayerHudSurface), findsOneWidget);
+    });
+
+    test('H2 播放器不自建玻璃档位，只读全局 Scope', () {
+      final String surface = _src('lib/ui/player/stage_v2/ref_hud_surface.dart');
+      expect(surface.contains('LiquidGlassScope.of'), isTrue);
+      expect(surface.contains('enum LiquidGlassMode'), isFalse);
+      expect(surface.contains('LiquidGlassMode.values'), isFalse);
+      for (final String name in <String>[
+        'backHeight',
+        'toolbarHeight',
+      ]) {
+        expect(PlayerHudTokens.backHeight, isNotNull, reason: name);
+      }
+    });
+  });
+
+  group('I 源码守卫：无花瓣/无旧组件/布局上下两层', () {
+    test('I1 播放器 HUD 不再出现花瓣形与旧 HUD 组件', () {
+      final String buttons = _src('lib/ui/player/stage_v2/ref_hud_buttons.dart');
+      final String stage = _src('lib/ui/player/stage_v2/ref_player_stage.dart');
+      for (final String banned in <String>[
+        'MaterialShapes',
+        'clover',
+        'cookie',
+        'RoundedPolygon',
+      ]) {
+        expect(buttons.toLowerCase().contains(banned.toLowerCase()), isFalse,
+            reason: banned);
+      }
+      for (final String banned in <String>[
+        'PlayerHudIconButton(',
+        'PlayerAspectPill(',
+        'PlayerPlayButton(',
+        'RefGlyph.',
+      ]) {
+        expect(stage.contains(banned), isFalse, reason: banned);
+      }
+    });
+
+    test('I2 新组件全部接线（返回/工具栏/控制组/锁定/比例）', () {
+      final String stage = _src('lib/ui/player/stage_v2/ref_player_stage.dart');
+      for (final String required in <String>[
+        'PlayerHudBackButton(',
+        'PlayerHudToolbar(',
+        'PlayerPlaybackGroup(',
+        'PlayerLockCapsule(',
+        'PlayerAspectButton(',
+      ]) {
+        expect(stage.contains(required), isTrue, reason: required);
+      }
+    });
+
+    test('I3 底部是上下两层：进度条在锁定/比例那一行之上', () {
+      final String stage = _src('lib/ui/player/stage_v2/ref_player_stage.dart');
+      final int bar = stage.indexOf('RefProgressBar(');
+      final int lock = stage.indexOf('PlayerLockCapsule(');
+      expect(bar, greaterThan(0));
+      expect(lock, greaterThan(0));
+      expect(bar, lessThan(lock), reason: '进度区必须在工具区上方');
+    });
+
+    test('I4 图标全部来自 M3 图标集（Icons.*），不再手绘播放器字形', () {
+      final String buttons = _src('lib/ui/player/stage_v2/ref_hud_buttons.dart');
+      for (final String icon in <String>[
+        'Icons.arrow_back_rounded',
+        'Icons.subtitles_rounded',
+        'Icons.audiotrack_rounded',
+        'Icons.settings_rounded',
+        'Icons.replay_10_rounded',
+        'Icons.forward_10_rounded',
+        'Icons.play_arrow_rounded',
+        'Icons.pause_rounded',
+        'Icons.lock_rounded',
+        'Icons.lock_open_rounded',
+        'Icons.aspect_ratio_rounded',
+      ]) {
+        expect(buttons.contains(icon), isTrue, reason: icon);
+      }
+    });
+  });
+}

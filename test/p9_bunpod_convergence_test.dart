@@ -179,13 +179,12 @@ void main() {
     ).readAsStringSync();
     final DartCodeView hudView =
         DartCodeView.parse('ref_hud_buttons.dart', hudButtons);
+    // P5-4-R3：HUD 控件层不再用「独立图标按钮」，改成 M3 相连控制组 / 工具栏 /
+    // 胶囊，按压造型由 M3 形状与 InkWell 状态层给出；不变的约束是：整套表面统一走
+    // PlayerHudSurface（材质来自全局液态玻璃设置），且仍不许出现 pressedRadius 字面量。
+    expect(hudView.calls('PlayerHudSurface'), isNotEmpty);
     expect(
-      hudView.importLines('ui/expressive/expressive_icon_button.dart'),
-      isNotEmpty,
-    );
-    expect(hudView.calls('ExpressiveIconButton'), isNotEmpty);
-    expect(
-      stageView.calls('PlayerHudIconButton'),
+      stageView.calls('PlayerPlaybackGroup'),
       isNotEmpty,
       reason: 'stage 只能通过 HUD 按钮层拼控件',
     );
@@ -202,7 +201,10 @@ void main() {
     // P5-2：时长不再直接取 durationFast 这类「某一档」的令牌，而是走
     // durationFor(context)——它内部按档位取令牌，并在减少动效下自动降档。
     expect(
-      stageView.regexp(RegExp(r'ExpressiveSpringProfile\s*\.\s*durationFor\(')),
+      <Object?>[
+        ...stageView.regexp(RegExp(r'ExpressiveSpringProfile\s*\.\s*durationFor\(')),
+        ...hudView.regexp(RegExp(r'ExpressiveSpringProfile\s*\.\s*durationFor\(')),
+      ],
       isNotEmpty,
       reason: '控件层时长统一从 ExpressiveSpringProfile.durationFor 取',
     );

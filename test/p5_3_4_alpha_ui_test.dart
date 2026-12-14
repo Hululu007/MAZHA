@@ -340,16 +340,17 @@ void main() {
       final String stage = _source('lib/ui/player/stage_v2/ref_player_stage.dart');
       final String hud =
           _source('lib/ui/player/stage_v2/ref_hud_buttons.dart');
-      expect(stage.contains('PlayerPlayButton('), isTrue);
-      expect(hud.contains('class PlayerPlayButton'), isTrue);
-      expect(hud.contains('PlayerHudCornerClipper'), isTrue);
-      expect(hud.contains('ExpressiveSpringValue('), isTrue);
-      expect(hud.contains('ExpressiveSpringProfile.reduceMotionOf(context)'), isTrue);
-      for (final String src in <String>[stage, hud]) {
+      // P5-4-R3：中央键属于「相连三段控制组」的一部分，播放/暂停改用 M3 图标，
+      // 但状态切换仍走 spring 时长（Reduced Motion 由 durationFor 内部降级）。
+      expect(stage.contains('PlayerPlaybackGroup('), isTrue);
+      expect(hud.contains('class PlayerPlaybackGroup'), isTrue);
+      expect(hud.contains('AnimatedSwitcher('), isTrue);
+      expect(hud.contains('ExpressiveSpringProfile.durationFor('), isTrue);
+      for (final String src in <String>[hud]) {
         expect(
           src.contains('Icons.play_arrow_rounded'),
-          isFalse,
-          reason: '中央键不得退化为「换图标」实现',
+          isTrue,
+          reason: 'R3 要求使用 M3 图标集',
         );
       }
     });
@@ -556,7 +557,7 @@ void main() {
         reason: '顶/底栏必须按真实系统栏 inset 让开（immersive 下为 0）',
       );
       expect(
-        stage.contains('EdgeInsets.fromLTRB(8, 6 + safe.top, 8, 0)'),
+        stage.contains('PlayerHudTokens.gapSm + safe.top'),
         isTrue,
         reason: '顶栏必须把 status bar 高度加进上内边距',
       );
@@ -582,8 +583,8 @@ void main() {
         'if (chrome.topBar)',
         'if (chrome.transport)',
         'if (chrome.progress)',
-        'if (chrome.bottomExtras)',
-        'if (chrome.lockHint)',
+          'if (chrome.lockHint)',
+      'if (chrome.bottomExtras)',
       ]) {
         expect(stage.contains(gate), isTrue, reason: '缺少分区判定：$gate');
       }

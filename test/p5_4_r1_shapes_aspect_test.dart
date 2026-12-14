@@ -16,10 +16,6 @@ import 'package:m3_catvod/ui/expressive/expressive_shape.dart';
 import 'package:m3_catvod/ui/player/controller/player_facade.dart'
     show PlayerAspectMode;
 import 'package:m3_catvod/ui/player/stage_v2/aspect_cycle.dart';
-import 'package:m3_catvod/ui/player/stage_v2/ref_glyph.dart';
-import 'package:m3_catvod/ui/player/stage_v2/ref_hud_buttons.dart';
-import 'package:m3_catvod/ui/player/stage_v2/ref_hud_shapes.dart';
-import 'package:m3_catvod/ui/player/stage_v2/ref_hud_tokens.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_palette.dart';
 import 'package:m3_catvod/ui/player/stage_v2/ref_progress.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,126 +79,8 @@ Widget _bar({bool enabled = true, Duration buffered = Duration.zero}) {
 String _src(String relativePath) => File(relativePath).readAsStringSync();
 
 void main() {
-  group('A 形状家族', () {
-    test('A1 四个成员互不相同，且主键按状态切换', () {
-      expect(PlayerHudShapes.rest, isNot(same(PlayerHudShapes.pressed)));
-      expect(PlayerHudShapes.rest, isNot(same(PlayerHudShapes.active)));
-      expect(PlayerHudShapes.pressed, isNot(same(PlayerHudShapes.active)));
-      expect(PlayerHudShapes.pill, isNot(same(PlayerHudShapes.rest)));
-      expect(
-        PlayerHudShapes.primaryRest(true),
-        same(PlayerHudShapes.rest),
-        reason: '播放态回到家族根形状',
-      );
-      expect(
-        PlayerHudShapes.primaryRest(false),
-        same(PlayerHudShapes.active),
-        reason: '暂停态是家族里唯一有状态的形状',
-      );
-    });
-
-    test('A2 同一尺寸下三个形状的周长确实不同（不是同一枚换了名字）', () {
-      final double rest = _perimeter(PlayerHudShapes.rest);
-      final double pressed = _perimeter(PlayerHudShapes.pressed);
-      final double active = _perimeter(PlayerHudShapes.active);
-      expect((rest - active).abs(), greaterThan(1.0));
-      expect((rest - pressed).abs(), greaterThan(1.0));
-      expect((pressed - active).abs(), greaterThan(1.0));
-    });
-
-    test('A3 pathOf 落在给定方框内，且中心可见', () {
-      final Path path = PlayerHudShapes.pathOf(
-        PlayerHudShapes.rest,
-        const Size(48, 48),
-      );
-      final Rect bounds = path.getBounds();
-      expect(bounds.left, greaterThanOrEqualTo(-0.5));
-      expect(bounds.top, greaterThanOrEqualTo(-0.5));
-      expect(bounds.right, lessThanOrEqualTo(48.5));
-      expect(bounds.bottom, lessThanOrEqualTo(48.5));
-      expect(path.contains(const Offset(24, 24)), isTrue);
-    });
-  });
-
-  group('B 按压 morph', () {
-    testWidgets('B1 按下走家族按压形状，松手回根形状', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        _host(
-          Center(
-            child: PlayerHudIconButton(
-              glyph: RefGlyph.lock,
-              label: '测试键',
-              onTap: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(seconds: 1));
-      final double rest = _clipPerimeter(tester);
-      expect(rest, closeTo(_perimeter(PlayerHudShapes.rest), 1.0));
-
-      final TestGesture gesture = await tester.startGesture(
-        tester.getCenter(find.byType(PlayerHudIconButton)),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        _clipPerimeter(tester),
-        closeTo(_perimeter(PlayerHudShapes.pressed), 1.0),
-        reason: '按住时必须是家族按压形状',
-      );
-
-      await gesture.up();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(_clipPerimeter(tester), closeTo(rest, 1.0));
-    });
-
-    testWidgets('B2 选中态用激活形状，且仍然可点', (WidgetTester tester) async {
-      int taps = 0;
-      await tester.pumpWidget(
-        _host(
-          Center(
-            child: PlayerHudIconButton(
-              glyph: RefGlyph.lock,
-              label: '锁定',
-              selected: true,
-              onTap: () => taps++,
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        _clipPerimeter(tester),
-        closeTo(_perimeter(PlayerHudShapes.active), 1.0),
-      );
-      await tester.tap(find.byType(PlayerHudIconButton));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(taps, 1);
-    });
-
-    testWidgets('B3 减少动效时不做形变过渡，仍是终态形状', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        _host(
-          Center(
-            child: PlayerHudIconButton(
-              glyph: RefGlyph.lock,
-              label: '测试键',
-              onTap: () {},
-            ),
-          ),
-          disableAnimations: true,
-        ),
-      );
-      await tester.pump();
-      expect(
-        _clipPerimeter(tester),
-        closeTo(_perimeter(PlayerHudShapes.rest), 1.0),
-      );
-    });
-  });
-
+  // R3：花瓣/Clover/Cookie 造型已被用户否决并移除（见 p5_4_r3_hud_test.dart 的 I1 守卫），
+  // 本文件只保留仍然有效的「比例循环」与「拖动波形」两组行为断言。
   group('C 画面比例循环（即点即切）', () {
     test('C1 顺序是 自适应 → 16:9 → 4:3 → 充满，且末尾回到开头', () {
       expect(kPlayerAspectCycle, <PlayerAspectMode>[
@@ -284,7 +162,7 @@ void main() {
       await tester.pump();
       final double first = _painter(tester).wavePhase;
       await tester.pump(
-        Duration(milliseconds: PlayerHudTokens.progressWavePeriod.inMilliseconds ~/ 4),
+        Duration(milliseconds: const Duration(milliseconds: 620).inMilliseconds ~/ 4),
       );
       final double second = _painter(tester).wavePhase;
       expect(second, isNot(closeTo(first, 0.001)), reason: '拖动中相位应在推进');
