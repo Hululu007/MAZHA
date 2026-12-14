@@ -7,7 +7,6 @@ import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring.dart';
 
 import 'ref_hud_tokens.dart';
-import 'ref_palette.dart';
 
 /// P5-4-R3 §7：M3 Expressive **粗线性**播放进度指示器（可拖动，不是加载条）。
 ///
@@ -22,7 +21,6 @@ class RefProgressBar extends StatefulWidget {
     super.key,
     required this.position,
     required this.duration,
-    required this.palette,
     required this.onSeek,
     this.onDraggingChanged,
     this.onPreviewChanged,
@@ -34,7 +32,6 @@ class RefProgressBar extends StatefulWidget {
   final Duration position;
   final Duration duration;
   final Duration buffered;
-  final PlayerPalette palette;
   final ValueChanged<Duration> onSeek;
   final ValueChanged<bool>? onDraggingChanged;
   final ValueChanged<Duration?>? onPreviewChanged;
@@ -184,7 +181,9 @@ class _RefProgressBarState extends State<RefProgressBar>
                             painter: PlayerProgressPainter(
                               fraction: shown,
                               bufferedFraction: buffered,
-                              palette: widget.palette,
+                              accent: PlayerHudTokens.accent(scheme),
+                              accentEnd: scheme.tertiary,
+                              accentOn: PlayerHudTokens.onAccent(scheme),
                               trackColor: PlayerHudTokens.track(scheme),
                               bufferedColor: PlayerHudTokens.buffered(scheme),
                               grab: grab,
@@ -211,7 +210,9 @@ class PlayerProgressPainter extends CustomPainter {
   PlayerProgressPainter({
     required this.fraction,
     required this.bufferedFraction,
-    required this.palette,
+    required this.accent,
+    required this.accentEnd,
+    required this.accentOn,
     required this.trackColor,
     required this.bufferedColor,
     required this.grab,
@@ -221,7 +222,10 @@ class PlayerProgressPainter extends CustomPainter {
 
   final double fraction;
   final double bufferedFraction;
-  final PlayerPalette palette;
+  /// 全局动态强调色（`ColorScheme.primary`）与其渐变端（`tertiary`）。
+  final Color accent;
+  final Color accentEnd;
+  final Color accentOn;
   final Color trackColor;
   final Color bufferedColor;
   final double grab;
@@ -272,11 +276,11 @@ class PlayerProgressPainter extends CustomPainter {
     final double fw = (fraction.clamp(0.0, 1.0)) * full;
     if (fw > 0.5) {
       final Paint played = Paint()..isAntiAlias = true;
-      if (palette.primary == palette.tertiary) {
-        played.color = palette.primary;
+      if (accent == accentEnd) {
+        played.color = accent;
       } else {
         played.shader = LinearGradient(
-          colors: <Color>[palette.primary, palette.tertiary],
+          colors: <Color>[accent, accentEnd],
         ).createShader(Rect.fromLTWH(0, cy - r, fw, h));
       }
       canvas.drawRRect(
@@ -295,18 +299,23 @@ class PlayerProgressPainter extends CustomPainter {
 
     // 拖动手柄
     if (grab > 0.02) {
-      final double tr = PlayerHudTokens.progressThumb / 2;
+      final double tr =
+          (PlayerHudTokens.progressThumb +
+                  (PlayerHudTokens.progressThumbActive -
+                          PlayerHudTokens.progressThumb) *
+                      grab) /
+          2;
       final Offset center = Offset(fw.clamp(tr, full - tr), cy);
       canvas.drawCircle(
         center,
         tr + 3,
-        Paint()..color = palette.primary.withValues(alpha: 0.28),
+        Paint()..color = accent.withValues(alpha: 0.28),
       );
       canvas.drawCircle(
         center,
         tr,
         Paint()
-          ..color = palette.primary
+          ..color = accent
           ..isAntiAlias = true,
       );
     }
@@ -330,7 +339,7 @@ class PlayerProgressPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = palette.onPrimary.withValues(alpha: 0.55)
+        ..color = accentOn.withValues(alpha: 0.55)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
         ..isAntiAlias = true,
@@ -341,7 +350,9 @@ class PlayerProgressPainter extends CustomPainter {
   bool shouldRepaint(PlayerProgressPainter old) =>
       old.fraction != fraction ||
       old.bufferedFraction != bufferedFraction ||
-      old.palette != palette ||
+      old.accent != accent ||
+      old.accentEnd != accentEnd ||
+      old.accentOn != accentOn ||
       old.grab != grab ||
       old.wavePhase != wavePhase ||
       old.enabled != enabled;

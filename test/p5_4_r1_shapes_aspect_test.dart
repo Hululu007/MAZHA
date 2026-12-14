@@ -69,7 +69,6 @@ Widget _bar({bool enabled = true, Duration buffered = Duration.zero}) {
     position: const Duration(minutes: 1),
     duration: const Duration(minutes: 4),
     buffered: buffered,
-    palette: PlayerPalette.fallback,
     enabled: enabled,
     onSeek: (_) {},
   );

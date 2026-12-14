@@ -73,6 +73,7 @@ Widget _stage() {
     onAudio: () {},
     onSettings: () {},
     onAspect: () {},
+    onEpisodes: () {},
     aspectLabel: '16:9',
     onTapSurface: () {},
   );
@@ -88,7 +89,6 @@ Widget _bar({
     child: RefProgressBar(
       position: const Duration(minutes: 10),
       duration: const Duration(minutes: 100),
-      palette: PlayerPalette.fallback,
       onSeek: onSeek,
       onDraggingChanged: onDragging,
       enabled: enabled,

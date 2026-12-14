@@ -124,7 +124,6 @@ group('作品名归一（TMDB 查询用）', () {
             child: RefProgressBar(
               position: const Duration(seconds: 30),
               duration: const Duration(minutes: 10),
-              palette: PlayerPalette.fallback,
               onSeek: (Duration _) {},
               onDraggingChanged: events.add,
             ),
@@ -168,6 +167,7 @@ group('作品名归一（TMDB 查询用）', () {
             onAudio: () {},
             onSettings: () {},
             onAspect: () {},
+            onEpisodes: () {},
             aspectLabel: '16:9',
             onTapSurface: () => taps++,
           ),

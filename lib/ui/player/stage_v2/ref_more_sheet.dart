@@ -3,20 +3,20 @@ import 'package:m3_catvod/dev/hls_probe.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/player/panels/player_panel.dart';
 
-/// 「更多设置」面板的内容（P5-3-1 起只提供内容，不再自画表面）。
+/// 「更多」面板的内容（只提供内容，不自画表面）。
 ///
 /// 表面、抓手、圆角、关闭键、弹簧与触觉由 [PlayerPanelScaffold] /
 /// `showPlayerPanel` 统一提供。
 ///
-/// **P5-3-4-α-UI §6 去重后的唯一职责**：只放「播放器表面没有独立入口」的功能。
-/// 已有独立入口的一律从这里删掉，避免同一能力两个入口、两份状态：
-/// - 画面比例 → 右上角按钮（`RefGlyph.aspect`，面板 `showPlayerAspectPanel`）；
-/// - 音轨 → 右下角按钮（`RefGlyph.audio`，面板 `showPlayerAudioPanel`）；
-/// - 字幕 → 底栏字幕按钮（面板 `showPlayerSubtitlePanel`）；
-/// - 锁定 → 左下角锁按钮（状态与舞台 `_locked` 同一来源）；
-/// - 播放/暂停、±10 秒 → 中央三键。
+/// **P5-4-R4 去重**：播放器表面已有独立入口的一律不在这里出现——
+/// - 选集 → 右下角选集胶囊（`PlayerEpisodesCapsule`）；
+/// - 画面比例 → 右上 Floating Toolbar 的比例图标；
+/// - 音轨 → 右上 Toolbar；
+/// - 字幕 → 右上 Toolbar；
+/// - 锁定 → 左下角锁定胶囊；
+/// - 播放/暂停、±10 秒 → 中央相连控制组。
+/// 这里只留「播放器表面没有入口」的能力。
 enum RefMoreAction {
-  episodes,
   quality,
   speed,
   switchLine,
@@ -29,7 +29,6 @@ class RefMoreSheet extends StatelessWidget {
     super.key,
     required this.speedLabel,
     required this.qualitySummary,
-    required this.hasEpisodes,
     required this.hasLines,
     required this.onAction,
   });
@@ -38,7 +37,6 @@ class RefMoreSheet extends StatelessWidget {
 
   /// 当前清晰度摘要（真实档位或模式，由舞台按回读结果给出；未知就写未知）。
   final String qualitySummary;
-  final bool hasEpisodes;
   final bool hasLines;
   final ValueChanged<RefMoreAction> onAction;
 
@@ -48,13 +46,6 @@ class RefMoreSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const PlayerPanelSection('播放'),
-        if (hasEpisodes)
-          PlayerPanelRow(
-            label: '选集',
-            icon: const Icon(Icons.grid_view_rounded),
-            detail: '打开选集列表',
-            onTap: () => onAction(RefMoreAction.episodes),
-          ),
         PlayerPanelRow(
           label: '清晰度',
           icon: const Icon(Icons.high_quality_rounded),

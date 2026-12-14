@@ -191,6 +191,7 @@ void main() {
             onAudio: () => taps.add('audio'),
             onSettings: () => taps.add('settings'),
             onAspect: () => taps.add('aspect'),
+            onEpisodes: () => taps.add('episodes'),
             aspectLabel: '16:9',
             onTapSurface: () => taps.add('surface'),
           ),

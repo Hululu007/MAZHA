@@ -315,7 +315,6 @@ void main() {
               position: const Duration(seconds: 20),
               duration: const Duration(seconds: 100),
               buffered: const Duration(seconds: 55),
-              palette: PlayerPalette.fallback,
               onSeek: (Duration _) {},
             ),
           ),
@@ -364,7 +363,6 @@ void main() {
           RefMoreSheet(
             speedLabel: '1.00x',
             qualitySummary: '自动 · 1080p',
-            hasEpisodes: true,
             hasLines: true,
             onAction: got.add,
           ),
@@ -388,12 +386,11 @@ void main() {
       expect(got, <RefMoreAction>[RefMoreAction.quality]);
     });
 
-    test('C2 枚举里不再有 aspect/audio/subtitle/lock', () {
+    test('C2 枚举里不再有 aspect/audio/subtitle/lock/episodes（R4：选集已独立成胶囊）', () {
       final Set<String> names = RefMoreAction.values
           .map((RefMoreAction a) => a.name)
           .toSet();
       expect(names, <String>{
-        'episodes',
         'quality',
         'speed',
         'switchLine',

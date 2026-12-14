@@ -178,6 +178,7 @@ class PlayerStageState extends ConsumerState<PlayerStage>
 
   /// 比例正在下发/回读中：连点合并成一次，避免两次回读互相覆盖（P5-4-R1 §五.7）。
   bool _aspectCycling = false;
+  bool _aspectPending = false;
   bool _boosting = false;
   bool _fullscreen = false;
 
@@ -185,8 +186,10 @@ class PlayerStageState extends ConsumerState<PlayerStage>
   late final PlayerOrientationController _orientation;
 
   double _speedBeforeBoost = 1;
-  double _brightness = 1; // 1 = 正常，0.2 = 最暗（遮罩）
+  final double _brightness = 1; // P5-4-R4：亮度改走真实设备亮度，画面遮罩保持中性
   double _volume = 1;
+  /// P5-4-R4：设备真实屏幕亮度（左竖滑手势写入，退出时还原系统亮度）。
+  double _screenBrightness = 0.5;
 
   /// 亮度/音量手势反馈：仅在竖直拖动期间出现，停手后自动淡出。
   _PlayerLevelKind? _levelHudKind;
@@ -356,6 +359,14 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     _attitude.start();
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // P5-4-R4 十·1：读取设备真实屏幕亮度作为左竖滑起点（读取失败保持默认，不伪造）。
+    unawaited(
+      ScreenBrightness.read().then((double? v) {
+        if (v != null && mounted) {
+          setState(() => _screenBrightness = v);
+        }
+      }),
+    );
     // UI-2C-6-R1 §6：播放器内部的方向策略（姿态跟随 / 锁定），
     // 不读也不改系统全局自动旋转设置。
     _orientation = PlayerOrientationController();
@@ -965,6 +976,8 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     _facade.dispose();
     // P8.1：调色板 notifier 与舞台同生命周期，必须一起释放（否则每进一次播放页
     // 泄漏一个 ValueNotifier 及其监听者）。
+    // P5-4-R4 十·1：离开播放器还原系统亮度，不留下临时窗口覆盖。
+    unawaited(ScreenBrightness.restore());
     _palette.dispose();
     _scrub.dispose();
     _barWidth.dispose();
@@ -1224,10 +1237,19 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       return;
     }
     _aspectCycling = true;
+    if (mounted) {
+      setState(() => _aspectPending = true);
+    }
     try {
       final PlayerAspectMode current = _facade.aspectMode.value;
       // 顺序只由 aspect_cycle.dart 定义一次（与胶囊标签一一对应）。
       final PlayerAspectMode target = nextAspectMode(current);
+      // 先给轻量图标状态反馈，再执行真实切换；窗口内的连点被 _aspectCycling 合并，
+      // 因此不会并发覆盖或状态错乱。
+      await Future<void>.delayed(kAspectTransitionDelay);
+      if (!mounted) {
+        return;
+      }
       final bool confirmed = await _applyAspectMode(target);
       debugPrint(
         'SOURCE_03_B player.aspectCycle from=${current.name} to=${target.name} '
@@ -1235,6 +1257,9 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       );
     } finally {
       _aspectCycling = false;
+      if (mounted) {
+        setState(() => _aspectPending = false);
+      }
     }
   }
 
@@ -1262,7 +1287,6 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       child: RefMoreSheet(
         speedLabel: '${s.playbackSpeed.toStringAsFixed(2)}x',
         qualitySummary: _qualitySummary(),
-        hasEpisodes: true,
         hasLines: widget.onSwitchLine != null,
         onAction: (RefMoreAction a) => Navigator.of(context).pop(a),
       ),
@@ -1271,8 +1295,6 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       return;
     }
     switch (action) {
-      case RefMoreAction.episodes:
-        await _openLibrary();
       case RefMoreAction.quality:
         await _openQuality();
       case RefMoreAction.speed:
@@ -1452,19 +1474,26 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       onSettings: () => unawaited(_openRefMore()),
       aspectLabel: _aspectLabels[_indexOfAspect(mode)],
       onAspect: () => unawaited(_cycleAspect()),
-      onTapSurface: () {
-        // P8.5 §3.3：锁定（隐藏其余控制）时，触摸**只负责唤醒**，不做切换，
-        // 否则用户点一下又把控件藏起来，等于把自己锁死。
-        if (_locked) {
-          if (!_showControls) {
-            setState(() => _showControls = true);
-          }
-          return;
-        }
-        setState(() => _showControls = !_showControls);
-        _scheduleHide();
-      },
+      aspectPending: _aspectPending,
+      onEpisodes: () => unawaited(_openLibrary()),
+      onTapSurface: _onSurfaceTap,
     );
+  }
+
+  /// 画面单击：锁定（隐藏其余控制）时，触摸**只负责唤醒**、不做切换，
+  /// 否则用户点一下又把控件藏起来，等于把自己锁死。
+  ///
+  /// 视频手势层（`PlayerGestureLayer.onTap`）与舞台兜底层共用这一份实现，
+  /// 保证两条点击通路语义一致。
+  void _onSurfaceTap() {
+    if (_locked) {
+      if (!_showControls) {
+        setState(() => _showControls = true);
+      }
+      return;
+    }
+    setState(() => _showControls = !_showControls);
+    _scheduleHide();
   }
 
   @override
@@ -1592,8 +1621,10 @@ class PlayerStageState extends ConsumerState<PlayerStage>
             // 落在**画面区**内（不是整页中心），避免压住片名与选集入口。
             top: 120,
             child: IgnorePointer(
-              child: _PlayerLevelHud(
-                kind: _levelHudKind!,
+              child: PlayerLevelSlider(
+                kind: _levelHudKind == _PlayerLevelKind.brightness
+                    ? PlayerLevelKind.brightness
+                    : PlayerLevelKind.volume,
                 value: _levelHudValue,
               ),
             ),
@@ -1607,12 +1638,7 @@ class PlayerStageState extends ConsumerState<PlayerStage>
   /// 否则那些按钮的点击会被页级手势抢走（UI-2C-6 统一收口时发现的真实缺陷）。
   Widget _withGestures(Widget video) {
     return PlayerGestureLayer(
-      onTap: () {
-        setState(() => _showControls = !_showControls);
-        if (!_locked) {
-          _scheduleHide();
-        }
-      },
+      onTap: _onSurfaceTap,
       onDoubleTap: _togglePlay,
       onLongPressStart: _startBoost,
       onLongPressEnd: _stopBoost,
@@ -1641,22 +1667,37 @@ class PlayerStageState extends ConsumerState<PlayerStage>
         setState(() => _seekPreview = null);
         _scheduleHide();
       },
+      onVerticalDragStart: (DragStartDetails details, double width) {
+        if (!_ready) {
+          return;
+        }
+        // P5-4-R4 十·1/2：拖动开始时锁定左右侧别，整次手势只改一个维度。
+        final bool isLeft = details.localPosition.dx < width / 2;
+        setState(() {
+          _levelHudKind = isLeft
+              ? _PlayerLevelKind.brightness
+              : _PlayerLevelKind.volume;
+          _levelHudValue = isLeft ? _screenBrightness : _volume;
+          _showControls = true;
+        });
+        _levelHudTimer?.cancel();
+      },
       onVerticalDragUpdate: (DragUpdateDetails details) {
         final double dy = -(details.primaryDelta ?? 0);
-        final bool isLeft = details.localPosition.dx < context.size!.width / 2;
+        // 侧别由 onVerticalDragStart 锁定，这里不再按位置重判。
+        final bool isLeft = _levelHudKind == _PlayerLevelKind.brightness;
         setState(() {
           if (isLeft) {
-            _brightness = (_brightness + dy / 300).clamp(0.2, 1.0);
-            _levelHudValue = _brightness;
+            // P5-4-R4 十·1：真实设备亮度（窗口级覆盖），不再只改画面遮罩。
+            _screenBrightness = (_screenBrightness + dy / 300).clamp(0.01, 1.0);
+            unawaited(ScreenBrightness.set(_screenBrightness));
+            _levelHudValue = _screenBrightness;
           } else {
             _volume = (_volume + dy / 300).clamp(0.0, 1.0);
             _facade.setVolume(_volume);
             _levelHudValue = _volume;
           }
           // 交互动画：拖动期间常显（数值随手指连续变化），停手 1.2s 后淡出。
-          _levelHudKind = isLeft
-              ? _PlayerLevelKind.brightness
-              : _PlayerLevelKind.volume;
           _levelHudTimer?.cancel();
           _levelHudTimer = Timer(const Duration(milliseconds: 1200), () {
             if (mounted) {
@@ -1667,6 +1708,7 @@ class PlayerStageState extends ConsumerState<PlayerStage>
         });
       },
       onVerticalDragEnd: _scheduleHide,
+      onVerticalDragCancel: _scheduleHide,
       child: video,
     );
   }
@@ -2406,83 +2448,3 @@ class PlayerStageState extends ConsumerState<PlayerStage>
 /// 竖直手势的两类反馈：左亮度 / 右音量。
 enum _PlayerLevelKind { brightness, volume }
 
-/// 亮度/音量手势反馈（轻量、无文字标题）：图标 + 粗进度条 + 百分比。
-///
-/// 交互动画口径：
-/// - 出现：160ms 从 0.9 缩放到 1.0（`easeOutCubic`），不弹跳；
-/// - 变化：进度条与百分比用 90ms 线性收敛，拖动时跟手不拖影；
-/// - 消失：停手 1.2s 后由舞台置空，避免在画面上长时间停留。
-class _PlayerLevelHud extends StatelessWidget {
-  const _PlayerLevelHud({required this.kind, required this.value});
-
-  final _PlayerLevelKind kind;
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    final PlayerTokens tokens = PlayerTokens.of(context);
-    final bool isBrightness = kind == _PlayerLevelKind.brightness;
-    final double level = value.clamp(0.0, 1.0);
-    final int percent = (level * 100).round();
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0.9, end: 1),
-      duration: const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
-      builder: (BuildContext context, double scale, Widget? child) =>
-          Transform.scale(scale: scale, child: child),
-      child: Container(
-        width: 124,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: ShapeDecoration(
-          color: tokens.panelSurfaceStrong,
-          shape: AppShape.all(16),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              isBrightness
-                  ? Icons.light_mode_rounded
-                  : (percent == 0
-                        ? Icons.volume_off_rounded
-                        : Icons.volume_up_rounded),
-              size: 20,
-              color: tokens.onPanel,
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: AppRadius.all(4),
-              child: SizedBox(
-                height: 6,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    ColoredBox(color: tokens.onPanel.withValues(alpha: 0.16)),
-                    FractionallySizedBox(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: level,
-                      child: ColoredBox(color: tokens.onPanel),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '$percent%',
-              style: AppTextStyle.caption1
-                  .of(context, emphasized: true)
-                  .copyWith(
-                    color: tokens.onPanel,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

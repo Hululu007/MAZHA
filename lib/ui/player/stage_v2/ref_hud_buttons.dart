@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
@@ -8,19 +10,65 @@ import 'package:m3_catvod/ui/motion.dart';
 import 'ref_hud_surface.dart';
 import 'ref_hud_tokens.dart';
 
-/// P5-4-R3：HUD 控件全部改用 **M3 Expressive 形态**（任务书 §2/§3/§4/§5/§6）。
+/// P5-4-R4：播放器 HUD 控件（M3 Expressive + 全局液态玻璃 + 全局动态取色）。
 ///
-/// 造型一律来自 M3 语义，不再自造：
-/// - 返回：横向椭圆（stadium）+ 返回箭头；
-/// - 右上 Floating Toolbar：一个胶囊内三段相连的图标工具；
-/// - 中央：相连的三段式控制组，中央段主操作（primary 容器）；
-/// - 锁定：胶囊，选中态走 `secondaryContainer`；
-/// - 画面比例：纯图标圆形按钮。
-///
-/// 材质统一走 [PlayerHudSurface]（= 全局液态玻璃设置），颜色统一走 `ColorScheme`
-/// 与全局动态色（`PlayerPalette` 由调用方注入到进度条与主操作强调色）。
+/// 与 R3 的差别：
+/// - 右上 Floating Toolbar 四段：字幕 / 音轨 / 比例 / 更多；
+/// - 画面比例从右下移到 Toolbar（纯图标，不显示文字）；
+/// - 右下改为「选集」胶囊（与左下锁定胶囊同族形态）；
+/// - 中央三段控制组不再有实心强调色色板：玻璃开启时透明，仅图标用强调色；
+///   玻璃关闭时回退 M3 正常容器（中央段 `primary` 实底）；
+/// - 颜色一律来自全局 `ColorScheme`（`scheme.primary`），不再使用媒体调色板；
+/// - 所有按钮统一「按下缩放 + 触觉 + M3 ink」的按压反馈，热区不随动画缩放。
 
-/// 左上：横向椭圆返回按钮（替换原来的 X 关闭按钮）。
+/// 按下时轻微缩小（形态反馈与点击热区分离：热区由外层固定尺寸决定）。
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child, required this.onTap, this.haptic});
+
+  final Widget child;
+  final VoidCallback onTap;
+  final ExpressiveHapticLevel? haptic;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
+    final Duration d = ExpressiveSpringProfile.durationFor(context);
+    return Listener(
+      onPointerDown: (_) {
+        if (!_down) setState(() => _down = true);
+      },
+      onPointerUp: (_) {
+        if (_down) setState(() => _down = false);
+      },
+      onPointerCancel: (_) {
+        if (_down) setState(() => _down = false);
+      },
+      child: AnimatedScale(
+        scale: _down && !reduce ? 0.96 : 1,
+        duration: reduce ? Duration.zero : d,
+        curve: Curves.easeOut,
+        child: InkWell(
+          onTap: () {
+            final ExpressiveHapticLevel level =
+                widget.haptic ?? ExpressiveHapticLevel.selection;
+            unawaited(ExpressiveHaptics.play(level));
+            widget.onTap();
+          },
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// 左上：横向椭圆返回按钮。
 class PlayerHudBackButton extends StatelessWidget {
   const PlayerHudBackButton({
     super.key,
@@ -43,12 +91,9 @@ class PlayerHudBackButton extends StatelessWidget {
         child: Center(
           child: PlayerHudSurface(
             borderRadius: BorderRadius.circular(PlayerHudTokens.backRadius),
-            child: InkWell(
-              onTap: () {
-                ExpressiveHaptics.press();
-                onTap();
-              },
-              customBorder: const StadiumBorder(),
+            child: _PressScale(
+              onTap: onTap,
+              haptic: ExpressiveHapticLevel.press,
               child: SizedBox(
                 width: w,
                 height: PlayerHudTokens.backHeight,
@@ -66,22 +111,43 @@ class PlayerHudBackButton extends StatelessWidget {
   }
 }
 
-/// 右上：M3 Expressive Floating Toolbar —— 字幕 / 音轨 / 设置 三段相连。
+/// 画面比例图标（随真实生效档位变化）。Toolbar 段的图标与语义都取这里。
+abstract final class PlayerAspectGlyph {
+  static IconData iconFor(String label) => switch (label) {
+    '自适应' => Icons.fit_screen_rounded,
+    '16:9' => Icons.crop_16_9_rounded,
+    '4:3' => Icons.crop_7_5_rounded,
+    '充满' => Icons.fullscreen_rounded,
+    _ => Icons.aspect_ratio_rounded,
+  };
+}
+
+/// 右上：M3 Expressive Floating Toolbar —— 字幕 / 音轨 / 比例 / 更多 四段相连。
 class PlayerHudToolbar extends StatelessWidget {
   const PlayerHudToolbar({
     super.key,
     required this.onSubtitle,
     required this.onAudio,
-    required this.onSettings,
+    required this.onAspect,
+    required this.onMore,
+    required this.aspectLabel,
     this.subtitleActive = false,
     this.audioActive = false,
+    this.aspectPending = false,
   });
 
   final VoidCallback onSubtitle;
   final VoidCallback onAudio;
-  final VoidCallback onSettings;
+  final VoidCallback onAspect;
+  final VoidCallback onMore;
+
+  /// 当前真实比例文案（只用于语义与图标选择，界面不显示文字）。
+  final String aspectLabel;
   final bool subtitleActive;
   final bool audioActive;
+
+  /// 比例切换中的状态反馈（`_cycleAspect` 的 150ms 过渡窗口）。
+  final bool aspectPending;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +163,6 @@ class PlayerHudToolbar extends StatelessWidget {
         ),
       ),
     );
-    // 固定 48dp 高度：M3 Floating Toolbar 的高度是组件属性，不随父约束拉伸。
     return SizedBox(
       height: PlayerHudTokens.toolbarHeight,
       child: PlayerHudSurface(
@@ -114,7 +179,7 @@ class PlayerHudToolbar extends StatelessWidget {
             ),
             seam,
             _ToolbarSegment(
-              icon: Icons.audiotrack_rounded,
+              icon: Icons.queue_music_rounded,
               label: '音轨',
               size: seg,
               active: audioActive,
@@ -122,10 +187,19 @@ class PlayerHudToolbar extends StatelessWidget {
             ),
             seam,
             _ToolbarSegment(
-              icon: Icons.settings_rounded,
+              icon: PlayerAspectGlyph.iconFor(aspectLabel),
+              label: '画面比例 $aspectLabel，点按切换下一个',
+              size: seg,
+              active: aspectPending,
+              busy: aspectPending,
+              onTap: onAspect,
+            ),
+            seam,
+            _ToolbarSegment(
+              icon: Icons.more_horiz_rounded,
               label: '更多设置',
               size: seg,
-              onTap: onSettings,
+              onTap: onMore,
             ),
           ],
         ),
@@ -141,6 +215,7 @@ class _ToolbarSegment extends StatelessWidget {
     required this.size,
     required this.onTap,
     this.active = false,
+    this.busy = false,
   });
 
   final IconData icon;
@@ -148,6 +223,7 @@ class _ToolbarSegment extends StatelessWidget {
   final double size;
   final VoidCallback onTap;
   final bool active;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -156,21 +232,30 @@ class _ToolbarSegment extends StatelessWidget {
       button: true,
       selected: active,
       label: label,
-      child: InkWell(
-        onTap: () {
-          ExpressiveHaptics.selection();
-          onTap();
-        },
+      child: _PressScale(
+        onTap: onTap,
+        haptic: ExpressiveHapticLevel.selection,
         child: SizedBox(
           width: size,
           height: PlayerHudTokens.toolbarHeight,
-          child: Icon(
-            icon,
-            size: PlayerHudTokens.toolbarIcon,
-            color: active
-                ? scheme.primary
-                : PlayerHudTokens.foreground(scheme),
-          ),
+          child: busy
+              ? Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: ExpressiveLoadingIndicator(
+                      size: 20,
+                      color: PlayerHudTokens.accent(scheme),
+                    ),
+                  ),
+                )
+              : Icon(
+                  icon,
+                  size: PlayerHudTokens.toolbarIcon,
+                  color: active
+                      ? PlayerHudTokens.accent(scheme)
+                      : PlayerHudTokens.foreground(scheme),
+                ),
         ),
       ),
     );
@@ -179,8 +264,10 @@ class _ToolbarSegment extends StatelessWidget {
 
 /// 中央：相连的三段式播放控制组（−10 / 播放暂停 / +10）。
 ///
-/// 中央段是**唯一主操作**：占 3 份宽、M3 primary 容器、图标 30dp；
-/// 两侧各占 2 份宽、透明底、图标 24dp。三段共享一个胶囊外轮廓，中间只留 2dp 接缝。
+/// **透明液态玻璃**（R4 §五）：
+/// - 玻璃开启：整个组是同一个透明液态表面，中央段**不画实底**，只用强调色图标
+///   与一层极淡的强调色薄膜（alpha 0.12）表示主次；
+/// - 玻璃关闭：中央段回退 M3 正常容器（`primary` 实底 + `onPrimary` 图标）。
 class PlayerPlaybackGroup extends StatelessWidget {
   const PlayerPlaybackGroup({
     super.key,
@@ -188,7 +275,6 @@ class PlayerPlaybackGroup extends StatelessWidget {
     required this.buffering,
     required this.onPlayPause,
     required this.onSeekBy,
-    this.accent,
     this.width = 224,
   });
 
@@ -196,19 +282,24 @@ class PlayerPlaybackGroup extends StatelessWidget {
   final bool buffering;
   final VoidCallback onPlayPause;
   final ValueChanged<int> onSeekBy;
-
-  /// 全局动态强调色（Logo / 海报主色），缺省回落 `scheme.primary`。
-  final Color? accent;
   final double width;
+
+  /// 中央段在玻璃下的强调薄膜透明度（足够显示主次，又不遮住后方画面）。
+  static const double heroFilmAlpha = 0.12;
+
+  /// 中央段的填充色：玻璃开启 → 透明薄膜；关闭 → 不透明 primary 实底。
+  static Color heroFill(ColorScheme scheme, {required bool glass}) =>
+      glass ? scheme.primary.withValues(alpha: heroFilmAlpha) : scheme.primary;
+
+  /// 中央段的图标色：玻璃开启 → 强调色；关闭 → onPrimary。
+  static Color heroForeground(ColorScheme scheme, {required bool glass}) =>
+      glass ? scheme.primary : scheme.onPrimary;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color primary = accent ?? scheme.primary;
-    // 减少动效判定只有 ExpressiveSpringProfile 一处实现，控件层只做委托。
+    final bool glass = PlayerHudSurface.glassOf(context);
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
-    // P5-2：控件层统一从 ExpressiveSpringProfile 取时长（light 档），
-    // 减少动效由 durationFor 内部降档，不在这里另立一套时长。
     final Duration fade = ExpressiveSpringProfile.durationFor(context);
     return SizedBox(
       width: width,
@@ -233,15 +324,14 @@ class PlayerPlaybackGroup extends StatelessWidget {
                 child: _GroupSegment(
                   label: playing ? '暂停' : '播放',
                   primary: true,
-                  fill: primary,
-                  foreground: _onColor(primary),
+                  fill: heroFill(scheme, glass: glass),
+                  foreground: heroForeground(scheme, glass: glass),
                   onTap: onPlayPause,
                   iconSize: PlayerHudTokens.groupHeroIcon,
                   child: AnimatedSwitcher(
                     duration: reduce ? Duration.zero : fade,
                     switchInCurve: AppMotion.enter,
                     switchOutCurve: AppMotion.exit,
-                    // Reduce Motion：只保留淡入淡出，不做缩放。
                     transitionBuilder: (Widget child, Animation<double> a) =>
                         reduce
                         ? FadeTransition(opacity: a, child: child)
@@ -262,7 +352,7 @@ class PlayerPlaybackGroup extends StatelessWidget {
                             height: 22,
                             child: ExpressiveLoadingIndicator(
                               size: 22,
-                              color: _onColor(primary),
+                              color: heroForeground(scheme, glass: glass),
                             ),
                           )
                         : Icon(
@@ -271,7 +361,7 @@ class PlayerPlaybackGroup extends StatelessWidget {
                                 : Icons.play_arrow_rounded,
                             key: ValueKey<bool>(playing),
                             size: PlayerHudTokens.groupHeroIcon,
-                            color: _onColor(primary),
+                            color: heroForeground(scheme, glass: glass),
                           ),
                   ),
                 ),
@@ -320,24 +410,18 @@ class _GroupSegment extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: InkWell(
-        onTap: () {
-          if (primary) {
-            ExpressiveHaptics.press();
-          } else {
-            ExpressiveHaptics.selection();
-          }
-          onTap();
-        },
-        customBorder: const StadiumBorder(),
+      child: _PressScale(
+        onTap: onTap,
+        haptic: primary
+            ? ExpressiveHapticLevel.press
+            : ExpressiveHapticLevel.selection,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: primary ? fill : Colors.transparent,
             borderRadius: BorderRadius.circular(PlayerHudTokens.groupRadius),
           ),
           child: Center(
-            child: child ??
-                Icon(icon, size: iconSize, color: foreground),
+            child: child ?? Icon(icon, size: iconSize, color: foreground),
           ),
         ),
       ),
@@ -345,21 +429,16 @@ class _GroupSegment extends StatelessWidget {
   }
 }
 
-/// 左下：锁定胶囊（M3 选中态用 `secondaryContainer`）。
+/// 左下：锁定胶囊。
 class PlayerLockCapsule extends StatelessWidget {
   const PlayerLockCapsule({
     super.key,
     required this.locked,
     required this.onTap,
-    this.accent,
   });
 
   final bool locked;
   final VoidCallback onTap;
-
-  /// 全局动态取色的强调色（媒体 Logo/海报主色）。与中央控制组同源，
-  /// 保证锁定激活态和播放键是同一套颜色，而不是各自取一套。
-  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
@@ -368,34 +447,35 @@ class PlayerLockCapsule extends StatelessWidget {
       button: true,
       selected: locked,
       label: locked ? '解锁' : '锁定',
-      child: PlayerHudSurface(
-        borderRadius: BorderRadius.circular(PlayerHudTokens.lockRadius),
-        child: InkWell(
-          onTap: () {
-            ExpressiveHaptics.toggle();
-            onTap();
-          },
-          customBorder: const StadiumBorder(),
-          child: Container(
-            height: PlayerHudTokens.lockHeight,
-            constraints: const BoxConstraints(
-              minWidth: PlayerHudTokens.lockMinWidth,
-            ),
-            decoration: locked
-                ? BoxDecoration(
-                    color: accent ?? scheme.secondaryContainer,
-                    borderRadius:
-                        BorderRadius.circular(PlayerHudTokens.lockRadius),
-                  )
-                : null,
-            child: Icon(
-              locked ? Icons.lock_rounded : Icons.lock_open_rounded,
-              size: PlayerHudTokens.lockIcon,
-              color: locked
-                  ? (accent == null
-                        ? scheme.onSecondaryContainer
-                        : _onColor(accent!))
-                  : PlayerHudTokens.foreground(scheme),
+      child: SizedBox(
+        height: PlayerHudTokens.minTapTarget,
+        child: Center(
+          child: PlayerHudSurface(
+            borderRadius: BorderRadius.circular(PlayerHudTokens.capsuleRadius),
+            child: _PressScale(
+              onTap: onTap,
+              haptic: ExpressiveHapticLevel.toggle,
+              child: Container(
+                height: PlayerHudTokens.capsuleHeight,
+                constraints: const BoxConstraints(
+                  minWidth: PlayerHudTokens.capsuleMinWidth,
+                ),
+                decoration: locked
+                    ? BoxDecoration(
+                        color: PlayerHudTokens.accent(scheme),
+                        borderRadius: BorderRadius.circular(
+                          PlayerHudTokens.capsuleRadius,
+                        ),
+                      )
+                    : null,
+                child: Icon(
+                  locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                  size: PlayerHudTokens.capsuleIcon,
+                  color: locked
+                      ? PlayerHudTokens.onAccent(scheme)
+                      : PlayerHudTokens.foreground(scheme),
+                ),
+              ),
             ),
           ),
         ),
@@ -404,59 +484,63 @@ class PlayerLockCapsule extends StatelessWidget {
   }
 }
 
-/// 右下：画面比例（纯图标，点击即切下一档，不弹任何面板）。
-class PlayerAspectButton extends StatelessWidget {
-  const PlayerAspectButton({
+/// 右下：选集胶囊（与锁定胶囊同族形态；沿用「更多」面板里选集的同一图标
+/// `Icons.grid_view_rounded`，不再另画一套字形）。
+class PlayerEpisodesCapsule extends StatelessWidget {
+  const PlayerEpisodesCapsule({
     super.key,
     required this.onTap,
-    required this.aspectLabel,
+    this.label = '选集',
   });
 
   final VoidCallback onTap;
-
-  /// 仅用于无障碍语义（界面不显示文字）。
-  final String aspectLabel;
-
-  /// 当前比例对应的图标：状态变化体现在图标上，而不是文字胶囊。
-  /// 传入 `null` 时退回通用比例图标。
-  static IconData iconFor(String label) => switch (label) {
-    '自适应' => Icons.fit_screen_rounded,
-    '16:9' => Icons.crop_16_9_rounded,
-    '4:3' => Icons.crop_7_5_rounded,
-    '充满' => Icons.fullscreen_rounded,
-    _ => Icons.aspect_ratio_rounded,
-  };
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      label: '画面比例 $aspectLabel，点按切换下一个',
-      child: PlayerHudSurface(
-        borderRadius: BorderRadius.circular(PlayerHudTokens.aspectSize / 2),
-        child: InkWell(
-          onTap: () {
-            ExpressiveHaptics.selection();
-            onTap();
-          },
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: PlayerHudTokens.aspectSize,
-            height: PlayerHudTokens.aspectSize,
-            child: Icon(
-              iconFor(aspectLabel),
-              size: PlayerHudTokens.aspectIcon,
-              color: PlayerHudTokens.foreground(scheme),
+      label: label,
+      excludeSemantics: true,
+      child: SizedBox(
+        height: PlayerHudTokens.minTapTarget,
+        child: Center(
+          child: PlayerHudSurface(
+            borderRadius: BorderRadius.circular(PlayerHudTokens.capsuleRadius),
+            child: _PressScale(
+              onTap: onTap,
+              haptic: ExpressiveHapticLevel.selection,
+              child: Container(
+                height: PlayerHudTokens.capsuleHeight,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PlayerHudTokens.capsulePadH,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.grid_view_rounded,
+                      size: PlayerHudTokens.capsuleIcon,
+                      color: PlayerHudTokens.foreground(scheme),
+                    ),
+                    const SizedBox(width: PlayerHudTokens.capsuleTextGap),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: PlayerHudTokens.foreground(scheme),
+                        fontSize: PlayerHudTokens.capsuleLabelFontSize,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-Color _onColor(Color background) {
-  final double l = background.computeLuminance();
-  return l > 0.5 ? const Color(0xFF1B1B1F) : const Color(0xFFFFFFFF);
 }

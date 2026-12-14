@@ -13,6 +13,10 @@ const List<PlayerAspectMode> kPlayerAspectCycle = <PlayerAspectMode>[
   PlayerAspectMode.fill,
 ];
 
+/// 比例切换的**状态反馈窗口**（P5-4-R4 §三·3）：点击后图标先给 150ms 的轻量
+/// 状态反馈，再执行真实比例切换。窗口太短读不出反馈，太长会让操作显得迟钝。
+const Duration kAspectTransitionDelay = Duration(milliseconds: 150);
+
 /// 返回 `current` 在循环里的**下一个**模式；已经在末尾则回到第一个。
 ///
 /// `current` 不在顺序表里（例如未来新增了枚举值但忘了登记）时不抛异常、也不

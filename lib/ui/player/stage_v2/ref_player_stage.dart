@@ -47,6 +47,8 @@ class RefPlayerStage extends StatelessWidget {
     required this.onAudio,
     required this.onSettings,
     required this.onAspect,
+    this.aspectPending = false,
+    required this.onEpisodes,
     required this.aspectLabel,
     required this.onTapSurface,
     this.logo,
@@ -92,8 +94,14 @@ class RefPlayerStage extends StatelessWidget {
   final VoidCallback onAudio;
   final VoidCallback onSettings;
 
-  /// 右上角画面比例入口：打开比例面板（不再是「循环切一个」）。
+  /// 右上 Toolbar 画面比例入口：点按即切下一档（不弹面板）。
   final VoidCallback onAspect;
+
+  /// 比例切换中的状态反馈窗口（150ms 过渡），仅影响图标反馈，不延迟真实切换。
+  final bool aspectPending;
+
+  /// 右下角「选集」胶囊入口（从「更多」面板独立出来）。
+  final VoidCallback onEpisodes;
 
   /// 当前**真实生效**的比例文案（来自 `VideoPlayerFacade.aspectMode`）。
   final String aspectLabel;
@@ -144,11 +152,13 @@ class RefPlayerStage extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              Center(child: video),
-              if (subtitleOverlay != null) subtitleOverlay!,
+              // 命中顺序：视频层（PlayerGestureLayer）在上，点击/拖动都交给它；
+              // 这层 tap 兜底在视频之下，只服务视频自身不消费指针的场景。
               Positioned.fill(
                 child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTapSurface),
               ),
+              Center(child: video),
+              if (subtitleOverlay != null) subtitleOverlay!,
             ],
           ),
         ),
@@ -187,6 +197,8 @@ class RefPlayerStage extends StatelessWidget {
               onAudio: onAudio,
               onSettings: onSettings,
               onAspect: onAspect,
+              aspectPending: aspectPending,
+              onEpisodes: onEpisodes,
               aspectLabel: aspectLabel,
               onTapSurface: onTapSurface,
               platformStatusBarDp: platformStatusBarDp,
@@ -211,11 +223,13 @@ class RefPlayerStage extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              Center(child: video),
-              if (subtitleOverlay != null) subtitleOverlay!,
+              // 命中顺序：视频层（PlayerGestureLayer）在上，点击/拖动都交给它；
+              // 这层 tap 兜底在视频之下，只服务视频自身不消费指针的场景。
               Positioned.fill(
                 child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTapSurface),
               ),
+              Center(child: video),
+              if (subtitleOverlay != null) subtitleOverlay!,
             ],
           ),
         ),
@@ -244,7 +258,9 @@ class RefPlayerStage extends StatelessWidget {
           onAudio: onAudio,
           onSettings: onSettings,
           onAspect: onAspect,
-              aspectLabel: aspectLabel,
+          aspectPending: aspectPending,
+          onEpisodes: onEpisodes,
+          aspectLabel: aspectLabel,
           onTapSurface: onTapSurface,
         ),
       ],
@@ -314,6 +330,8 @@ class _Controls extends StatelessWidget {
     required this.onAudio,
     required this.onSettings,
     required this.onAspect,
+    this.aspectPending = false,
+    required this.onEpisodes,
     required this.aspectLabel,
     required this.onTapSurface,
     this.overlayScrim = false,
@@ -346,6 +364,8 @@ class _Controls extends StatelessWidget {
   final VoidCallback onAudio;
   final VoidCallback onSettings;
   final VoidCallback onAspect;
+  final bool aspectPending;
+  final VoidCallback onEpisodes;
   final String aspectLabel;
   final VoidCallback onTapSurface;
   final bool overlayScrim;
@@ -430,7 +450,10 @@ class _Controls extends StatelessWidget {
                       PlayerHudToolbar(
                         onSubtitle: onSubtitle,
                         onAudio: onAudio,
-                        onSettings: onSettings,
+                        onAspect: onAspect,
+                        onMore: onSettings,
+                        aspectLabel: aspectLabel,
+                        aspectPending: aspectPending,
                       ),
                     ],
                   ),
@@ -442,16 +465,11 @@ class _Controls extends StatelessWidget {
                 child: ValueListenableBuilder<PlayerSnapshot>(
                   valueListenable: snapshot,
                   builder: (BuildContext context, PlayerSnapshot snap, Widget? _) =>
-                      ValueListenableBuilder<PlayerPalette>(
-                        valueListenable: palette,
-                        builder: (BuildContext context, PlayerPalette pal, Widget? _) =>
-                            PlayerPlaybackGroup(
-                              playing: snap.isPlaying,
-                              buffering: snap.isBuffering,
-                              onPlayPause: onPlayPause,
-                              onSeekBy: onSeekBy,
-                              accent: pal.primary,
-                            ),
+                      PlayerPlaybackGroup(
+                        playing: snap.isPlaying,
+                        buffering: snap.isBuffering,
+                        onPlayPause: onPlayPause,
+                        onSeekBy: onSeekBy,
                       ),
                 ),
               ),
@@ -467,7 +485,7 @@ class _Controls extends StatelessWidget {
                   builder: (BuildContext context, PlayerSnapshot snap, Widget? _) =>
                       ValueListenableBuilder<PlayerPalette>(
                         valueListenable: palette,
-                        builder: (BuildContext context, PlayerPalette pal, Widget? _) => Column(
+                        builder: (BuildContext context, PlayerPalette __, Widget? _) => Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -517,7 +535,6 @@ class _Controls extends StatelessWidget {
                                     position: snap.position,
                                     duration: snap.duration,
                                     buffered: snap.bufferedPosition,
-                                    palette: pal,
                                     preview: preview,
                                     enabled: !locked,
                                     onSeek: onSeek,
@@ -558,43 +575,29 @@ class _Controls extends StatelessWidget {
                                 );
                               },
                             ),
+                            // P5-4-R4：底部第二层 = 锁定胶囊（左）+ 选集胶囊（右）；
+                            // 画面比例已上移到右上 Toolbar（§三/§四）。
                             Row(
                               children: <Widget>[
-                                PlayerHudIconButton(
-                                  glyph: locked ? RefGlyph.unlock : RefGlyph.lock,
-                                  compact: true,
-                                  selected: locked,
-                                  label: locked ? '解锁' : '锁定',
+                                PlayerLockCapsule(
+                                  locked: locked,
                                   onTap: onToggleLock,
                                 ),
                                 const Spacer(),
-                                // 锁定态只留解锁键 + 明确提示：既看得见状态，也不会误触。
                                 if (chrome.lockHint)
                                   const Padding(
-                                    padding: EdgeInsets.only(right: 4),
+                                    padding: EdgeInsets.only(right: 8),
                                     child: Text(
                                       '已锁定 · 点按左下角解锁',
                                       style: TextStyle(
-                                        fontSize: PlayerHudTokens.timeFontSizeActive,
-                                        color: PlayerHudTokens.hudForegroundMuted,
+                                        fontSize: PlayerHudTokens.hintFontSize,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ),
+                                // 锁定态只留解锁入口：选集等其它工具随分区一起隐藏。
                                 if (chrome.bottomExtras)
-                                  PlayerHudIconButton(
-                                    glyph: RefGlyph.subtitle,
-                                    compact: true,
-                                    label: '字幕',
-                                    onTap: onSubtitle,
-                                  ),
-                                if (chrome.bottomExtras)
-                                  PlayerHudIconButton(
-                                    glyph: RefGlyph.audio,
-                                    compact: true,
-                                    label: '音轨',
-                                    onTap: onAudio,
-                                  ),
+                                  PlayerEpisodesCapsule(onTap: onEpisodes),
                               ],
                             ),
                           ],
