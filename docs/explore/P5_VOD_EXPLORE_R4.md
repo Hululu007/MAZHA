@@ -5,7 +5,7 @@
 - 代码提交：`c1fe0b7ce80ce1940372df9930eff0aedaf183ed`（feat(vod): rebuild Explore home composition (BunPod R4)，10 files，+1276/−338）
 - 文档提交：本报告 + `docs/evidence/p5_vod_explore_r4/`（13 张真机截图 + device_acceptance.txt）+ `docs/design-system/MAZHA_M3_ADAPTATION.md`（D-8 更新 / D-10 新增）
 - 设备：Samsung Galaxy Z Fold6（SM-W9025），Android 15 / API 35，构建 `app-release.apk` versionCode 2482
-- 结论：**PASS**（核心构图 / 状态栏沉浸 / 真实数据 / 深浅色 / 转动屏）；按压动效逐帧 = **UI_ONLY**；真实外屏 = **PARTIAL**（视口模拟替代）；推送 = 见交付回复（如遇网络阻断记 **BLOCKED**）
+- 结论：**PASS**（核心构图 / 状态栏沉浸 / 真实数据 / 深浅色 / 转动屏）；按压动效逐帧 = **UI_ONLY**；真实外屏 = **PARTIAL**（视口模拟替代）；推送 = **PASS**（三方 SHA 一致，见 H）
 
 ## A. 基线与 P9 保护
 
@@ -158,7 +158,7 @@
 - 代码提交：`c1fe0b7ce80ce1940372df9930eff0aedaf183ed`（`feat(vod): rebuild Explore home composition (BunPod R4)`，10 个文件：lib/ui/explore/vod_explore.dart、vod_poster_fan.dart、vod_all_view.dart、vod_open.dart；lib/ui/home/home_view.dart、lib/ui/shell/app_shell.dart；test/p5_vod_explore_r3_test.dart、p5_vod_explore_r4_test.dart、app_smoke_test.dart、p3_shell_keepalive_test.dart）。
 - 文档提交：本报告 + `docs/evidence/p5_vod_explore_r4/`（14 文件）+ `docs/design-system/MAZHA_M3_ADAPTATION.md`（D-8 更新、D-10 新增）。
 - 暂存前逐文件列出路径，未用 `git add -A` / `git add .`；未 `--force`、未 reset/clean/rebase。提交后 `git status` 只剩 P9 WIP（10 M + 13 ??）。
-- 推送：本阶段完成后执行 `git push origin main`；此前 4 次均被本机代理阻断（`schannel: failed to receive handshake, SSL/TLS connection failed`），若仍阻断见最终交付回复（BLOCKED，本地提交保留，不声称已推送）。待推送本地提交：`dca45eb`、`a16289b`、`58fa097`、`8359af8`、`c1fe0b7`、文档提交。
+- 推送：2026-12-16 `git push origin main` 成功（`9b849ee..2ba87c8  main -> main`，此前的 `dca45eb`、`a16289b`、`58fa097`、`8359af8` 与 R4 的 `c1fe0b7`、`2ba87c8` 共 6 个提交一并推送）。推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `2ba87c88b91c6f647b04b9d12de1d9776de63003`。P9 复核 files=27 same=24 diff=3，工作区仅剩 P9 WIP（23 行）。
 
 ## I. 遗留问题
 
