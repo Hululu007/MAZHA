@@ -1,0 +1,56 @@
+P5-VOD-EXPLORE-R4 真机验收记录
+================================
+设备：Samsung Galaxy Z Fold6（SM-W9025），Android 15 / API 35
+内屏（displayId 0，活动）：1856 x 2160 px @ 420 dpi（2.625x）≈ 707.0 x 822.9 dp，竖屏，展开态，rotation 0
+   显示模式 renderFrameRate 120.00001 Hz（系统报告，未逐帧采样）；顶部安全区 ≈ 32dp（hero 文本节点起点 y=111px = 42.3dp = 顶部 inset + 10dp 内边距）
+外屏（displayId 1，state OFF）：968 x 2376 px @ 420 dpi ≈ 368.8 x 905.1 dp，cutout 顶部 88px（33.5dp）
+   本轮未物理合盖操作外屏；外屏尺寸用 `wm size 968x2376` 逻辑视口模拟（r4_11，已标注为视口模拟，不是真实外屏）
+adb：D:\dev\android-sdk\platform-tools\adb.exe -s RFCX61NMQQM
+应用：com.m3catvod，versionName 0.1.0，versionCode 2482，minSdk 24 / targetSdk 37
+APK：build/app/outputs/flutter-apk/app-release.apk（40,678,120 B，2026-12-16 02:00:28）
+     SHA-256 3454A67294E3F82508606B439B467C1C71C557DB182CC42E7AD7E9FBD0FBC7B4
+构建命令：flutter build apk --release --build-number 2482 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+主题：主验收为应用内「深色 · 鲜明」；浅色经 app 内「我的 → 外观 → 外观模式 → 浅色」切换（r4_07/r4_08），验证后恢复深色
+状态栏/系统栏：lib/main.dart 已 SystemUiMode.edgeToEdge + 两条形栏透明；本次未改 MainActivity/SystemChrome 全局配置
+
+自动化：
+- flutter test test/p5_vod_explore_r4_test.dart → 7 passed（含 fan 去重/不凑数、占位、真实海报点击、hero 沉浸顶部 y=0、无海报不伪造、窄视口/横屏不溢出）
+- flutter test test/p5_vod_explore_r3_test.dart → 12 passed（R3 匹配/Explore/主页/查看全部/搜索/订阅回归）
+- 相关与守卫测试 14 文件 → 176 passed（含 p3_shell_keepalive、p4_category_*、p9_1_badge_and_immersion、p9_page_migration、p11_section_header_gutter、app_smoke）
+- 全量 flutter test --no-pub → +2639 ~9 -29（29 条失败全为既有 quickjs_c_bridge.dll 缺失：p4_host_dsl_test / p4_js_category_filters_test / p4_js_http_replay_test / p4_js_site_client_test；R3 基线为 +2631 ~9 -29，本轮 +8 = 新增 R4 测试 7 + 查看全部用例 1）
+- flutter analyze --no-pub lib → 414 issues（0 error / 104 warning / 310 info）；R3 基线 416（0/106/310），差值来自 home_view 删除未用 import
+
+真机验收项（A–L）：
+A 状态栏连续绘制无黑边：PASS —— r4_01/r4_09 深色：primaryContainer 从 y=0 起（状态栏图标直接叠在橙色容器上，无黑带/无色带断层），容器底圆角 52 可见；r4_07 浅色同样连续。
+B 站源名正确并可真实切换：PASS —— 语义节点 desc「切换点播源：片单┃」bounds [63,111][409,282]；点按打开「切换播放源（共 51 个站点 · 仅当前订阅源）」sheet（r4_02）；选「👽玩偶哥哥┃4K弹幕」后 desc 变为「切换点播源：👽玩偶哥哥┃4K弹幕」（r4_03）；再开 sheet 该项标「当前」；随后切回「片单┃」。站名「片单┃」为真实订阅站点名去掉 HTML 标签后的显示（原名含 `<修复所有>`）。
+C 切换后顶部海报组合更新：PASS —— 片单源 fan：后会友期 / 云初令 / 第二个信号 / 复仇者联盟5 / 天赋；玩偶哥哥源 fan：妈祖在人间 / 纸老虎 / 叫我冠军队 / 雷吉·丁金斯的兴衰 第二季 / 生不如死2（真实 vodName/vodPic，数量以真实列表为准，最多 5 张）。
+D 切换后分类网格更新：PASS —— 片单源：热门电影 / 热播剧集 / 热播综艺 / 电影筛选…；玩偶哥哥源：玩偶电影 / 玩偶剧集 / 臻彩视界 / 短漫剧…（r4_03）。
+E 顶部海报来自真实 VOD：PASS —— 即 home.list 的 Vod；点击中央主海报（妈祖在人间）进入详情页（r4_04：desc 妈祖在人间、立即播放、换源（1）、追剧、收藏、播出日历、选集、来源 👽玩偶哥哥┃4K弹幕）。
+F 每个分类卡内部真实海报：PASS（有图源）/ 占位（无图源）—— 分类卡内 fan 取 categoryProvider(siteKey, typeId, page=1) 的真实 list；玩偶电影卡内为 just illusion 等 5 张真实海报；玩偶剧集/臻彩视界部分槽位因该源 vodPic 缺失或加载失败显示统一 Expressive 占位（不伪造、不借图）；短漫剧卡 5 张真实海报。r4_01 的 4 张卡内均为各自分类真实海报。
+G 海报卡点击进详情/播放：PASS（详情）；本轮真机未点击详情页「立即播放」按钮，播放链未在 R4 改动（沿用既有 unified detail → player 调用链）。
+H 「查看全部」进当前站源完整内容列表：PASS —— 点击「查看全部」（bounds [63,791][1793,938]）→ VodAllView（r4_05）：标题「全部内容」、『👽玩偶哥哥┃4K弹幕 · 共 255 部』、8 个真实分类筛选 chip、5 列海报墙（VodPosterWallCard，真实海报/备注/源名）；返回键回到首页。
+I 异形卡片与 Morph 按压动效真机可见：UI_ONLY —— 异形可见：顶部主海报为 clover Expressive 形，卡片 28dp 圆角；按压 Morph 由 MotionPressable（28→48 / FAB）和 ExpressiveSpringValue 实现并在 widget 测试中通过；真机只验证点击响应与无异常，按压瞬间动效未逐帧/录屏取证（静态截图不能证明动效）。
+J 深浅色均无背景断层：PASS —— 深色 r4_01/r4_03/r4_09；浅色 r4_07（首页与 hero 连续、分类 pastel 配色正常）、r4_08（分类海报墙）。
+K 折叠屏内外屏及横竖屏：PARTIAL —— 真机内屏横屏（user_rotation=1，2160×1856，r4_10）正常：hero、双列分类卡、右侧竖向 dock 无溢出；物理外屏未合盖实测（display 1 state OFF）；以 `wm size 968x2376` 模拟外屏逻辑视口（r4_11，968×2376）正常：双列 6+ 卡可见、底部横向 dock、无溢出；widget 测试同样覆盖 368.8×905.1 与 822.9×707.0 视口不溢出。模拟视口不作为真实外屏验收。
+L R3 搜索/添加/匹配回归：PASS —— r4_12 搜索空态（底部圆角 44 头部 + 胶囊输入框）；输入 `https://example.com/tvbox.json` 后 r4_13 显示「识别到输入的是地址/配置，不做片名搜索」+ VodLinkCard「可添加点播源 · 来自 example.com 的订阅地址，添加后解析站点」，未发起聚合搜索；「退出搜索」返回；r3 测试 12 条全通过（含订阅页预填/清空/粘贴、匹配四态、查看全部、分类跳转）。
+
+截图清单（docs/evidence/p5_vod_explore_r4/，均为 adb screencap 原图）：
+r4_01_home_dark.png            1856x2160  1,888,843 B  sha256 e97833cdb932dcda…
+r4_02_source_sheet.png         1856x2160    511,032 B  sha256 da45b915dc471c2f…
+r4_03_home_switched.png        1856x2160  1,610,881 B  sha256 17516599d52dee99…
+r4_04_poster_detail.png        1856x2160    375,765 B  sha256 fc53070f7db7ea09…
+r4_05_all_view.png             1856x2160  3,823,190 B  sha256 9aca7c6f5c2169a1…
+r4_06_category_list.png        1856x2160  3,527,457 B  sha256 7f822ec4c8ccb831…
+r4_07_home_light.png           1856x2160  1,608,485 B  sha256 5107a6a4a6cc4145…
+r4_08_category_light.png       1856x2160  3,528,125 B  sha256 b8d7cdc814092296…
+r4_09_home_dark_restored.png   1856x2160  1,888,590 B  sha256 5cf3774a59ded13e…
+r4_10_home_landscape.png       2160x1856  1,236,954 B  sha256 f01e92e3bf36ce55…
+r4_11_narrow_viewport.png       968x2376    936,309 B  sha256 efdd817255daad85…（wm size 视口模拟，非真实外屏）
+r4_12_search_idle.png          1856x2160    201,262 B  sha256 a227e9733d918322…
+r4_13_search_link_regression.png 1856x2160  157,025 B  sha256 b8b389c9367aecb0…
+
+已知限制 / 遗留：
+- 分类卡右侧与既有悬浮 dock 有局部重叠（AppShell 既有浮动 Dock 叠在内容之上；非本轮引入，未改 Dock 布局）。
+- 首页站点名来自真实配置，含 HTML 标签时 _plainName 会去标签，可能出现「片单┃」这类结尾分隔符。
+- 分类卡内 fan 仅在 page1 到达后展示；加载/错误/空显示统一占位（不显示假海报）。
+- 外屏真机合盖验收、按压动效逐帧录屏、详情页播放按钮点击留待后续轮次。
