@@ -29,6 +29,8 @@ import 'package:m3_catvod/ui/home/prefetch_window.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/shell/app_shell.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
+import 'package:m3_catvod/ui/explore/vod_explore.dart';
+import 'package:m3_catvod/ui/shell/source_sheet.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
@@ -176,11 +178,22 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final config = ref.watch(subscriptionProvider);
     final siteKey = ref.watch(selectedSiteProvider);
     final hasSubscription = ref.watch(subscriptionListProvider).urls.isNotEmpty;
+    // R3：点播源主页沉浸式顶部——展示当前业务上下文对应的真实站源数据
+    // （站源数 / 分类数），不新增搜索栏与国家切换控件。
+    final int siteCount = playableSites(config.value).length;
+    final AsyncValue<HomeContent>? homeAsync =
+        siteKey == null || config.value == null
+        ? null
+        : ref.watch(homeContentProvider(siteKey));
+    final int categoryCount =
+        homeAsync?.asData?.value.categories.length ?? 0;
     return Column(
       children: [
-        ShellAppBar(
-          title: _plainName(_siteName()),
-          subtitle: hasSubscription ? '长按底部「首页」换源' : '还没有订阅源',
+        VodExploreHeader(
+          siteName: _plainName(_siteName()),
+          siteCount: siteCount,
+          categoryCount: categoryCount,
+          onChangeSource: () => showSourceSheet(context),
         ),
         Expanded(
           child: config.when(
@@ -253,25 +266,49 @@ class _HomeBody extends StatefulWidget {
 }
 
 class _HomeBodyState extends State<_HomeBody> {
-  int _loaded = 0;
-  bool _anyData = false;
-
-  void _onStripLoaded(bool hasData) {
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _loaded++;
-      _anyData = _anyData || hasData;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final categories = widget.home.categories.take(12).toList(growable: false);
-    final allLoaded = categories.isNotEmpty && _loaded >= categories.length;
     return CustomScrollView(
       slivers: [
+        // R3：分类入口改成 Expressive 分类卡片网格（BunPod ExploreBrowse /
+        // ExploreCategoryTile），数据全部来自 home.categories 真实分类。
+        if (categories.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SectionHeader(title: '分类')),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 220,
+                mainAxisExtent: 104,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final VodCategory category = categories[index];
+                return VodExploreCategoryTile(
+                  category: category,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CategoryListView(
+                          siteKey: widget.siteKey,
+                          typeId: category.typeId,
+                          title: category.typeName,
+                          // 首页为该分类声明的筛选项（类型/地区/年份…）：
+                          // 带进分类页，保留原有筛选与翻页能力。
+                          filters:
+                              widget.home.filters[category.typeId] ??
+                              const <FilterGroup>[],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              }, childCount: categories.length),
+            ),
+          ),
+        ],
         if (widget.home.list.isNotEmpty) ...[
           const SliverToBoxAdapter(child: SectionHeader(title: '推荐')),
           SliverToBoxAdapter(
@@ -291,21 +328,8 @@ class _HomeBodyState extends State<_HomeBody> {
             ),
           ),
         ],
-        // 每个分类 = 一行横向无限的海报（没有多余的分类九宫格）
-        for (final category in categories)
-          SliverToBoxAdapter(
-            child: CategoryStrip(
-              siteKey: widget.siteKey,
-              category: category,
-              // 首页为该分类声明的筛选项（类型/地区/年份…）：带进「更多」的分类页，
-              // 缺了它分类页就没有筛选条，只剩翻页。
-              filters:
-                  widget.home.filters[category.typeId] ?? const <FilterGroup>[],
-              onLoaded: _onStripLoaded,
-            ),
-          ),
-        // 该源所有分类都拿不到内容时的兜底提示
-        if (categories.isNotEmpty && allLoaded && !_anyData)
+        // 这个源既没有分类也没有推荐时的兜底提示。
+        if (categories.isEmpty && widget.home.list.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
@@ -318,7 +342,6 @@ class _HomeBodyState extends State<_HomeBody> {
             ),
           ),
         // E1：末尾只留「12 的内容间隙 + 系统手势区」，不再给 Dock 预留高度。
-        // Dock 是浮层且随滚动收缩，多留的那一段只会把最后一条推荐带顶到空处。
         SliverToBoxAdapter(
           child: SizedBox(height: shellTailGap(context, contentGap: 12)),
         ),
@@ -1021,6 +1044,20 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
 
   @override
   Widget build(BuildContext context) {
+    // R3：海报墙卡片的「源信息」列——真实站点名（找不到就退回 siteKey）。
+    final TvBoxConfig? cfg = ref.watch(subscriptionProvider).value;
+    String siteName = '';
+    if (cfg != null) {
+      for (final TvBoxSite site in cfg.sites) {
+        if (site.key == widget.siteKey) {
+          siteName = site.name;
+          break;
+        }
+      }
+    }
+    if (siteName.isEmpty) {
+      siteName = widget.siteKey;
+    }
     return Scaffold(
       // F3：分类页顶部不再用 Material `AppBar` —— 它的 surfaceTint 与
       // `scrolledUnderElevation` 会在滚动时压出一条色带／阴影，看起来就是
@@ -1044,6 +1081,20 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
               style: AppTextStyle.title3.of(context, emphasized: true),
             ),
           ),
+          // R3：标题下的源信息与状态行（真实源名 + 已加载数量）。
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+              child: Text(
+                '$siteName · 已加载 ${_items.length} 部',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption2
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ),
           if (widget.filters.isNotEmpty)
             SliverToBoxAdapter(
               child: _FilterBar(
@@ -1062,16 +1113,24 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
             ),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 124,
+                maxCrossAxisExtent: 140,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.56,
+                childAspectRatio: 0.54,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) =>
-                    VodPosterCard(vod: _items[index], siteKey: widget.siteKey),
-                childCount: _items.length,
-              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final Vod vod = _items[index];
+                return VodPosterWallCard(
+                  vod: vod,
+                  siteName: siteName,
+                  onTap: () => _openDetail(
+                    context,
+                    siteKey: widget.siteKey,
+                    vodId: vod.vodId,
+                    vodName: vod.vodName,
+                  ),
+                );
+              }, childCount: _items.length),
             ),
           ),
           SliverToBoxAdapter(

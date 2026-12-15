@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/single_file_sources.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
 import 'package:m3_catvod/ui/context.dart';
+import 'package:m3_catvod/ui/explore/vod_link_match.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
+import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
+import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/widgets/glass.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
@@ -16,19 +20,28 @@ import 'package:m3_catvod/ui/subscription/subscription_success_sheet.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart'
+    as expressive_icon;
 import 'package:material_ui/material_ui.dart';
 
 /// 打开「订阅源」页（首页空态、首页右上角、我的页入口都走这里）。
-Future<void> openSubscriptionPage(BuildContext context) {
-  return Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const SubscriptionView()));
+///
+/// [initialInput] 用于从链接匹配结果带入地址，不改变原有添加流程。
+Future<void> openSubscriptionPage(BuildContext context, {String? initialInput}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SubscriptionView(initialInput: initialInput),
+    ),
+  );
 }
 
 /// 订阅源管理：自己填地址 / 粘 JSON → 立刻解析 → 显示站点数。
 ///
 /// 这里**没有任何内置源**，第一次进来是空的，填什么解析什么。
 class SubscriptionView extends ConsumerStatefulWidget {
-  const SubscriptionView({super.key});
+  const SubscriptionView({super.key, this.initialInput});
+
+  final String? initialInput;
 
   @override
   ConsumerState<SubscriptionView> createState() => _SubscriptionViewState();
@@ -36,13 +49,56 @@ class SubscriptionView extends ConsumerStatefulWidget {
 
 class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
   final _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
   bool _busy = false;
   String? _message;
 
   @override
+  void initState() {
+    super.initState();
+    final String? initial = widget.initialInput?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      _controller.text = initial;
+    }
+    _controller.addListener(_onInputChanged);
+  }
+
+  @override
   void dispose() {
+    _controller.removeListener(_onInputChanged);
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _onInputChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// 粘贴剪贴板文字并直接走原添加流程（空剪贴板给明确提示）。
+  Future<void> _pasteAndSubmit() async {
+    final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) {
+      return;
+    }
+    final String text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      setState(() => _message = '剪贴板里没有文字，先把订阅地址复制一下');
+      return;
+    }
+    unawaited(ExpressiveHaptics.selection());
+    _controller.text = text;
+    _controller.selection = TextSelection.collapsed(offset: text.length);
+    setState(() => _message = null);
+    await _submit();
+  }
+
+  void _clearInput() {
+    unawaited(ExpressiveHaptics.press());
+    _controller.clear();
+    setState(() => _message = null);
   }
 
   Future<void> _submit() async {
@@ -175,6 +231,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     );
     final int fileCount = singleFiles.length;
     final colorScheme = context.colorScheme;
+    final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
+    final Duration swapDuration =
+        reduce ? Duration.zero : ExpressiveTokens.durationInstant;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -201,20 +260,25 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  GlassSurface(
-                    radius: 18,
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(
+                        ExpressiveTokens.cornerXxl,
+                      ),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '添加订阅源',
-                          style: AppTextStyle.headline.of(
+                          '添加点播源',
+                          style: AppTextStyle.pageTitle.of(
                             context,
                             emphasized: true,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           '支持三种输入：TVBox 配置地址、直接粘配置 JSON、'
                           '或者一个列着配置链接的网页（自动挑第一个能解析的）',
@@ -222,40 +286,154 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                               .of(context)
                               .copyWith(color: colorScheme.onSurfaceVariant),
                         ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _controller,
-                          minLines: 1,
-                          maxLines: 4,
-                          style: AppTextStyle.subheadline.of(context),
-                          decoration: InputDecoration(
-                            hintText: 'https://…/tvbox.json',
-                            border: OutlineInputBorder(
-                              borderRadius: AppRadius.all(12),
+                        const SizedBox(height: 16),
+                        Material(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: AppRadius.full,
+                          clipBehavior: Clip.antiAlias,
+                          child: SizedBox(
+                            height: 56,
+                            child: Row(
+                              children: [
+                                const SizedBox(width: 18),
+                                GlyphIcon(
+                                  AppGlyphs.link,
+                                  size: 20,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _controller,
+                                    focusNode: _focus,
+                                    minLines: 1,
+                                    maxLines: 1,
+                                    textInputAction: TextInputAction.go,
+                                    onSubmitted: (_) {
+                                      if (!_busy) {
+                                        unawaited(_submit());
+                                      }
+                                    },
+                                    style: AppTextStyle.body.of(context),
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      border: InputBorder.none,
+                                      hintText: 'https://…/tvbox.json',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _controller,
+                                  builder: (context, value, _) {
+                                    final bool hasText = value.text.isNotEmpty;
+                                    return AnimatedSwitcher(
+                                      duration: swapDuration,
+                                      transitionBuilder: (child, animation) =>
+                                          ScaleTransition(
+                                            scale: animation,
+                                            child: RotationTransition(
+                                              turns: animation,
+                                              child: child,
+                                            ),
+                                          ),
+                                      child: hasText
+                                          ? Padding(
+                                              key: const ValueKey(
+                                                'vod-source-clear',
+                                              ),
+                                              padding: const EdgeInsets.only(
+                                                right: 2,
+                                              ),
+                                              child: expressive_icon
+                                                  .ExpressiveIconButton(
+                                                    icon: const GlyphIcon(
+                                                      AppGlyphs.close,
+                                                      size: 16,
+                                                    ),
+                                                    label: '清空输入',
+                                                    visualSize: 32,
+                                                    tooltip: '清空输入',
+                                                    onPressed: _busy
+                                                        ? null
+                                                        : _clearInput,
+                                                  ),
+                                            )
+                                          : Padding(
+                                              key: const ValueKey(
+                                                'vod-source-paste',
+                                              ),
+                                              padding: const EdgeInsets.only(
+                                                right: 10,
+                                              ),
+                                              child: ExpressiveButton(
+                                                variant:
+                                                    ExpressiveButtonVariant
+                                                        .tonal,
+                                                size:
+                                                    ExpressiveButtonSize.small,
+                                                label: '粘贴',
+                                                onPressed: _busy
+                                                    ? null
+                                                    : _pasteAndSubmit,
+                                              ),
+                                            ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            ExpressiveButton(
-                              onPressed: _busy ? null : _submit,
-                              loading: _busy,
-                              label: '添加并解析',
+                        if (_controller.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _LinkMatchHint(
+                            match: matchVodLink(
+                              _controller.text,
+                              existingUrls: <String>[
+                                ...state.urls,
+                                for (final SingleFileSource source
+                                    in singleFiles)
+                                  source.url,
+                              ],
                             ),
-                          ],
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        ExpressiveButton(
+                          onPressed: _busy ? null : _submit,
+                          loading: _busy,
+                          label: '添加并解析',
+                          expand: true,
                         ),
                         if (_message != null) ...[
                           const SizedBox(height: 10),
-                          Text(
-                            _message!,
-                            style: AppTextStyle.caption1
-                                .of(context)
-                                .copyWith(
-                                  color: _message!.startsWith('解析失败')
-                                      ? colorScheme.error
-                                      : colorScheme.primary,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              GlyphIcon(
+                                _looksLikeErrorMessage(_message!)
+                                    ? AppGlyphs.warning
+                                    : AppGlyphs.checkCircle,
+                                size: 16,
+                                color: _looksLikeErrorMessage(_message!)
+                                    ? colorScheme.error
+                                    : colorScheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _message!,
+                                  style: AppTextStyle.caption1
+                                      .of(context)
+                                      .copyWith(
+                                        color: _looksLikeErrorMessage(_message!)
+                                            ? colorScheme.error
+                                            : colorScheme.primary,
+                                      ),
                                 ),
+                              ),
+                            ],
                           ),
                         ],
                         if (parsed.isLoading) ...[
@@ -672,6 +850,50 @@ class _EditUrlDialogState extends State<_EditUrlDialog> {
             Navigator.of(context).pop(value);
           },
           label: '改绑',
+        ),
+      ],
+    );
+  }
+}
+
+bool _looksLikeErrorMessage(String message) =>
+    message.startsWith('解析失败') ||
+    message.startsWith('先填') ||
+    message.startsWith('没有解析') ||
+    message.startsWith('剪贴板');
+
+/// 实时匹配提示：只展示 matchVodLink 的真实结果，不自动改动输入。
+class _LinkMatchHint extends StatelessWidget {
+  const _LinkMatchHint({required this.match});
+
+  final VodLinkMatch match;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = context.colorScheme;
+    final bool bad =
+        match.kind == VodLinkMatchKind.invalid ||
+        match.kind == VodLinkMatchKind.unrecognized;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GlyphIcon(
+          bad
+              ? AppGlyphs.warning
+              : match.kind == VodLinkMatchKind.existing
+              ? AppGlyphs.checkCircle
+              : AppGlyphs.addCircle,
+          size: 16,
+          color: bad ? cs.error : cs.primary,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '${match.title} · ${match.message}',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: bad ? cs.error : cs.onSurfaceVariant),
+          ),
         ),
       ],
     );

@@ -9,20 +9,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/catvod/aggregate_search_coordinator.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
+import 'package:m3_catvod/providers/single_file_sources.dart';
+import 'package:m3_catvod/providers/subscription_providers.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/ui/context.dart';
+import 'package:m3_catvod/ui/explore/vod_explore.dart';
+import 'package:m3_catvod/ui/explore/vod_link_match.dart';
 import 'package:m3_catvod/ui/home/home_view.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/null_status.dart';
 import 'package:m3_catvod/ui/shape.dart';
-import 'package:m3_catvod/ui/shell/app_shell.dart';
+import 'package:m3_catvod/ui/subscription/subscription_view.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart'
+    as expressive_icon;
+import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
+import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:m3_catvod/ui/widgets/glass.dart';
 import 'package:m3_catvod/ui/expressive/expressive_feedback.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
 import 'package:m3_catvod/ui/expressive/expressive_badge.dart';
@@ -47,17 +54,29 @@ class _SearchViewState extends ConsumerState<SearchView> {
   static const _historyKey = 'search_history';
 
   final _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
   Timer? _debounce;
   String _keyword = '';
   String? _siteKey;
   String? _activeSiteKey;
   List<String> _history = const [];
 
+  /// 沉浸式头部状态：聚焦、有输入文字或有关键词时切到搜索栏形态。
+  bool get _searching =>
+      _focus.hasFocus || _controller.text.isNotEmpty || _keyword.isNotEmpty;
+
+  void _onFocusChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     unawaited(_loadHistory());
     _controller.addListener(_onInputChanged);
+    _focus.addListener(_onFocusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final intent = ref.read(searchIntentProvider);
       if (intent == null || intent.isEmpty || !mounted) {
@@ -73,6 +92,9 @@ class _SearchViewState extends ConsumerState<SearchView> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _focus
+      ..removeListener(_onFocusChanged)
+      ..dispose();
     _controller
       ..removeListener(_onInputChanged)
       ..dispose();
@@ -118,7 +140,8 @@ class _SearchViewState extends ConsumerState<SearchView> {
       return;
     }
     setState(() => _keyword = trimmed);
-    if (remember) {
+    // 地址/配置输入不走片名搜索，也不占最近搜索历史。
+    if (remember && !looksLikeVodLinkInput(trimmed)) {
       unawaited(_remember(trimmed));
     }
   }
@@ -160,34 +183,116 @@ class _SearchViewState extends ConsumerState<SearchView> {
     if (keyword.trim().isEmpty) {
       return;
     }
-    ExpressiveHaptics.press();
+    unawaited(ExpressiveHaptics.press());
     _debounce?.cancel();
     _controller.text = keyword;
     _controller.selection = TextSelection.collapsed(offset: keyword.length);
     unawaited(_search(keyword));
   }
 
+  /// 退出搜索形态：清空输入并收起键盘，回到热词/四态展示。
+  void _exitSearch() {
+    unawaited(ExpressiveHaptics.press());
+    _debounce?.cancel();
+    _focus.unfocus();
+    _controller.clear();
+    setState(() {
+      _keyword = '';
+      _activeSiteKey = null;
+    });
+  }
+
+  /// 清除按钮：保留聚焦，回到热词态。
+  void _clearInput() {
+    unawaited(ExpressiveHaptics.press());
+    _debounce?.cancel();
+    _focus.requestFocus();
+    _controller.clear();
+    setState(() {
+      _keyword = '';
+      _activeSiteKey = null;
+    });
+  }
+
+  String _bodyKey(bool noSites) {
+    if (noSites) {
+      return 'no-sites';
+    }
+    if (_keyword.isEmpty) {
+      return 'idle';
+    }
+    if (looksLikeVodLinkInput(_keyword)) {
+      return 'link-$_keyword';
+    }
+    return 'results-$_keyword';
+  }
+
   @override
   Widget build(BuildContext context) {
     final sites = ref.watch(searchableSitesProvider);
     final current = _siteKey ?? sites.firstOrNull?.key;
+    final ColorScheme cs = context.colorScheme;
+    final bool searching = _searching;
+    final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     return Column(
       children: [
-        ShellAppBar(title: _s(context).id('search.title')),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: _SearchInput(
-            controller: _controller,
-            onSubmit: _submit,
-            onClear: () {
-              ExpressiveHaptics.press();
-              _controller.clear();
-              setState(() => _keyword = '');
-            },
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHigh,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(44),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!searching)
+                Padding(
+                  padding: const EdgeInsets.only(left: 10, bottom: 10),
+                  child: Text(
+                    _s(context).id('search.title'),
+                    style: AppTextStyle.pageTitle.of(context, emphasized: true),
+                  ),
+                ),
+              Row(
+                children: [
+                  if (searching) ...[
+                    expressive_icon.ExpressiveIconButton(
+                      icon: const GlyphIcon(AppGlyphs.arrowBack, size: 20),
+                      label: '退出搜索',
+                      visualSize: 40,
+                      tooltip: '退出搜索',
+                      onPressed: _exitSearch,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: _SearchInput(
+                      controller: _controller,
+                      focusNode: _focus,
+                      onSubmit: _submit,
+                      onClear: _clearInput,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
-        Expanded(child: _buildBody(context, sites.isEmpty, current)),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: reduce ? Duration.zero : ExpressiveTokens.durationFast,
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: KeyedSubtree(
+              key: ValueKey<String>(_bodyKey(sites.isEmpty)),
+              child: _buildBody(context, sites.isEmpty, current),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -210,7 +315,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
         siteKey: _siteKey ?? fallbackKey,
         onPick: _submit,
         onClearHistory: () async {
-          ExpressiveHaptics.press();
+          unawaited(ExpressiveHaptics.press());
           final prefs = await SharedPreferences.getInstance();
           await prefs.remove(_historyKey);
           if (mounted) {
@@ -218,6 +323,17 @@ class _SearchViewState extends ConsumerState<SearchView> {
           }
         },
       );
+    }
+    // 输入像地址/配置：给出真实匹配结果，不当作片名去搜。
+    if (looksLikeVodLinkInput(keyword)) {
+      final List<String> knownUrls = <String>[
+        ...ref.watch(subscriptionListProvider).urls,
+        for (final SingleFileSource source
+            in ref.watch(singleFileSourcesProvider))
+          source.url,
+      ];
+      final VodLinkMatch match = matchVodLink(keyword, existingUrls: knownUrls);
+      return _LinkResult(keyword: keyword, match: match);
     }
     final asyncSession = ref.watch(searchSessionProvider(keyword));
     if (asyncSession.hasError && !asyncSession.hasValue) {
@@ -873,33 +989,40 @@ class _HotWords extends ConsumerWidget {
 class _SearchInput extends StatelessWidget {
   const _SearchInput({
     required this.controller,
+    required this.focusNode,
     required this.onSubmit,
     required this.onClear,
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onSubmit;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final ColorScheme colorScheme = context.colorScheme;
+    final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
+    final Duration dur = reduce ? Duration.zero : ExpressiveTokens.durationInstant;
     return Material(
-      color: SurfaceLevel.card.colorOf(colorScheme),
+      color: colorScheme.surfaceContainerHighest,
       borderRadius: AppRadius.full,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 56,
         child: Row(
           children: [
+            const SizedBox(width: 16),
             GlyphIcon(
               AppGlyphs.search,
-              size: 18,
+              size: 20,
               color: colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: controller,
+                focusNode: focusNode,
                 textInputAction: TextInputAction.search,
                 onSubmitted: onSubmit,
                 style: AppTextStyle.body.of(context),
@@ -910,16 +1033,91 @@ class _SearchInput extends StatelessWidget {
                 ),
               ),
             ),
-            GlassIconButton(
-              glyph: AppGlyphs.close,
-              size: 16,
-              diameter: 32,
-              tooltip: _s(context).id('search.clear'),
-              onPressed: onClear,
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (BuildContext context, TextEditingValue value, _) {
+                final bool hasText = value.text.isNotEmpty;
+                return IgnorePointer(
+                  ignoring: !hasText,
+                  child: AnimatedOpacity(
+                    opacity: hasText ? 1 : 0,
+                    duration: dur,
+                    child: AnimatedRotation(
+                      turns: hasText ? 0 : -0.25,
+                      duration: dur,
+                      child: AnimatedScale(
+                        scale: hasText ? 1 : 0.6,
+                        duration: dur,
+                        child: expressive_icon.ExpressiveIconButton(
+                          icon: const GlyphIcon(AppGlyphs.close, size: 16),
+                          label: _s(context).id('search.clear'),
+                          visualSize: 32,
+                          tooltip: _s(context).id('search.clear'),
+                          onPressed: onClear,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
+            const SizedBox(width: 6),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 链接输入结果：按真实匹配给 Link Card，不做片名搜索。
+class _LinkResult extends StatelessWidget {
+  const _LinkResult({required this.keyword, required this.match});
+
+  final String keyword;
+  final VodLinkMatch match;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        shellTailGap(context, contentGap: 24),
+      ),
+      children: [
+        Text(
+          '识别到输入的是地址/配置，不做片名搜索',
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(color: context.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 10),
+        VodLinkCard(
+          title: match.title,
+          message: match.message,
+          icon: switch (match.kind) {
+            VodLinkMatchKind.existing => AppGlyphs.checkCircle,
+            VodLinkMatchKind.addable => AppGlyphs.addCircle,
+            VodLinkMatchKind.invalid => AppGlyphs.warning,
+            VodLinkMatchKind.unrecognized => AppGlyphs.info,
+          },
+          actionLabel: match.actionLabel,
+          onAction: switch (match.kind) {
+            VodLinkMatchKind.existing => () => openSubscriptionPage(context),
+            VodLinkMatchKind.addable => () =>
+                openSubscriptionPage(context, initialInput: keyword.trim()),
+            _ => null,
+          },
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '匹配只比对已保存的订阅源 / 单文件站源的 URL，不按字符串相似度猜测。',
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(color: context.colorScheme.onSurfaceVariant),
+        ),
+      ],
     );
   }
 }
