@@ -22,6 +22,9 @@ const _hazeSample = 10;
 const _hazeShare = 18;
 const _veilColor = 19;
 const _noHaze = <double>[0, 0, 1, 1, 0, 0, 0, 0];
+// P5-4-R7 运行时探针（编译期开关，默认关闭）：
+// `--dart-define=MAZHA_GLASS_TRACE=true` 时把纹理采样结果打印到 logcat。
+const bool _glassTrace = bool.fromEnvironment('MAZHA_GLASS_TRACE');
 
 typedef LiquidGlassCapture = ({
   int snapshots,
@@ -377,6 +380,10 @@ class _RenderLiquidGlassHost extends RenderProxyBox {
 class _LiquidGlassHostLayer extends ContainerLayer {
   static int _pass = 0;
 
+  /// P5-4-R7：一次捕获过程中，把外部纹理（video_player 的 `TextureLayer`）
+  /// 栅格化出的画面，同一 pass 内多个 pane 共享；pass 结束统一释放。
+  static final Map<Object, ui.Image> _textureImages = <Object, ui.Image>{};
+
   double devicePixelRatio = 1;
   LiquidGlassQuality quality = LiquidGlassQuality.ultra;
   Rect bounds = Rect.zero;
@@ -467,6 +474,10 @@ class _LiquidGlassHostLayer extends ContainerLayer {
     while (_atlases.length > levels) {
       _atlases.removeLast().image.dispose();
     }
+    for (final image in _textureImages.values) {
+      image.dispose();
+    }
+    _textureImages.clear();
     assert(() {
       LiquidGlassHost.debugLastCapture = (
         snapshots: snapshots,
@@ -973,6 +984,12 @@ class _Replay {
               when _shows(recorded.canvasBounds.inflate(_overflow))) {
             _draw(picture);
           }
+        // P5-4-R7：视频等外部纹理是 `TextureLayer`，Canvas 画不了它，必须把
+        // 这一层用 SceneBuilder.addTexture 重新合成成图像，再画进捕获画布。
+        case final TextureLayer texture:
+          if (_shows(texture.rect)) {
+            _drawTexture(texture);
+          }
         case final _LiquidGlassVeilLayer veil when _liesEvenly(veil):
           final under = _veil;
           _veil = under == null
@@ -1023,7 +1040,7 @@ class _Replay {
     return true;
   }
 
-  void _draw(ui.Picture picture) {
+  void _flush() {
     // What the canvas has applied so far lay over the veil too, and neither
     // tints nor cuts it.
     if (_veil case final veil?) {
@@ -1034,6 +1051,10 @@ class _Replay {
     while (_saves.length < _entered.length) {
       _saves.add(_apply(_entered[_saves.length]));
     }
+  }
+
+  void _draw(ui.Picture picture) {
+    _flush();
     final shift = _wholeTexelShift();
     canvas
       ..save()
@@ -1041,6 +1062,74 @@ class _Replay {
       ..drawPicture(picture)
       ..restore();
     drawn.add(picture);
+  }
+
+  /// P5-4-R7：把 `TextureLayer` 对应的外部纹理（视频画面）重新合成成一张图像，
+  /// 再按该层的矩形画进捕获画布，使 atlas 真正包含视频帧。
+  ///
+  /// 纹理不能在 `Canvas` 上直接绘制；`SceneBuilder.addTexture` 可以在一次临时
+  /// Scene 中引用它，`Scene.toImageSync` 把它栅格化为 `ui.Image`。图像按
+  /// (textureId, 像素尺寸) 在一次 pass 内缓存，多个 pane 共享，结尾由宿主释放。
+  void _drawTexture(TextureLayer texture) {
+    final Rect rect = texture.rect;
+    if (rect.isEmpty) {
+      return;
+    }
+    final double scale = entry.texelsPerDp;
+    final int width = (rect.width * scale).ceil();
+    final int height = (rect.height * scale).ceil();
+    if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+      return;
+    }
+    final Object key = (texture.textureId, width, height);
+    ui.Image? image = _LiquidGlassHostLayer._textureImages[key];
+    if (image == null) {
+      try {
+        final ui.SceneBuilder builder = ui.SceneBuilder()
+          ..pushTransform(Matrix4.diagonal3Values(scale, scale, 1).storage)
+          ..addTexture(
+            texture.textureId,
+            width: rect.width,
+            height: rect.height,
+            freeze: texture.freeze,
+            filterQuality: texture.filterQuality,
+          )
+          ..pop();
+        final ui.Scene scene = builder.build();
+        image = scene.toImageSync(width, height);
+        scene.dispose();
+      } catch (error) {
+        if (_glassTrace) {
+          debugPrint(
+            'GLASS_TEX fail id=${texture.textureId} '
+            'size=${width}x$height error=$error',
+          );
+        }
+        return;
+      }
+      if (_glassTrace) {
+        debugPrint(
+          'GLASS_TEX captured id=${texture.textureId} '
+          'size=${width}x$height',
+        );
+      }
+      _LiquidGlassHostLayer._textureImages[key] = image;
+    }
+    _flush();
+    final Offset shift = _wholeTexelShift();
+    canvas
+      ..save()
+      ..translate(shift.dx, shift.dy)
+      ..drawImageRect(
+        image,
+        Offset.zero & Size(width.toDouble(), height.toDouble()),
+        rect,
+        Paint()..filterQuality = texture.filterQuality,
+      )
+      ..restore();
+    // 每帧放入新对象：band 的 drawn 列表不再相等 → 该 band 每帧重新快照，
+    // 视频帧变化立即可见（不可继续沿用上一帧 atlas）。
+    drawn.add(Object());
   }
 
   Offset _wholeTexelShift() {

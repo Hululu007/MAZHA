@@ -1,0 +1,44 @@
+﻿P5-4-R7 glass texture trace — release 2476 --dart-define=MAZHA_GLASS_TRACE=true
+captured lines in 1.2s window: 376, fail: 0
+--- first 30 ---
+12-15 13:24:52.844  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.844  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.853  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.853  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.861  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.861  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.870  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.870  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.878  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.878  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.886  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.887  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.895  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.895  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.903  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.903  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.916  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.916  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.919  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.920  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.928  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.928  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.936  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.936  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.945  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.945  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.953  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.953  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:52.961  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:52.961  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+--- last 10 ---
+12-15 13:24:54.369  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:54.369  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:54.378  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:54.378  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:54.386  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:54.386  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:54.395  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:54.395  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789
+12-15 13:24:54.403  3588  3588 I flutter : GLASS_TEX captured id=4 size=232x99
+12-15 13:24:54.403  3588  3588 I flutter : GLASS_TEX captured id=4 size=1856x789

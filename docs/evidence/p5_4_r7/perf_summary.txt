@@ -1,0 +1,25 @@
+P5-4-R7 performance & sampling summary (Fold6 SM-W9025, Android 15, 1856x2160 @420dpi 120Hz, Release 2476)
+Method: dumpsys SurfaceFlinger --latency 'SurfaceView[com.m3catvod/com.m3catvod.MainActivity]@0(BLAST)#<id>' (22 samples, 160ms apart)
+        adb logcat -s flutter:I | grep GLASS_TEX  (MAZHA_GLASS_TRACE=true, compile-time)
+        adb shell dumpsys meminfo com.m3catvod | grep 'TOTAL PSS'
+
+sf_s1.txt (HUD hidden, playing, glass=high): frames 333, intervals 332, span 10.91s, refresh_period 8.33ms
+   interval ms: median 33.33  p90 41.66  p95 49.99  p99 64.07  max 91.66  mean 32.87
+   >16.68ms: 252 (75.9%)   >33.34ms: 165 (49.7%)   [cadence follows video frame rate; no glass animation]
+
+sf_s2.txt (HUD visible via drag hold, glass=high): frames 910, intervals 909, span 8.0s, refresh_period 8.33ms
+   interval ms: median 8.33  p90 8.33  p95 8.33  p99 33.33  max 41.66  mean 8.80
+   >16.68ms: 13 (1.4%)   >33.34ms: 7 (0.8%)
+
+GLASS_TEX:
+   HUD hidden: 0 captured lines in 3s window
+   HUD visible (drag hold): 376 captured lines in 1.2s window (pairs: 232x99 and 1856x789), fail=0
+
+Memory (dumpsys meminfo com.m3catvod, TOTAL PSS):
+   HUD hidden: 928,511 KB
+   HUD visible (drag hold): 934,916 KB
+   (Graphics 551,376 KB reported at that moment, includes video buffers)
+
+Limitations: gfxinfo has no usable HWUI frame data for Flutter; GPU frame timing not measured; exact video->glass ms latency not instrumented;
+short sampling windows (8-11s) on one device / one video; SF intervals are display cadence, not GPU cost.
+Raw scripts: C:\pt\p5_4_r7\f_sf_r7.ps1 (sampling), C:\pt\p5_4_r7\parse_sf.py (parsing).
