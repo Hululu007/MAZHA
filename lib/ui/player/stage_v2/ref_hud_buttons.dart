@@ -22,12 +22,30 @@ import 'ref_hud_tokens.dart';
 /// - 所有按钮统一「按下缩放 + 触觉 + M3 ink」的按压反馈，热区不随动画缩放。
 
 /// 按下时轻微缩小（形态反馈与点击热区分离：热区由外层固定尺寸决定）。
+///
+/// P5-4-R6（G 阶段）：按下/焦点/悬停的 state layer 必须**按控件自身轮廓裁剪**。
+/// 旧实现把 `InkWell` 直接放在 `PlayerHudSurface` 的透明 `Material` 里，`Material`
+/// 不裁剪、`InkWell` 也没有 border/splashFactory 形状 → 水波按矩形包围盒铺开，
+/// 就是用户看到的「点击后周围出现四方块阴影」。这里改为：
+/// - 自带 `Material(transparency, shape, clipBehavior: Clip.antiAlias)`，把 ink 层
+///   裁到控件自身的圆角形状里；
+/// - `InkWell` 传同一个 `borderRadius`，水波/高亮沿轮廓走；
+/// - Focus 用 Material 的 `shape.side` 画克制的轮廓线（不关闭焦点反馈）；
+/// - `Listener` 继续提供按下时的整体缩放（Reduced Motion 下为 0 时长）。
 class _PressScale extends StatefulWidget {
-  const _PressScale({required this.child, required this.onTap, this.haptic});
+  const _PressScale({
+    required this.child,
+    required this.onTap,
+    this.haptic,
+    this.borderRadius = BorderRadius.zero,
+  });
 
   final Widget child;
   final VoidCallback onTap;
   final ExpressiveHapticLevel? haptic;
+
+  /// 与控件外形一致的裁剪形状（圆角/胶囊/分段形状）。
+  final BorderRadius borderRadius;
 
   @override
   State<_PressScale> createState() => _PressScaleState();
@@ -35,11 +53,19 @@ class _PressScale extends StatefulWidget {
 
 class _PressScaleState extends State<_PressScale> {
   bool _down = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     final Duration d = ExpressiveSpringProfile.durationFor(context);
+    final RoundedRectangleBorder shape = RoundedRectangleBorder(
+      borderRadius: widget.borderRadius,
+      side: _focused
+          ? BorderSide(color: scheme.primary, width: 2)
+          : BorderSide.none,
+    );
     return Listener(
       onPointerDown: (_) {
         if (!_down) setState(() => _down = true);
@@ -54,14 +80,27 @@ class _PressScaleState extends State<_PressScale> {
         scale: _down && !reduce ? 0.96 : 1,
         duration: reduce ? Duration.zero : d,
         curve: Curves.easeOut,
-        child: InkWell(
-          onTap: () {
-            final ExpressiveHapticLevel level =
-                widget.haptic ?? ExpressiveHapticLevel.selection;
-            unawaited(ExpressiveHaptics.play(level));
-            widget.onTap();
-          },
-          child: widget.child,
+        child: Material(
+          type: MaterialType.transparency,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: widget.borderRadius,
+            focusColor: scheme.primary.withValues(alpha: 0.16),
+            hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+            splashColor: scheme.onSurface.withValues(alpha: 0.12),
+            highlightColor: scheme.onSurface.withValues(alpha: 0.08),
+            onFocusChange: (bool f) {
+              if (f != _focused) setState(() => _focused = f);
+            },
+            onTap: () {
+              final ExpressiveHapticLevel level =
+                  widget.haptic ?? ExpressiveHapticLevel.selection;
+              unawaited(ExpressiveHaptics.play(level));
+              widget.onTap();
+            },
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -94,6 +133,7 @@ class PlayerHudBackButton extends StatelessWidget {
             child: _PressScale(
               onTap: onTap,
               haptic: ExpressiveHapticLevel.press,
+              borderRadius: BorderRadius.circular(PlayerHudTokens.backRadius),
               child: SizedBox(
                 width: w,
                 height: PlayerHudTokens.backHeight,
@@ -153,6 +193,8 @@ class PlayerHudToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final double seg = PlayerHudTokens.toolbarSegment;
+    final Radius outer = Radius.circular(PlayerHudTokens.toolbarRadius);
+    final Radius inner = Radius.circular(PlayerHudTokens.toolbarInnerRadius);
     final Widget seam = SizedBox(
       width: PlayerHudTokens.toolbarSeam,
       child: Center(
@@ -175,6 +217,12 @@ class PlayerHudToolbar extends StatelessWidget {
               label: '字幕',
               size: seg,
               active: subtitleActive,
+              borderRadius: BorderRadius.only(
+                topLeft: outer,
+                bottomLeft: outer,
+                topRight: inner,
+                bottomRight: inner,
+              ),
               onTap: onSubtitle,
             ),
             seam,
@@ -183,6 +231,7 @@ class PlayerHudToolbar extends StatelessWidget {
               label: '音轨',
               size: seg,
               active: audioActive,
+              borderRadius: BorderRadius.all(inner),
               onTap: onAudio,
             ),
             seam,
@@ -192,6 +241,7 @@ class PlayerHudToolbar extends StatelessWidget {
               size: seg,
               active: aspectPending,
               busy: aspectPending,
+              borderRadius: BorderRadius.all(inner),
               onTap: onAspect,
             ),
             seam,
@@ -199,6 +249,12 @@ class PlayerHudToolbar extends StatelessWidget {
               icon: Icons.more_horiz_rounded,
               label: '更多设置',
               size: seg,
+              borderRadius: BorderRadius.only(
+                topRight: outer,
+                bottomRight: outer,
+                topLeft: inner,
+                bottomLeft: inner,
+              ),
               onTap: onMore,
             ),
           ],
@@ -216,6 +272,7 @@ class _ToolbarSegment extends StatelessWidget {
     required this.onTap,
     this.active = false,
     this.busy = false,
+    this.borderRadius = BorderRadius.zero,
   });
 
   final IconData icon;
@@ -224,6 +281,9 @@ class _ToolbarSegment extends StatelessWidget {
   final VoidCallback onTap;
   final bool active;
   final bool busy;
+
+  /// 该分段在 Connected button group 中的轮廓（按压/焦点裁剪形状）。
+  final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +295,7 @@ class _ToolbarSegment extends StatelessWidget {
       child: _PressScale(
         onTap: onTap,
         haptic: ExpressiveHapticLevel.selection,
+        borderRadius: borderRadius,
         child: SizedBox(
           width: size,
           height: PlayerHudTokens.toolbarHeight,
@@ -301,6 +362,22 @@ class PlayerPlaybackGroup extends StatelessWidget {
     final bool glass = PlayerHudSurface.glassOf(context);
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     final Duration fade = ExpressiveSpringProfile.durationFor(context);
+    final Radius outer = Radius.circular(PlayerHudTokens.groupRadius);
+    final Radius inner = Radius.circular(PlayerHudTokens.groupInnerRadius);
+    final BorderRadius sideLeft = BorderRadius.only(
+      topLeft: outer,
+      bottomLeft: outer,
+      topRight: inner,
+      bottomRight: inner,
+    );
+    final BorderRadius sideRight = BorderRadius.only(
+      topRight: outer,
+      bottomRight: outer,
+      topLeft: inner,
+      bottomLeft: inner,
+    );
+    final BorderRadius heroRadius = BorderRadius.all(inner);
+    final Color sideFill = PlayerHudTokens.groupSideFill(scheme, glass: glass);
     return SizedBox(
       width: width,
       child: PlayerHudSurface(
@@ -317,6 +394,8 @@ class PlayerPlaybackGroup extends StatelessWidget {
                   icon: Icons.replay_10_rounded,
                   iconSize: PlayerHudTokens.groupIcon,
                   foreground: PlayerHudTokens.foreground(scheme),
+                  fill: sideFill,
+                  borderRadius: sideLeft,
                 ),
               ),
               Expanded(
@@ -326,6 +405,7 @@ class PlayerPlaybackGroup extends StatelessWidget {
                   primary: true,
                   fill: heroFill(scheme, glass: glass),
                   foreground: heroForeground(scheme, glass: glass),
+                  borderRadius: heroRadius,
                   onTap: onPlayPause,
                   iconSize: PlayerHudTokens.groupHeroIcon,
                   child: AnimatedSwitcher(
@@ -374,6 +454,8 @@ class PlayerPlaybackGroup extends StatelessWidget {
                   icon: Icons.forward_10_rounded,
                   iconSize: PlayerHudTokens.groupIcon,
                   foreground: PlayerHudTokens.foreground(scheme),
+                  fill: sideFill,
+                  borderRadius: sideRight,
                 ),
               ),
             ],
@@ -394,6 +476,7 @@ class _GroupSegment extends StatelessWidget {
     this.foreground,
     this.primary = false,
     this.fill,
+    this.borderRadius = BorderRadius.zero,
   });
 
   final String label;
@@ -405,6 +488,9 @@ class _GroupSegment extends StatelessWidget {
   final bool primary;
   final Color? fill;
 
+  /// 该分段在连续控制组中的轮廓（填充 / 按压 / 焦点裁剪形状）。
+  final BorderRadius borderRadius;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -415,10 +501,11 @@ class _GroupSegment extends StatelessWidget {
         haptic: primary
             ? ExpressiveHapticLevel.press
             : ExpressiveHapticLevel.selection,
+        borderRadius: borderRadius,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: primary ? fill : Colors.transparent,
-            borderRadius: BorderRadius.circular(PlayerHudTokens.groupRadius),
+            color: fill ?? const Color(0x00000000),
+            borderRadius: borderRadius,
           ),
           child: Center(
             child: child ?? Icon(icon, size: iconSize, color: foreground),
@@ -455,6 +542,7 @@ class PlayerLockCapsule extends StatelessWidget {
             child: _PressScale(
               onTap: onTap,
               haptic: ExpressiveHapticLevel.toggle,
+              borderRadius: BorderRadius.circular(PlayerHudTokens.capsuleRadius),
               child: Container(
                 height: PlayerHudTokens.capsuleHeight,
                 constraints: const BoxConstraints(
@@ -511,6 +599,7 @@ class PlayerEpisodesCapsule extends StatelessWidget {
             child: _PressScale(
               onTap: onTap,
               haptic: ExpressiveHapticLevel.selection,
+              borderRadius: BorderRadius.circular(PlayerHudTokens.capsuleRadius),
               child: Container(
                 height: PlayerHudTokens.capsuleHeight,
                 padding: const EdgeInsets.symmetric(

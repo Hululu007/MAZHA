@@ -6,11 +6,13 @@ import 'ref_hud_tokens.dart';
 /// 手势反馈的类型：左侧滑调亮度 / 右侧滑调音量（P5-4-R4 §十）。
 enum PlayerLevelKind { brightness, volume }
 
-/// M3 Expressive **竖向滑动条** + 百分比 + 图标（亮度 / 音量手势反馈）。
+/// M3 Expressive **Inset icon / Vertical / Size L** 竖向滑动条（亮度 / 音量手势反馈）。
 ///
-/// - 轨道 8dp → 10dp、圆形手柄 20dp、强调色来自全局 `ColorScheme`；
-/// - 数值来自真实系统亮度 / 真实播放器音量，画面里不出现假百分比；
-/// - 材质走 [PlayerHudSurface]（= 全局液态玻璃设置）。
+/// P5-4-R6（C 阶段）按组件形态重做：
+/// - 图标**嵌入轨道内部**（轨道底端的圆形 well 里，不再浮在轨道上方）；
+/// - 竖向、Size L 规格（16dp 轨道、26dp 手柄、整条 76×208dp）；
+/// - 百分比文字在轨道顶端，数值来自真实系统亮度 / 真实播放器音量；
+/// - 颜色一律来自全局 `ColorScheme`；材质走 [PlayerHudSurface]（全局玻璃设置）。
 class PlayerLevelSlider extends StatelessWidget {
   const PlayerLevelSlider({
     super.key,
@@ -47,47 +49,63 @@ class PlayerLevelSlider extends StatelessWidget {
         pill: false,
         child: SizedBox(
           width: PlayerHudTokens.levelWidth,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: PlayerHudTokens.gapSm,
-              vertical: PlayerHudTokens.gapMd,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(
-                  iconFor(kind, level),
-                  size: PlayerHudTokens.capsuleIcon,
-                  color: PlayerHudTokens.foreground(scheme),
-                ),
-                const SizedBox(height: PlayerHudTokens.gapXs),
-                Text(
-                  '$percent%',
-                  style: TextStyle(
-                    color: PlayerHudTokens.foreground(scheme),
-                    fontSize: PlayerHudTokens.levelValueFontSize,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                    decoration: TextDecoration.none,
+          height: PlayerHudTokens.levelSliderHeight,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: PlayerLevelSliderPainter(
+                    value: level,
+                    accent: PlayerHudTokens.accent(scheme),
+                    trackColor: PlayerHudTokens.track(scheme),
+                    thumbRadius: PlayerHudTokens.levelThumb / 2,
                   ),
                 ),
-                const SizedBox(height: PlayerHudTokens.gapSm),
-                SizedBox(
-                  width: PlayerHudTokens.levelTrackActive,
-                  height: PlayerHudTokens.levelSliderHeight,
-                  child: CustomPaint(
-                    painter: PlayerLevelSliderPainter(
-                      value: level,
-                      accent: PlayerHudTokens.accent(scheme),
-                      trackColor: PlayerHudTokens.track(scheme),
-                      thumbRadius: PlayerHudTokens.levelThumb / 2,
+              ),
+              Positioned(
+                top: 12,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Text(
+                    '$percent%',
+                    style: TextStyle(
+                      color: PlayerHudTokens.foreground(scheme),
+                      fontSize: PlayerHudTokens.levelValueFontSize,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+              // Inset icon：图标嵌入轨道内部（底部 well）。
+              Positioned(
+                bottom: PlayerHudTokens.levelInsetPad,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    width: PlayerHudTokens.levelInsetWell,
+                    height: PlayerHudTokens.levelInsetWell,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: PlayerHudTokens.accent(
+                        scheme,
+                      ).withValues(alpha: 0.24),
+                    ),
+                    child: Icon(
+                      iconFor(kind, level),
+                      size: PlayerHudTokens.levelInsetIcon,
+                      color: PlayerHudTokens.foreground(scheme),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -95,7 +113,7 @@ class PlayerLevelSlider extends StatelessWidget {
   }
 }
 
-/// 竖向滑块绘制（自下而上填充）。
+/// 竖向滑块绘制（自下而上填充；Size L 轨道 + 底部 inset well）。
 class PlayerLevelSliderPainter extends CustomPainter {
   PlayerLevelSliderPainter({
     required this.value,
@@ -109,34 +127,55 @@ class PlayerLevelSliderPainter extends CustomPainter {
   final Color trackColor;
   final double thumbRadius;
 
+  /// 顶部百分比文字区（轨道从这里下方开始）。
+  static const double topPad = 46;
+
   @override
   void paint(Canvas canvas, Size size) {
     const double trackW = PlayerHudTokens.levelTrackWidth;
     final double cx = size.width / 2;
-    final double top = thumbRadius;
-    final double bottom = size.height - thumbRadius;
-    final double usable = (bottom - top).clamp(0.0, double.infinity);
-    final double knobY = bottom - usable * value.clamp(0.0, 1.0);
+    final double bottom = size.height - PlayerHudTokens.levelInsetPad;
+    final double top = topPad;
+    // 底部 well（inset icon 的圆形容器）中心与上沿。
+    final double wellR = PlayerHudTokens.levelInsetWell / 2;
+    final double wellCy = bottom - wellR;
+    final double knobMaxY = wellCy - wellR - thumbRadius - 2;
+    final double knobMinY = top + thumbRadius;
+    final double usable = (knobMaxY - knobMinY).clamp(0.0, double.infinity);
+    final double knobY = knobMaxY - usable * value.clamp(0.0, 1.0);
 
-    final RRect track = RRect.fromRectAndRadius(
-      Rect.fromLTWH(cx - trackW / 2, top, trackW, usable),
-      const Radius.circular(trackW / 2),
-    );
+    // 未激活轨道
     canvas.drawRRect(
-      track,
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx - trackW / 2, top, trackW, bottom - top),
+        Radius.circular(trackW / 2),
+      ),
       Paint()
-        ..color = trackColor.withValues(alpha: 0.32)
+        ..color = trackColor
         ..isAntiAlias = true,
     );
+
+    // 底部 inset icon 的 well 底盘
+    canvas.drawCircle(
+      Offset(cx, wellCy),
+      wellR,
+      Paint()
+        ..color = trackColor.withValues(alpha: 0.70)
+        ..isAntiAlias = true,
+    );
+
+    // 已激活段（自下而上到 knob）
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(cx - trackW / 2, knobY, trackW, bottom - knobY),
-        const Radius.circular(trackW / 2),
+        Radius.circular(trackW / 2),
       ),
       Paint()
         ..color = accent
         ..isAntiAlias = true,
     );
+
+    // 手柄
     canvas.drawCircle(
       Offset(cx, knobY),
       thumbRadius,
@@ -148,5 +187,8 @@ class PlayerLevelSliderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(PlayerLevelSliderPainter old) =>
-      old.value != value || old.accent != accent || old.trackColor != trackColor;
+      old.value != value ||
+      old.accent != accent ||
+      old.trackColor != trackColor ||
+      old.thumbRadius != thumbRadius;
 }

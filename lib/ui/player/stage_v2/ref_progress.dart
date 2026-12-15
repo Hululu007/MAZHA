@@ -17,6 +17,12 @@ import 'ref_hud_tokens.dart';
 ///   未播放段低对比轨道色，三段连续；
 /// - 拖动手柄为圆形，只在拖动/按下时出现，松手回落；
 /// - 波形只在拖动中出现（幅度 2dp、波长 26），静止帧恒为 0——不作为加载动画。
+///
+/// P5-4-R6（B 阶段）：
+/// - **彻底取消已播放段渐变**：已播放 = 单一 `scheme.primary` 纯色；
+///   缓冲 = 单一中间色；未播放 = 单一低对比纯色；
+/// - 新增 Stops 渲染接口（`stops`，真实章节/时间点数据；当前片源没有真实
+///   章节数据，播放器不传 → 空列表，不编造刻度）。
 class RefProgressBar extends StatefulWidget {
   const RefProgressBar({
     super.key,
@@ -28,11 +34,15 @@ class RefProgressBar extends StatefulWidget {
     this.enabled = true,
     this.preview,
     this.buffered = Duration.zero,
+    this.stops = const <Duration>[],
   });
 
   final Duration position;
   final Duration duration;
   final Duration buffered;
+
+  /// 真实章节/关键时间点（映射到进度条位置的 Stops）。空 = 无真实数据。
+  final List<Duration> stops;
   final ValueChanged<Duration> onSeek;
   final ValueChanged<bool>? onDraggingChanged;
   final ValueChanged<Duration?>? onPreviewChanged;
@@ -141,6 +151,10 @@ class _RefProgressBarState extends State<RefProgressBar>
     final double shown = _fractionOf(_shown);
     final double buffered = _fractionOf(widget.buffered);
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<double> stopFractions = <double>[
+      for (final Duration s in widget.stops)
+        if (s > Duration.zero && s < widget.duration) _fractionOf(s),
+    ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
         final double width = c.maxWidth;
@@ -185,11 +199,12 @@ class _RefProgressBarState extends State<RefProgressBar>
                             painter: PlayerProgressPainter(
                               fraction: shown,
                               bufferedFraction: buffered,
-                              accent: PlayerHudTokens.accent(scheme),
-                              accentEnd: scheme.tertiary,
+                              accent: PlayerHudTokens.played(scheme),
                               accentOn: PlayerHudTokens.onAccent(scheme),
                               trackColor: PlayerHudTokens.track(scheme),
                               bufferedColor: PlayerHudTokens.buffered(scheme),
+                              stops: stopFractions,
+                              stopColor: PlayerHudTokens.stopMark(scheme),
                               grab: grab,
                               wavePhase: _wave.value,
                               enabled: widget.enabled,
@@ -209,16 +224,17 @@ class _RefProgressBarState extends State<RefProgressBar>
   }
 }
 
-/// 供测试读取真实输入（比例、缓冲、抓取状态、波形相位）。
+/// 供测试读取真实输入（比例、缓冲、抓取状态、波形相位、Stops）。
 class PlayerProgressPainter extends CustomPainter {
   PlayerProgressPainter({
     required this.fraction,
     required this.bufferedFraction,
     required this.accent,
-    required this.accentEnd,
     required this.accentOn,
     required this.trackColor,
     required this.bufferedColor,
+    this.stops = const <double>[],
+    required this.stopColor,
     required this.grab,
     this.wavePhase = 0,
     this.enabled = true,
@@ -226,12 +242,16 @@ class PlayerProgressPainter extends CustomPainter {
 
   final double fraction;
   final double bufferedFraction;
-  /// 全局动态强调色（`ColorScheme.primary`）与其渐变端（`tertiary`）。
+
+  /// 全局动态强调色（`ColorScheme.primary`）——已播放段的**单一纯色**。
   final Color accent;
-  final Color accentEnd;
   final Color accentOn;
   final Color trackColor;
   final Color bufferedColor;
+
+  /// Stops（0..1 的位置）。来自真实章节/时间点数据；空 = 无真实数据不画。
+  final List<double> stops;
+  final Color stopColor;
   final double grab;
   final double wavePhase;
   final bool enabled;
@@ -249,9 +269,9 @@ class PlayerProgressPainter extends CustomPainter {
     final double r = h / 2;
     final double full = size.width;
 
-    // 未播放轨道（低对比）
+    // 未播放轨道（低对比纯色）
     final Paint track = Paint()
-      ..color = trackColor.withValues(alpha: 0.20)
+      ..color = trackColor
       ..isAntiAlias = true;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -276,23 +296,17 @@ class PlayerProgressPainter extends CustomPainter {
       );
     }
 
-    // 已播放段（全局动态强调色）
+    // 已播放段（全局动态强调色，单一纯色——R6 删除渐变）
     final double fw = (fraction.clamp(0.0, 1.0)) * full;
     if (fw > 0.5) {
-      final Paint played = Paint()..isAntiAlias = true;
-      if (accent == accentEnd) {
-        played.color = accent;
-      } else {
-        played.shader = LinearGradient(
-          colors: <Color>[accent, accentEnd],
-        ).createShader(Rect.fromLTWH(0, cy - r, fw, h));
-      }
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(0, cy - r, fw, h),
           Radius.circular(r),
         ),
-        played,
+        Paint()
+          ..color = accent
+          ..isAntiAlias = true,
       );
 
       // 拖动中的波形反馈：只画在已播放段上，静止时 grab=0 → 不画。
@@ -301,7 +315,27 @@ class PlayerProgressPainter extends CustomPainter {
       }
     }
 
-    // 拖动手柄
+    // Stops：低干扰统一刻度，画在轨道上、手柄之下，不影响点击/拖动。
+    for (final double s in stops) {
+      final double x = s.clamp(0.0, 1.0) * full;
+      if (x <= PlayerHudTokens.progressStopInset ||
+          x >= full - PlayerHudTokens.progressStopInset) {
+        continue;
+      }
+      final double stopH = PlayerHudTokens.progressStopHeight.clamp(0.0, h);
+      final double stopW = PlayerHudTokens.progressStopWidth;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x - stopW / 2, cy - stopH / 2, stopW, stopH),
+          const Radius.circular(1),
+        ),
+        Paint()
+          ..color = stopColor
+          ..isAntiAlias = true,
+      );
+    }
+
+    // 拖动手柄（最后画 → 不遮挡手柄）
     if (grab > 0.02) {
       final double tr =
           (PlayerHudTokens.progressThumb +
@@ -355,9 +389,20 @@ class PlayerProgressPainter extends CustomPainter {
       old.fraction != fraction ||
       old.bufferedFraction != bufferedFraction ||
       old.accent != accent ||
-      old.accentEnd != accentEnd ||
       old.accentOn != accentOn ||
+      old.trackColor != trackColor ||
+      old.bufferedColor != bufferedColor ||
+      old.stopColor != stopColor ||
+      !_sameStops(old.stops, stops) ||
       old.grab != grab ||
       old.wavePhase != wavePhase ||
       old.enabled != enabled;
+
+  static bool _sameStops(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }

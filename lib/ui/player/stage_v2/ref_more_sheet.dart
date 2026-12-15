@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:m3_catvod/dev/hls_probe.dart';
+import 'package:m3_catvod/ui/expressive/expressive_geometry_profile.dart';
+import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/player/panels/player_panel.dart';
 
@@ -7,6 +9,11 @@ import 'package:m3_catvod/ui/player/panels/player_panel.dart';
 ///
 /// 表面、抓手、圆角、关闭键、弹簧与触觉由 [PlayerPanelScaffold] /
 /// `showPlayerPanel` 统一提供。
+///
+/// **P5-4-R6（E 阶段）**：改成 **Vertical menu with gap**——
+/// 菜单项竖直排列、项与项之间留出明确间距、每一项是独立的圆角表面
+/// （按压反馈按**各自菜单项轮廓**裁剪，不再是一整块密集列表，也不复制
+/// 右上 Connected button group 的相连视觉）。
 ///
 /// **P5-4-R4 去重**：播放器表面已有独立入口的一律不在这里出现——
 /// - 选集 → 右下角选集胶囊（`PlayerEpisodesCapsule`）；
@@ -23,6 +30,9 @@ enum RefMoreAction {
   refreshSession,
   reparse,
 }
+
+/// 更多菜单项之间的间距（dp）。`Vertical menu with gap` 的「gap」。
+const double kMoreMenuItemGap = 12;
 
 class RefMoreSheet extends StatelessWidget {
   const RefMoreSheet({
@@ -46,35 +56,35 @@ class RefMoreSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const PlayerPanelSection('播放'),
-        PlayerPanelRow(
+        _MoreMenuItem(
           label: '清晰度',
-          icon: const Icon(Icons.high_quality_rounded),
+          icon: Icons.high_quality_rounded,
           trailing: qualitySummary,
           onTap: () => onAction(RefMoreAction.quality),
         ),
-        PlayerPanelRow(
+        _MoreMenuItem(
           label: '播放速度',
-          icon: const Icon(Icons.speed_rounded),
+          icon: Icons.speed_rounded,
           trailing: speedLabel,
           onTap: () => onAction(RefMoreAction.speed),
         ),
         const PlayerPanelSection('线路与连接'),
         if (hasLines)
-          PlayerPanelRow(
+          _MoreMenuItem(
             label: '切换线路',
-            icon: const Icon(Icons.alt_route_rounded),
+            icon: Icons.alt_route_rounded,
             detail: '换一条站源线路',
             onTap: () => onAction(RefMoreAction.switchLine),
           ),
-        PlayerPanelRow(
+        _MoreMenuItem(
           label: '刷新会话',
-          icon: const Icon(Icons.refresh_rounded),
+          icon: Icons.refresh_rounded,
           detail: '重新建立播放会话',
           onTap: () => onAction(RefMoreAction.refreshSession),
         ),
-        PlayerPanelRow(
+        _MoreMenuItem(
           label: '重新解析',
-          icon: const Icon(Icons.autorenew_rounded),
+          icon: Icons.autorenew_rounded,
           detail: '重新取一次播放地址',
           onTap: () => onAction(RefMoreAction.reparse),
         ),
@@ -83,20 +93,21 @@ class RefMoreSheet extends StatelessWidget {
         if (kHlsProbe) ...<Widget>[
           const PlayerPanelSection('测试源（仅调试构建）'),
           for (final HlsProbePreset preset in kHlsProbePresets)
-            PlayerPanelRow(
+            _MoreMenuItem(
               label: preset.label,
-              icon: const Icon(Icons.playlist_play_rounded),
-              trailing: hlsProbeSelection.value?.id == preset.id ? '使用中' : null,
+              icon: Icons.playlist_play_rounded,
               detail: '加载真实 ${preset.variants} 档 Master Playlist',
+              trailing: hlsProbeSelection.value?.id == preset.id ? '使用中' : null,
+              selected: hlsProbeSelection.value?.id == preset.id,
               onTap: () {
                 hlsProbeSelection.value = preset;
                 onAction(RefMoreAction.refreshSession);
               },
             ),
           if (hlsProbeSelection.value != null)
-            PlayerPanelRow(
+            _MoreMenuItem(
               label: '回到真实片源',
-              icon: const Icon(Icons.restart_alt_rounded),
+              icon: Icons.restart_alt_rounded,
               detail: '清掉测试源覆盖',
               onTap: () {
                 hlsProbeSelection.value = null;
@@ -106,6 +117,103 @@ class RefMoreSheet extends StatelessWidget {
         ],
         const SizedBox(height: ExpressiveTokens.space2),
       ],
+    );
+  }
+}
+
+/// 更多菜单的一个独立条目：竖直菜单项 + 项间 gap + 按自身轮廓裁剪的按压反馈。
+class _MoreMenuItem extends StatelessWidget {
+  const _MoreMenuItem({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.detail,
+    this.trailing,
+    this.selected = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final String? detail;
+  final String? trailing;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
+    final Color fg = selected ? colors.accent : colors.label;
+    final String semanticLabel = detail == null ? label : '$label，$detail';
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: kMoreMenuItemGap),
+        child: MotionPressable(
+          onTap: onTap,
+          // 每项固定用自己的圆角轮廓（cornerLg=20）：按压收角由
+          // ExpressivePressGeometry 按同一轮廓推导，裁剪不会跨到相邻项。
+          restRadius: ExpressiveTokens.cornerLg,
+          pressedRadius: ExpressivePressGeometry.pressedFrom(
+            ExpressiveTokens.cornerLg,
+            level: ExpressivePressLevel.light,
+          ),
+          color: colors.rowSurface,
+          haptic: true,
+          hapticLevel: ExpressiveHapticLevel.selection,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: 22, color: fg),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                        ),
+                      ),
+                      if (detail != null && detail!.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          detail!,
+                          style: TextStyle(
+                            color: colors.detail,
+                            fontSize: 12,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailing != null && trailing!.isNotEmpty)
+                  Text(
+                    trailing!,
+                    style: TextStyle(
+                      color: selected ? colors.accent : colors.detail,
+                      fontSize: 12.5,
+                      height: 1.2,
+                    ),
+                  ),
+                if (selected) ...<Widget>[
+                  const SizedBox(width: 6),
+                  Icon(Icons.check_rounded, size: 18, color: colors.accent),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

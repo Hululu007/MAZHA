@@ -291,9 +291,11 @@ void main() {
           .map((CustomPaint p) => p.painter)
           .whereType<PlayerProgressPainter>()
           .first;
+      // R6：进度条已播放段改为单一纯色（取消渐变端色），仍由全局 ColorScheme 派发。
       expect(painter.accent, scheme.primary);
-      expect(painter.accentEnd, scheme.tertiary);
       expect(painter.accentOn, scheme.onPrimary);
+      expect(painter.trackColor, PlayerHudTokens.track(scheme));
+      expect(painter.bufferedColor, PlayerHudTokens.buffered(scheme));
     });
 
     test('E3 HUD 与进度条不再使用媒体 PlayerPalette 作控件色', () {
