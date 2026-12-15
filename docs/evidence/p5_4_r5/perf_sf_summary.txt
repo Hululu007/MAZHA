@@ -1,0 +1,40 @@
+sf_s1.txt frames 340 intervals 339 span_s 10.6 refresh_period_ms 8.33
+   interval ms  median 33.33 p90 41.67 p95 49.99 p99 50.00 max 58.33 mean 31.26
+   >8.33ms: 339 (100.0%)
+   >16.68ms: 247 (72.9%)
+   >33.34ms: 154 (45.4%)
+sf_s2.txt frames 256 intervals 255 span_s 6.84 refresh_period_ms 8.33
+   interval ms  median 25.00 p90 41.66 p95 49.99 p99 50.00 max 50.00 mean 26.83
+   >8.33ms: 253 (99.2%)
+   >16.68ms: 152 (59.6%)
+   >33.34ms: 91 (35.7%)
+sf_s2_glass_off.txt frames 180 intervals 179 span_s 5.09 refresh_period_ms 8.33
+   interval ms  median 33.32 p90 41.66 p95 49.99 p99 50.00 max 50.00 mean 28.44
+   >8.33ms: 160 (89.4%)
+   >16.68ms: 114 (63.7%)
+   >33.34ms: 76 (42.5%)
+sf_s3.txt frames 868 intervals 867 span_s 9.73 refresh_period_ms 8.33
+   interval ms  median 8.33 p90 16.66 p95 41.66 p99 41.66 max 74.98 mean 11.22
+   >8.33ms: 844 (97.3%)
+   >16.68ms: 80 (9.2%)
+   >33.34ms: 49 (5.7%)
+sf_s4.txt frames 423 intervals 422 span_s 9.22 refresh_period_ms 8.33
+   interval ms  median 16.66 p90 41.66 p95 41.67 p99 50.00 max 83.32 mean 21.86
+   >8.33ms: 365 (86.5%)
+   >16.68ms: 188 (44.5%)
+   >33.34ms: 109 (25.8%)
+sf_s5.txt frames 501 intervals 500 span_s 10.8 refresh_period_ms 8.33
+   interval ms  median 16.66 p90 41.66 p95 41.66 p99 49.99 max 83.32 mean 21.60
+   >8.33ms: 477 (95.4%)
+   >16.68ms: 225 (45.0%)
+   >33.34ms: 57 (11.4%)
+sf_s6.txt frames 242 intervals 241 span_s 4.99 refresh_period_ms 8.33
+   interval ms  median 8.33 p90 41.67 p95 41.68 p99 50.00 max 58.33 mean 20.71
+   >8.33ms: 225 (93.4%)
+   >16.68ms: 94 (39.0%)
+   >33.34ms: 62 (25.7%)
+sf_s6b.txt frames 238 intervals 237 span_s 4.95 refresh_period_ms 8.33
+   interval ms  median 8.33 p90 41.66 p95 49.99 p99 63.66 max 83.33 mean 20.88
+   >8.33ms: 237 (100.0%)
+   >16.68ms: 93 (39.2%)
+   >33.34ms: 50 (21.1%)
