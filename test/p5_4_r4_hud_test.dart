@@ -499,11 +499,10 @@ void main() {
         'lib/ui/player/widgets/player_stage.dart',
       );
       final int start = stage.indexOf('onVerticalDragStart:');
+      final int end = stage.indexOf('onVerticalDragCancel:', start);
       expect(start, greaterThan(0));
-      final String block = stage.substring(
-        start,
-        (start + 3200).clamp(0, stage.length),
-      );
+      expect(end, greaterThan(start));
+      final String block = stage.substring(start, end);
       expect(block.contains('details.localPosition.dx < width / 2'), isTrue);
       expect(
         block.contains('final bool isLeft =\n'),
@@ -513,7 +512,18 @@ void main() {
       expect(block.contains('onVerticalDragStart:'), isTrue);
       expect(block.contains('_screenBrightness'), isTrue);
       expect(block.contains('ScreenBrightness.set('), isTrue);
-      expect(block.contains('_facade.setVolume('), isTrue);
+      // R7：音量手势走真实系统音量（SystemVolumeController），不再改播放器增益。
+      expect(block.contains('_systemVolume?.set('), isTrue);
+      expect(
+        block.contains('_facade.setVolume('),
+        isFalse,
+        reason: '竖滑音量不得再写播放器增益',
+      );
+      // 侧别判定只在 begin 时发生一次，独立状态机守护同一条规则。
+      final String gesture = _src(
+        'lib/ui/player/controller/player_level_gesture.dart',
+      );
+      expect(gesture.contains('dx < width / 2'), isTrue);
     });
 
     testWidgets('G4 舞台层序：视频手势层在上，竖滑到达视频 / 点击兜底在下', (

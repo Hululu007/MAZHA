@@ -139,12 +139,12 @@ void main() {
     });
   });
 
-  group('D 拖动波形', () {
-    testWidgets('D1 静止时没有波形、也没有持续重绘', (WidgetTester tester) async {
+  group('D 拖动抓取态', () {
+    testWidgets('D1 静止时没有抓取态、也没有持续重绘', (WidgetTester tester) async {
       await tester.pumpWidget(_host(Center(child: _bar())));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(_painter(tester).wavePhase, 0);
       expect(_painter(tester).grab, lessThan(0.1));
+      expect(_painter(tester).bubbleVisible, isFalse);
       expect(
         tester.binding.transientCallbackCount,
         0,
@@ -152,42 +152,46 @@ void main() {
       );
     });
 
-    testWidgets('D2 拖动时相位在推进、松手后立刻归零并停表', (WidgetTester tester) async {
+    testWidgets('D2 拖动时抓取态在推进、松手后回位并停表', (WidgetTester tester) async {
       await tester.pumpWidget(_host(Center(child: _bar())));
       final TestGesture gesture = await tester.startGesture(
         tester.getCenter(find.byType(RefProgressBar)),
       );
       await gesture.moveBy(const Offset(40, 0));
       await tester.pump();
-      final double first = _painter(tester).wavePhase;
-      await tester.pump(
-        Duration(milliseconds: const Duration(milliseconds: 620).inMilliseconds ~/ 4),
-      );
-      final double second = _painter(tester).wavePhase;
-      expect(second, isNot(closeTo(first, 0.001)), reason: '拖动中相位应在推进');
+      final double first = _painter(tester).grab;
+      await tester.pump(const Duration(milliseconds: 60));
+      final double second = _painter(tester).grab;
+      expect(second, greaterThan(first), reason: '拖动中抓取态应在推进');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_painter(tester).grab, greaterThan(0.9));
+      expect(_painter(tester).bubbleVisible, isTrue);
 
       await gesture.up();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(_painter(tester).wavePhase, 0);
-      // 再等一拍：如果波形还在跑，相位会再次离开 0；仍为 0 才说明真的停表了。
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(_painter(tester).grab, lessThan(0.05), reason: '抓取弹簧应回位');
+      expect(_painter(tester).bubbleVisible, isFalse);
+      // 再等一拍：若还有动画在空转，transientCallbackCount 会大于 0。
       await tester.pump(const Duration(milliseconds: 400));
       expect(
-        _painter(tester).wavePhase,
+        tester.binding.transientCallbackCount,
         0,
-        reason: '松手后波形必须停表，不能继续空转',
+        reason: '松手后必须停表，不能继续空转',
       );
-      expect(_painter(tester).grab, lessThan(0.05), reason: '抓取弹簧也应回位');
     });
 
-    testWidgets('D3 禁用状态不响应拖动、不出现波形', (WidgetTester tester) async {
+    testWidgets('D3 禁用状态不响应拖动、不出现抓取态', (WidgetTester tester) async {
       await tester.pumpWidget(_host(Center(child: _bar(enabled: false))));
       final TestGesture gesture = await tester.startGesture(
         tester.getCenter(find.byType(RefProgressBar)),
       );
       await gesture.moveBy(const Offset(60, 0));
       await tester.pump(const Duration(milliseconds: 80));
-      expect(_painter(tester).wavePhase, 0);
+      expect(_painter(tester).grab, 0);
+      expect(_painter(tester).bubbleVisible, isFalse);
       await gesture.up();
       await tester.pump();
     });

@@ -72,20 +72,25 @@ void main() {
       );
     });
 
-    test('A4 粗型 Slider：静止 8dp / 拖动 10dp / 手柄 14→18dp / 命中 48dp', () {
-      expect(PlayerHudTokens.progressIdleHeight, 8);
-      expect(PlayerHudTokens.progressActiveHeight, 10);
-      expect(PlayerHudTokens.progressThumb, 14);
-      expect(PlayerHudTokens.progressThumbActive, 18);
-      expect(PlayerHudTokens.progressHitHeight, 48);
+    test('A4 M3 Tick 进度条：轨道 20dp / 手柄 4→5dp / 命中 56dp', () {
+      expect(PlayerHudTokens.progressTrackHeight, 20);
+      expect(PlayerHudTokens.progressHandleWidth, 4);
+      expect(PlayerHudTokens.progressHandleWidthGrabbed, 5);
+      expect(PlayerHudTokens.progressHandleOverhang, 3);
+      expect(PlayerHudTokens.progressHandleOverhangGrabbed, 5);
+      expect(PlayerHudTokens.progressHitHeight, 56);
       expect(
-        PlayerHudTokens.progressActiveHeight,
-        greaterThan(PlayerHudTokens.progressIdleHeight),
+        PlayerHudTokens.progressHitHeight,
+        greaterThanOrEqualTo(PlayerHudTokens.minTapTarget),
       );
       expect(
-        PlayerHudTokens.progressIdleHeight,
-        greaterThanOrEqualTo(8),
-        reason: '不得退回 3dp 传统细线',
+        PlayerHudTokens.progressHandleWidthGrabbed,
+        greaterThan(PlayerHudTokens.progressHandleWidth),
+      );
+      expect(
+        PlayerHudTokens.progressTrackHeight,
+        greaterThanOrEqualTo(20),
+        reason: '不得退回传统细线',
       );
     });
   });
@@ -355,7 +360,7 @@ void main() {
       expect(painter.fraction, closeTo(0.25, 0.001));
       expect(painter.bufferedFraction, closeTo(0.60, 0.001));
       expect(painter.grab, 0);
-      expect(painter.trackHeight, PlayerHudTokens.progressIdleHeight);
+      expect(painter.trackHeight, PlayerHudTokens.progressTrackHeight);
     });
 
     testWidgets('G2 拖动会回调 dragging + preview，松手才 seek', (WidgetTester tester) async {
@@ -389,7 +394,9 @@ void main() {
       expect(log.last.startsWith('seek'), isTrue);
     });
 
-    testWidgets('G3 波形只在拖动时存在（静止 grab=0）', (WidgetTester tester) async {
+    testWidgets('G3 抓取态只在拖动时存在（静止 grab=0，手柄与气泡随之出现）', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         _host(
           SizedBox(
@@ -407,10 +414,11 @@ void main() {
           .map((CustomPaint p) => p.painter)
           .whereType<PlayerProgressPainter>()
           .first;
-      // P9 不变式恢复后，抓取态是弹簧过渡而不是瞬时跳变：
+      // 抓取态是弹簧过渡而不是瞬时跳变：
       // 静止必须为 0，按下后在有限时间内收敛到 1，松手后回落到 0。
       expect(painter().grab, 0);
-      expect(painter().wavePhase, 0);
+      expect(painter().bubbleVisible, isFalse);
+      final double idleHandleWidth = painter().handleWidth;
       final TestGesture g = await tester.startGesture(
         tester.getCenter(find.byType(RefProgressBar)),
       );
@@ -419,16 +427,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(painter().grab, greaterThan(0.95));
-      expect(
-        painter().trackHeight,
-        closeTo(PlayerHudTokens.progressActiveHeight, 0.05),
-      );
+      expect(painter().trackHeight, PlayerHudTokens.progressTrackHeight);
+      expect(painter().bubbleVisible, isTrue);
+      expect(painter().handleWidth, greaterThan(idleHandleWidth));
       await g.up();
       for (int i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(painter().grab, lessThan(0.05));
-      expect(painter().wavePhase, 0);
+      expect(painter().bubbleVisible, isFalse);
     });
   });
 

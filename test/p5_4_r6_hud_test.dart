@@ -314,7 +314,7 @@ void main() {
       expect(_progressPainter(tester).stops, isEmpty);
     });
 
-    testWidgets('B6 粗型尺寸与 48dp 热区保持不变', (WidgetTester tester) async {
+    testWidgets('B6 M3 Tick 粗型轨道与 48dp 热区', (WidgetTester tester) async {
       await tester.pumpWidget(
         _host(
           SizedBox(
@@ -327,17 +327,23 @@ void main() {
           ),
         ),
       );
-      expect(PlayerHudTokens.progressStopWidth, 2);
-      expect(PlayerHudTokens.progressStopInset, 12);
+      expect(PlayerHudTokens.progressTrackHeight, 20);
+      expect(PlayerHudTokens.progressStopRadius, 2.2);
+      expect(PlayerHudTokens.progressStopInset, 6);
       expect(
         tester.getSize(find.byType(RefProgressBar)).height,
         greaterThanOrEqualTo(PlayerHudTokens.minTapTarget),
       );
+      expect(
+        tester.getSize(find.byType(RefProgressBar)).height,
+        PlayerHudTokens.progressHitHeight,
+      );
+      expect(_progressPainter(tester).trackHeight, PlayerHudTokens.progressTrackHeight);
     });
   });
 
   group('C 亮度/音量 Slider：Inset icon / Vertical / Size L', () {
-    testWidgets('C1 Size L 级竖向滑块：76×208', (WidgetTester tester) async {
+    testWidgets('C1 竖向 Gapped 滑块：56×196 与手柄尺寸 token', (WidgetTester tester) async {
       await tester.pumpWidget(
         _host(
           const PlayerLevelSlider(
@@ -353,8 +359,12 @@ void main() {
           PlayerHudTokens.levelSliderHeight,
         ),
       );
+      expect(PlayerHudTokens.levelWidth, 56);
+      expect(PlayerHudTokens.levelSliderHeight, 196);
       expect(PlayerHudTokens.levelTrackWidth, 16);
-      expect(PlayerHudTokens.levelThumb, 26);
+      expect(PlayerHudTokens.levelHandleWidthFactor, 0.40);
+      expect(PlayerHudTokens.levelHandleWidthFactorDragging, 0.52);
+      expect(PlayerHudTokens.levelHandleHeight, 4);
     });
 
     testWidgets('C2 图标嵌入轨道内（底部圆形 well）', (WidgetTester tester) async {
@@ -430,7 +440,8 @@ void main() {
           .whereType<PlayerLevelSliderPainter>()
           .first;
       expect(p.value, closeTo(0.42, 0.001));
-      expect(p.thumbRadius, PlayerHudTokens.levelThumb / 2);
+      expect(p.dragging, isFalse);
+      expect(p.overscroll, 0);
       expect(p.accent, isNotNull);
       expect(p.trackColor, isNotNull);
     });
@@ -682,7 +693,8 @@ void main() {
         'lib/ui/player/stage_v2/ref_level_slider.dart',
       );
       expect(src.contains('levelTrackWidth'), isTrue);
-      expect(src.contains('levelThumb'), isTrue);
+      expect(src.contains('levelHandleWidthFactor'), isTrue);
+      expect(src.contains('levelHandleHeight'), isTrue);
       expect(src.contains('levelInsetWell'), isTrue);
       expect(src.contains('levelInsetPad'), isTrue);
       expect(src.contains('ExpressiveTokens') || src.contains('level'), isTrue);

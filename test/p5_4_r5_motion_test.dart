@@ -15,13 +15,12 @@ Widget _host(Widget child, {required bool reduce}) => MaterialApp(
   ),
 );
 
-double _wavePhase(WidgetTester tester) {
+PlayerProgressPainter _painter(WidgetTester tester) {
   return tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
       .map((CustomPaint c) => c.painter)
       .whereType<PlayerProgressPainter>()
-      .first
-      .wavePhase;
+      .first;
 }
 
 Widget _bar() => SizedBox(
@@ -36,7 +35,7 @@ Widget _bar() => SizedBox(
 void main() {
   setUp(ExpressiveHaptics.resetForTest);
 
-  testWidgets('R1 Reduced Motion：拖动进度不启动持续波形（wavePhase 保持 0）', (
+  testWidgets('R1 Reduced Motion：拖动不启动持续动画（抓取态按临界阻尼收敛）', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_host(_bar(), reduce: true));
@@ -49,12 +48,23 @@ void main() {
     await g.moveBy(const Offset(200, 0));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(_wavePhase(tester), 0, reason: '禁止无限循环波动');
+    expect(_painter(tester).grab, closeTo(1.0, 0.05));
+    expect(_painter(tester).bubbleVisible, isTrue);
     await g.up();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_painter(tester).grab, lessThan(0.05));
+    expect(_painter(tester).bubbleVisible, isFalse);
+    expect(
+      tester.binding.transientCallbackCount,
+      0,
+      reason: '禁止无限循环动画',
+    );
   });
 
-  testWidgets('R2 正常模式：同一手势会推进波形相位', (WidgetTester tester) async {
+  testWidgets('R2 正常模式：同一手势出现抓取手柄与时间气泡', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(_host(_bar(), reduce: false));
     final Offset center = tester.getCenter(find.byType(RefProgressBar));
     final TestGesture g = await tester.startGesture(
@@ -64,8 +74,9 @@ void main() {
     await g.moveBy(const Offset(200, 0));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(_wavePhase(tester), greaterThan(0));
+    expect(_painter(tester).grab, greaterThan(0));
+    expect(_painter(tester).bubbleVisible, isTrue);
     await g.up();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
   });
 }

@@ -41,6 +41,9 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_js: ^0.8.7
   motor: ^1.1.0
+  # P5-4-R7：亮度/音量手势的真实系统控制（窗口级应用亮度 + 系统音量）。
+  screen_brightness: ^2.1.12
+  flutter_volume_controller: ^2.0.2
 
   # Bunpod Expressive 组件（Apache-2.0，本地 path 依赖）。
   # 来源与改动说明见 third_party/bunpod/README.md：dart 源码逐字保留，只放宽了 pubspec 依赖。

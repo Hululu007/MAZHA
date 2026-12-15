@@ -187,14 +187,23 @@ class PlayerStageState extends ConsumerState<PlayerStage>
 
   double _speedBeforeBoost = 1;
   final double _brightness = 1; // P5-4-R4：亮度改走真实设备亮度，画面遮罩保持中性
-  double _volume = 1;
+  /// 播放器增益（仅用于后台静音/恢复；用户可调音量在 `_systemVolume`）。
+  final double _volume = 1;
   /// P5-4-R4：设备真实屏幕亮度（左竖滑手势写入，退出时还原系统亮度）。
   double _screenBrightness = 0.5;
 
   /// 亮度/音量手势反馈：仅在竖直拖动期间出现，停手后自动淡出。
   _PlayerLevelKind? _levelHudKind;
   double _levelHudValue = 1;
+  bool _levelHudDragging = false;
+  double _levelHudOverscroll = 0;
   Timer? _levelHudTimer;
+
+  /// P5-4-R7：竖向手势纯状态机——归属只在 drag start 决定一次，整次手势不换维度。
+  final PlayerLevelGesture _levelGesture = PlayerLevelGesture();
+
+  /// P5-4-R7：系统媒体音量（真实系统音量；与播放器增益 `_volume` 分开）。
+  SystemVolumeController? _systemVolume;
   bool _wasPlayingBeforeBackground = false;
   double _mediaAspect = 16 / 9;
 
@@ -387,6 +396,14 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     _facade = VideoPlayerFacade(url: widget.url, headers: widget.headers);
     widget.onFacadeReady?.call(_facade);
     _facade.snapshot.addListener(_onSnapshot);
+
+    // P5-4-R7：右竖滑改走**系统媒体音量**（窗口级亮度靠 ScreenBrightness）。
+    // 平台缺失时 attach 内部静默返回 null，HUD 不伪造百分比。
+    final SystemVolumeController volume = SystemVolumeController(
+      onExternalChange: _onSystemVolumeChanged,
+    );
+    _systemVolume = volume;
+    unawaited(volume.attach());
 
     // 只读历史：这一集看过没有。带取消令牌，页面退出后结果不再回写。
     unawaited(_queryWatch());
@@ -901,6 +918,15 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     );
   }
 
+  /// 系统音量被外部改变（物理音量键等）：拖动期间由手势值驱动，忽略回声；
+  /// 非拖动时只同步当前可见的 HUD 数值，不自己弹 HUD。
+  void _onSystemVolumeChanged(double value) {
+    if (!mounted || _levelHudDragging) return;
+    if (_levelHudKind != _PlayerLevelKind.volume) return;
+    if ((_levelHudValue - value).abs() < 1e-4) return;
+    setState(() => _levelHudValue = value);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 退到后台必须真正停播：pause() 之外还要把音量归零，
@@ -936,6 +962,8 @@ class PlayerStageState extends ConsumerState<PlayerStage>
   void dispose() {
     // 取消在途历史查询：页面已销毁，结果不再回写。
     _watchToken++;
+    // P5-4-R7：离开播放器先发起系统亮度还原（放最前，避免后续清理步骤抛错把还原跳过）。
+    unawaited(ScreenBrightness.restore());
     debugPrint(
       'PLAYER stage dispose id.len=${widget.episodeId.length} '
       'phase=${_phase.name}',
@@ -944,6 +972,7 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     _diag?.cancel();
     _wait?.cancel();
     _seekPreviewTimer?.cancel();
+    _levelHudTimer?.cancel();
     _foldSub?.cancel();
     _quality?.dispose();
     _quality = null;
@@ -965,19 +994,28 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     final PlayerSnapshot s = _facade.snapshot.value;
-    widget.onPositionChanged(
-      s.position.inMilliseconds,
-      s.duration.inMilliseconds,
-    );
+    try {
+      widget.onPositionChanged(
+        s.position.inMilliseconds,
+        s.duration.inMilliseconds,
+      );
+    } catch (e) {
+      // P5-4-R7：退出时 ProviderScope 可能已先行销毁（ref.read 抛
+      // `Bad state: No ProviderScope found`）。进度已由周期保存覆盖，
+      // 这里吞掉异常，保证后面的控制器 / 系统音量 / 其它资源释放不被跳过。
+      debugPrint('PLAYER dispose onPositionChanged skipped: $e');
+    }
     _hideTimer?.cancel();
     _orientation.removeListener(_onOrientationChanged);
     _orientation.dispose();
     _facade.snapshot.removeListener(_onSnapshot);
     _facade.dispose();
+    _levelGesture.end();
+    // P5-4-R7：先等系统音量写队列落盘，再取消监听并恢复系统浮窗行为。
+    unawaited(_systemVolume?.dispose());
     // P8.1：调色板 notifier 与舞台同生命周期，必须一起释放（否则每进一次播放页
     // 泄漏一个 ValueNotifier 及其监听者）。
-    // P5-4-R4 十·1：离开播放器还原系统亮度，不留下临时窗口覆盖。
-    unawaited(ScreenBrightness.restore());
+    // P5-4-R4 十·1 / P5-4-R7：窗口亮度还原已在 dispose 开头发起，这里不再重复提交。
     _palette.dispose();
     _scrub.dispose();
     _barWidth.dispose();
@@ -1626,11 +1664,52 @@ class PlayerStageState extends ConsumerState<PlayerStage>
                     ? PlayerLevelKind.brightness
                     : PlayerLevelKind.volume,
                 value: _levelHudValue,
+                dragging: _levelHudDragging,
+                overscroll: _levelHudOverscroll,
               ),
             ),
           ),
       ],
     );
+  }
+
+  /// P5-4-R7：竖向手势结束——收尾系统音量量化回读，HUD 停手 1.2s 后隐藏。
+  void _endLevelGesture() {
+    final PlayerLevelKind? kind = _levelGesture.kind;
+    if (kind == null) {
+      return;
+    }
+    _levelGesture.end();
+    if (kind == PlayerLevelKind.volume) {
+      final SystemVolumeController? volume = _systemVolume;
+      if (volume != null) {
+        unawaited(_syncSystemVolume(volume));
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _levelHudDragging = false;
+      _levelHudOverscroll = 0;
+    });
+    _levelHudTimer?.cancel();
+    _levelHudTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        setState(() => _levelHudKind = null);
+      }
+    });
+    _scheduleHide();
+  }
+
+  /// Android 把音量量化到整数档位：写完回读真实值，避免 HUD 与系统不一致。
+  Future<void> _syncSystemVolume(SystemVolumeController volume) async {
+    await volume.flush();
+    final double? v = await volume.refresh();
+    if (!mounted || v == null || _levelHudDragging) return;
+    if (_levelHudKind != _PlayerLevelKind.volume) return;
+    if ((_levelHudValue - v).abs() < 1e-4) return;
+    setState(() => _levelHudValue = v);
   }
 
   /// 视频手势层：单击唤出/收起控制层、双击播放暂停、长按临时倍速、
@@ -1671,44 +1750,65 @@ class PlayerStageState extends ConsumerState<PlayerStage>
         if (!_ready) {
           return;
         }
-        // P5-4-R4 十·1/2：拖动开始时锁定左右侧别，整次手势只改一个维度。
+        // P5-4-R7：侧别只在 drag start 按按下位置决定一次——左=屏幕亮度，
+        // 右=系统媒体音量；整次手势只改一个维度，中途滑过中线也不切换。
         final bool isLeft = details.localPosition.dx < width / 2;
+        final PlayerLevelKind kind = _levelGesture.begin(
+          dx: details.localPosition.dx,
+          width: width,
+          value: isLeft
+              ? _screenBrightness
+              : (_systemVolume?.value ?? _volume),
+        );
+        _levelHudTimer?.cancel();
         setState(() {
-          _levelHudKind = isLeft
+          _levelHudKind = kind == PlayerLevelKind.brightness
               ? _PlayerLevelKind.brightness
               : _PlayerLevelKind.volume;
-          _levelHudValue = isLeft ? _screenBrightness : _volume;
+          _levelHudValue = _levelGesture.value;
+          _levelHudOverscroll = 0;
+          _levelHudDragging = true;
           _showControls = true;
         });
-        _levelHudTimer?.cancel();
       },
       onVerticalDragUpdate: (DragUpdateDetails details) {
-        final double dy = -(details.primaryDelta ?? 0);
-        // 侧别由 onVerticalDragStart 锁定，这里不再按位置重判。
-        final bool isLeft = _levelHudKind == _PlayerLevelKind.brightness;
+        if (!_levelGesture.active) {
+          return;
+        }
+        final double deltaDp = -(details.primaryDelta ?? 0);
+        final PlayerLevelStep step = _levelGesture.update(deltaDp);
+        final PlayerLevelKind? kind = _levelGesture.kind;
+        if (step.boundaryHaptic) {
+          unawaited(ExpressiveHaptics.play(ExpressiveHapticLevel.snap));
+        }
+        if (kind == PlayerLevelKind.brightness) {
+          // P5-4-R7：真实窗口级亮度（LatestValueWriter 串行合并，不每帧打通道）。
+          _screenBrightness = step.value;
+          unawaited(ScreenBrightness.set(step.value));
+        } else {
+          // P5-4-R7：真实系统媒体音量（不是播放器增益）。
+          _systemVolume?.set(step.value);
+        }
         setState(() {
-          if (isLeft) {
-            // P5-4-R4 十·1：真实设备亮度（窗口级覆盖），不再只改画面遮罩。
-            _screenBrightness = (_screenBrightness + dy / 300).clamp(0.01, 1.0);
-            unawaited(ScreenBrightness.set(_screenBrightness));
-            _levelHudValue = _screenBrightness;
-          } else {
-            _volume = (_volume + dy / 300).clamp(0.0, 1.0);
-            _facade.setVolume(_volume);
-            _levelHudValue = _volume;
-          }
-          // 交互动画：拖动期间常显（数值随手指连续变化），停手 1.2s 后淡出。
-          _levelHudTimer?.cancel();
-          _levelHudTimer = Timer(const Duration(milliseconds: 1200), () {
-            if (mounted) {
-              setState(() => _levelHudKind = null);
-            }
-          });
+          _levelHudValue = step.value;
+          _levelHudOverscroll = step.overscroll;
+          _levelHudDragging = true;
           _showControls = true;
         });
+        // 交互动画：拖动期间常显（数值随手指连续变化），停手 1.2s 后淡出。
+        _levelHudTimer?.cancel();
+        _levelHudTimer = Timer(const Duration(milliseconds: 1200), () {
+          if (mounted) {
+            setState(() {
+              _levelHudKind = null;
+              _levelHudDragging = false;
+              _levelHudOverscroll = 0;
+            });
+          }
+        });
       },
-      onVerticalDragEnd: _scheduleHide,
-      onVerticalDragCancel: _scheduleHide,
+      onVerticalDragEnd: _endLevelGesture,
+      onVerticalDragCancel: _endLevelGesture,
       child: video,
     );
   }
@@ -2259,7 +2359,7 @@ class PlayerStageState extends ConsumerState<PlayerStage>
           folded: _lastWindow?.layout == PlayerLayoutState.foldedCinema,
           locked: _locked,
           tracks: tracks,
-          volume: _volume,
+          volume: _systemVolume?.value ?? _volume,
           hasPrevious: _hasPrev,
           hasNext: _hasNext,
           episodesKnown: _episodesKnown,
@@ -2269,11 +2369,14 @@ class PlayerStageState extends ConsumerState<PlayerStage>
           subtitleFontScale: ref.watch(subtitleSettingsProvider).fontScale,
           subtitleDelayMs: ref.watch(subtitleSettingsProvider).delayMs,
           onVolumeChanged: (double v) {
-            // 面板里拖音量：立即生效，同时同步手势音量的基准值。
-            _volume = v.clamp(0.0, 1.0);
-            _facade.setVolume(_volume);
+            // P5-4-R7：面板与右竖滑共用**系统媒体音量**（不再只改播放器增益）。
+            final double next = v.clamp(0.0, 1.0);
+            _systemVolume?.set(next);
+            if (mounted && _levelHudKind == _PlayerLevelKind.volume) {
+              setState(() => _levelHudValue = next);
+            }
             sourceLog(
-              'SOURCE_03_B player.volume value=${_volume.toStringAsFixed(2)}',
+              'SOURCE_03_B player.volume value=${next.toStringAsFixed(2)}',
             );
           },
         ),
