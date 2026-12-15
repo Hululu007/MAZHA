@@ -1,0 +1,102 @@
+P5-VOD-EXPLORE-R3 真机验收记录
+================================
+设备：Samsung Galaxy Z Fold6（SM-W9025），Android 15 / SDK 35
+内屏：1856 x 2160 px @ 420 dpi（2.625x）≈ 707.0 x 822.9 dp，竖屏，展开态
+adb：D:\dev\android-sdk\platform-tools\adb.exe -s RFCX61NMQQM
+应用：com.m3catvod，versionName 0.1.0，versionCode 2481，minSdk 24 / targetSdk 37
+APK：build/app/outputs/flutter-apk/app-release.apk（40,662,352 B，构建于 2026-12-16 00:19:18）
+构建命令：flutter build apk --release --build-number 2481 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+（本轮先构建 2480 验证，随后把 3 处小于 48dp 的圆形玻璃图标钮改为 ExpressiveIconButton，重建 2481 并全量重拍证据）
+主题：验收时应用外观为「深色 · 鲜明」；浅色验证通过 app 内「我的 → 外观 → 浅色」切换，验证后已切回深色
+
+说明：真机输入过以下测试地址（均未点击「添加并解析」提交，仅验证识别/预填）：
+ - https://example.com/tvbox.json   （可添加点播源）
+ - http://127.0.0.1:8899/config.json（已有点播源；已在订阅源列表中）
+ - ftp://example.com                （无效地址）
+
+1. 主页（r3_01_home_dark.png）
+   - 顶部沉浸式头部：小标「点播源」、站源名「片单┃」（界面渲染自动去掉 HTML 标签）、右上「换源」按钮
+   - 统计 pill：51 个站源、7 个分类（均来自真实数据：playableSites(config) 与 home.categories）
+   - 「分类」网格：7 张独立配色异形卡片（热门电影 / 热播剧集 / 热播综艺 / 电影筛选 / 电视筛选 / 电影榜单 / 电视剧榜单）
+   - 「推荐」横向海报列表保留原 VodPosterCard
+   - 页面无返回按钮、无搜索栏、无国家切换入口（全仓审计：MAZHA 不存在国家/地区↔点播源切换）
+   - UI 层语义：分类卡片 content-desc = 「分类 热门电影\n热门电影」，bounds [42,523][612,796]（≥48dp）
+
+2. 分类详情海报墙（r3_02_category_poster_wall.png）
+   - 点「热门电影」→ CategoryListView：标题 + 返回；标题下源信息行「片单┃ <修复所有> · 已加载 20 部」
+   - 筛选条：排序 / 热度 / 最新 / 评分 / 地区 / 全部 / 华语 / 欧美 / 韩国 / 日本（既有 _FilterBar 未改）
+   - 5 列海报墙（maxCrossAxisExtent 140 / childAspectRatio 0.54）：真实海报 URL（Vod.vodPic）渲染 CachedNetworkImage；
+     每张：备注徽标（如「评分：8.4」ExpressiveBadge inverse）+ 片名（最多 2 行）+ 源名「片单┃ <修复所有>」
+   - 点击仍走既有 _openDetail → openUnifiedDetail；自动补页 _fillViewportIfNeeded / _onScroll 未改
+
+3. 搜索页空态（r3_03_search_idle.png）
+   - 沉浸式圆角底部头部（surfaceContainerHigh，底圆角 44），非激活态显示「搜索」pageTitle
+   - 56 高胶囊输入框（hint「片名 / 演员 / 导演（边打边搜）」），右侧清除按钮（有文字时旋转/缩放/淡入）
+   - 最近搜索（既有 SharedPreferences search_history，含旧数据）、本源热词（home.list 真实片名）
+
+4. 搜索：可添加链接（r3_04_search_link_addable.png）
+   - 输入 https://example.com/tvbox.json，未发起片名聚合搜索
+   - 说明行：「识别到输入的是地址/配置，不做片名搜索」
+   - VodLinkCard：标题「可添加点播源」，正文「来自 example.com 的订阅地址，添加后解析站点」，右侧动作「添加」
+   - 底部说明：「匹配只比对已保存的订阅源 / 单文件站源 URL，不按字符串相似度猜测。」
+   - 清除输入按钮改为 ExpressiveIconButton（无圆形玻璃底，48dp 命中）
+
+5. 点击可添加卡片 → 现有订阅源页预填（r3_05_addsource_prefill.png）
+   - 复用 SubscriptionView（openSubscriptionPage(context, initialInput: ...)），不新增第二套添加页
+   - 圆角 28 面板「添加点播源」；56 高胶囊输入框已预填 URL；右侧「清空输入」按钮
+   - 输入框下方实时匹配提示：「可添加点播源 · 来自 example.com 的订阅地址，添加后解析站点」
+   - 全宽主按钮「添加并解析」
+   - 下方「已保存的源（5）」列表、监听态（当前使用）、编辑/删除、重新解析均原样保留
+
+6. 清空输入后的 Add Link 风格（r3_06_addsource_empty.png）
+   - 点击「清空输入」→ 输入框为空，右侧显示「粘贴」按钮（tonal small）
+   - 匹配提示隐藏；主按钮仍在；既有列表不变
+
+7. 搜索：已有点播源（r3_07_search_existing.png）
+   - 输入 http://127.0.0.1:8899/config.json → VodLinkCard：「已有点播源 / 这个地址已经在订阅源或单文件站源里 / 管理」
+   - 点「管理」→ openSubscriptionPage(context)（进入现有订阅源页）
+
+8. 搜索：无效地址（r3_08_search_link_invalid.png）
+   - 输入 ftp://example.com → VodLinkCard：「无效地址 / 只支持 http:// 或 https:// 地址」，无动作按钮
+
+9. 搜索：正常片名聚合结果仍可用（r3_09_search_results_dark.png）
+   - 退出搜索 → 点热词「云初令」→ 结果页（沉浸头部 + 源筛选 chips + 结果网格）
+   - 状态行「已完成 4/33 · 29 搜索中 · 2 源有结果 · 2 无结果 · 还在搜索…」
+   - 结果项：Cloud初令 等（真实海报加载中/已加载）与源名（优汐┃搜搜 / 橘猫┃多线）
+   - 说明原搜索业务数据流 searchSessionProvider、groupAggregateHits、_openUnified 未改变
+
+10. 浅色主题（r3_10_home_light.png / r3_11_category_light.png / r3_12_search_results_light.png）
+    - 应用内切换「我的 → 工具 · 外观 → 外观模式 → 浅色」后：
+      主页分类卡为浅色 pastel（按浅色参数派生），文字深色；海报墙/搜索均正常
+    - 切回「深色」（r3_13_theme_dark_restored.png：深色·鲜明 选中），截图确认已恢复深色
+
+11. 命中区（uiautomator dump，px @ 420dpi，1dp=2.625px；阈值 48dp=126px）
+    - 搜索页「退出搜索」[32,122][158,248] → 126x126 px = 48x48 dp
+    - 搜索页「清空」[1683,122][1809,248] → 126x126 px
+    - 订阅页「清空输入」[1641,487][1767,613] → 126x126 px
+    - 订阅页「粘贴」[1620,487][1746,613] → 126x126 px
+    - 主页「换源」按钮 [1618,117][1804,243] → 71dp 宽 x 48dp 高
+
+12. 自动化结果（同代码版本 2481 构建前/后）
+    - flutter test test/p5_vod_explore_r3_test.dart --no-pub：11 passed
+    - 相关回归 11 个测试文件：+157 passed（含 p4_category_filters/pagination/strip_more、p9_1_badge_and_immersion、
+      p9_page_migration、app_smoke_test、p3_2_spring_usage_guard_test、p3_5_guard_self_test 等）
+    - 全量 flutter test --no-pub：03:34 +2631 ~9 -29；29 条失败全部为既有 flutter_js 测试缺少 quickjs_c_bridge.dll
+      （p4_host_dsl_test / p4_js_category_filters_test / p4_js_http_replay_test / p4_js_site_client_test 等）
+    - flutter analyze --no-pub lib：416 issues（0 error / 106 warning / 310 info）；定向 5 文件 5 issues 全为既有 home_view
+    日志：C:\pt\p5_vod_r3\full_test3.log、C:\pt\p5_vod_r3\analyze_lib3.log
+
+截图清单（docs/evidence/p5_vod_explore_r3/，均为 1856x2160 PNG）
+ r3_01_home_dark.png            1516815  sha256 9d40869497347e570d73ff69f6a3c1728d0a83243e5fcd681938cafed37c75d4
+ r3_02_category_poster_wall.png 3524061  sha256 9ab47417e34e81c016dd06a5c42542b6f28685c0ef794be8654cef571e1df97b
+ r3_03_search_idle.png           204288  sha256 dcdc9df2c87e059fdc6877db120d109fe0f0e665394d0bb5efe16174750f3897
+ r3_04_search_link_addable.png   157897  sha256 46eecefaa171b88411c3b13bbf7f76d316bba900de959e40b8f601af0b941248
+ r3_05_addsource_prefill.png     240060  sha256 54520a7d425bdbc9965f9f1cc72a17bdc38477a38ba5b0f8b367e4024e4c67b5
+ r3_06_addsource_empty_paste.png 214001  sha256 ea587d969606b500890bbb3de51a95ce97eb772328ff6f6ae7ad76e3f7074160
+ r3_07_search_link_existing.png  155065  sha256 4ac2b55ddd0d51f1b3f828fabf7e3a493fcecf51cdecb43fc43e3d0bff26c32a
+ r3_08_search_link_invalid.png   137063  sha256 36c8b0d81ec8d7d911620b94ef6e3120bf4d09916c9c405b2ef2a33aa31ff661
+ r3_09_search_results_dark.png  1277977  sha256 5be26be7a852cf02f03d56aa89a3dc4a117653a9fc32fe7d19d19ab0ff52ecf4
+ r3_10_home_light.png           1505938  sha256 7a28af9e8d241ef67221096c1e48041d2ff313b567fcace14798caba7559d36c
+ r3_11_category_light.png       3404447  sha256 7805006c95f361721d7ab31c0b170d6ba5cdf75d00dd51367fca65d647d13677
+ r3_12_search_results_light.png 2921962  sha256 5287b3f07cecaa9e1927a333593b302a73ddcc1a95445a7fa9205e8c43d48eb8
+ r3_13_theme_dark_restored.png   252532  sha256 8b958a0098bc0164295a4535ecac6ca22cd2f42d6b2dce8f182bd2e0b9388d14

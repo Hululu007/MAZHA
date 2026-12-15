@@ -136,6 +136,8 @@ MAZHA 的产品方向就是 Cinema × Expressive，但 M3 的告诫必须遵守�
 | D-5 | 表面层级 | surface / surfaceContainer* 五档 | `SurfaceLevel{page,card,block,inset}` 四档 + 暗色只升不降 | 暗色下"退回更暗"会丢失分组 | 若引入大屏多面板时复核 |
 | D-6 | 播放器控制 | 标准 M3 传输控件 | 中央三键 + 六项胶囊 + 独立时间轴 | 影视全屏场景的可达性与遥控焦点需求 | B2/B3 落地后复核 |
 | D-7 | 手势 HUD 滑块 / 播放进度条 | 标准 M3 Expressive Slider / 线性进度条 | 亮度/音量：竖向分体轨道（gapped）+ 横向手柄 + 拖拽时顶部百分比气泡 + 过冲；进度条：粗圆端分段轨道（已播/未播/缓冲分块）+ 竖向手柄 + 拖拽时顶部时间气泡 + 刻度圆点（M3TickedProgressBar 语义） | 全屏视频手势 HUD 需要 ≥48dp 命中与「拖动中数值实时可见」；标准 Slider 的横向手柄/固定轨道在竖向手势下辨识与可触性不足 | 若上游 M3 Expressive 提供对应竖向分体滑块与 ticked progress bar 规范，按规范复核 |
+| D-8 | 点播源 / 搜索沉浸式头部 | TopAppBar 直角 + 标准 surface | 头部改用底部大圆角（点播源 42 / 搜索 44）的 `surfaceContainerHigh` 容器（对应 BunPod ExploreAppBar 底角 44 的视觉语义） | Explore 设计语言移植：头部作为内容容器与页面背景切分，形成「沉浸式顶部容器」识别 | 若 M3 Expressive 上游给出官方顶部容器形状规范或统一 token，改为 token 并复核 |
+| D-9 | 分类卡片配色 | 全部走 `ColorScheme` 角色（primaryContainer 等） | 每个分类以 `typeId` FNV-1a 哈希得 hue，按当前主题亮度用 HSL 派生 container / onContainer / accent（亮暗两套参数，不写死色值） | 多分类并列时需要独立可辨识配色；只从真实 `home.categories` 取数据、颜色由主题亮度派生，保证深浅色一致 | 若上游提供分类调色板，或对比度审计发现不达标时复核 |
 
 ## 4. 不允许的"伪 M3"
 
