@@ -1,16 +1,20 @@
-/// MAZHA 点播源的 Explore 设计层（P5-VOD-EXPLORE-R3）。
+/// MAZHA 点播源的 Explore 设计层（P5-VOD-EXPLORE-R3 / R4）。
 ///
-/// 设计语言来自 BunPod Explore（M3 Expressive）：沉浸式顶部容器、分类卡片
-/// （独立配色 + 异形装饰 + 按压形态变化）、Morph 链接卡片、海报墙卡片。
-/// 所有数据都是 MAZHA 真实业务数据，这里只负责呈现。
+/// 设计语言来自 BunPod Explore（M3 Expressive）：沉浸式顶部容器（延伸到
+/// 系统状态栏后方）、当前站源切换标题、真实海报叠压扇组、Morph「查看全部」
+/// 按钮、双列分类卡片（卡内是分类自己的真实海报扇组）、Morph 链接卡片、
+/// 海报墙卡片。所有数据都是 MAZHA 真实业务数据，这里只负责呈现。
 library;
 
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
+import 'package:m3_catvod/providers/catvod_providers.dart';
+import 'package:m3_catvod/ui/explore/vod_poster_fan.dart';
 import 'package:m3_catvod/ui/expressive/expressive_badge.dart';
-import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
-import 'package:m3_catvod/ui/expressive/expressive_shape.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph.dart';
@@ -75,118 +79,185 @@ VodExplorePalette vodExplorePaletteOf(ColorScheme cs, String key) {
 
 // ────────────────────────────────────────────────────────────── 顶部容器
 
-/// 点播源主页的沉浸式顶部（圆角底、无返回键、无搜索栏）。
+/// 点播源主页的沉浸式顶部容器（BunPod ExploreInk / ExploreHeader 的 MAZHA 版）。
 ///
-/// 「站源」与「分类」两个统计 pill 展示当前业务上下文对应的真实站源数据。
-class VodExploreHeader extends StatelessWidget {
-  const VodExploreHeader({
+/// * 背景从屏幕最顶端（系统状态栏后方）开始绘制，底部是大圆角；
+/// * 不显示搜索栏、不显示返回按钮、不显示国家选择；
+/// * 「当前点播源 + 下拉箭头」打开 MAZHA 既有站源选择流程；
+/// * 海报扇组只用调用方传入的真实 `home.list` 数据；
+/// * 「查看全部」进入当前站源的完整内容列表。
+class VodExploreHero extends StatelessWidget {
+  const VodExploreHero({
     super.key,
     required this.siteName,
-    required this.siteCount,
-    required this.categoryCount,
+    required this.posters,
     required this.onChangeSource,
+    this.onOpenPoster,
+    this.onSeeAll,
   });
 
   final String siteName;
-  final int siteCount;
-  final int categoryCount;
+  final List<Vod> posters;
   final VoidCallback onChangeSource;
+  final ValueChanged<Vod>? onOpenPoster;
+  final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(42),
+    final MediaQueryData media = MediaQuery.of(context);
+    final double topInset = media.padding.top;
+    final double screenHeight = media.size.height;
+    final String name = siteName.trim().isEmpty ? '未选择站源' : siteName.trim();
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        // 向上铺满同色：滚动过冲（overscroll）时顶部也保持连续，不漏出页面底色。
+        Positioned(
+          top: -screenHeight,
+          left: 0,
+          right: 0,
+          height: screenHeight + 1,
+          child: ExcludeSemantics(
+            child: ColoredBox(color: cs.primaryContainer),
+          ),
         ),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '点播源',
-                      style: AppTextStyle.caption1.of(context).copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                      ),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(24, topInset + 10, 24, 24),
+          decoration: BoxDecoration(
+            color: cs.primaryContainer,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(52),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _VodSourceTitle(siteName: name, onTap: onChangeSource),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 150,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: VodPosterFan(
+                      vods: posters,
+                      onOpen: onOpenPoster,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      siteName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.pageTitle.of(context, emphasized: true),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              ExpressiveButton(
-                variant: ExpressiveButtonVariant.tonal,
-                size: ExpressiveButtonSize.small,
-                label: '换源',
-                icon: const GlyphIcon(AppGlyphs.swap, size: 16),
-                onPressed: onChangeSource,
-                tooltip: '切换点播源',
-              ),
+              const SizedBox(height: 24),
+              VodExploreSeeAllButton(onTap: onSeeAll),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _VodExploreStat(label: '$siteCount 个站源', icon: AppGlyphs.devices),
-              _VodExploreStat(
-                label: '$categoryCount 个分类',
-                icon: AppGlyphs.listAdd,
+        ),
+      ],
+    );
+  }
+}
+
+/// 当前站源名 + 下拉箭头（对标 BunPod ExploreRegionTitle）。
+class _VodSourceTitle extends StatelessWidget {
+  const _VodSourceTitle({required this.siteName, required this.onTap});
+
+  final String siteName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '切换点播源：$siteName',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          unawaited(ExpressiveHaptics.press());
+          onTap();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              '当前点播源',
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: cs.onPrimaryContainer),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    siteName,
+                    maxLines: 1,
+                    style: AppTextStyle.largeTitle
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: cs.onPrimaryContainer,
+                          letterSpacing: -1,
+                        ),
+                  ),
+                  const SizedBox(width: 8),
+                  GlyphIcon(
+                    AppGlyphs.chevronDown,
+                    size: 30,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _VodExploreStat extends StatelessWidget {
-  const _VodExploreStat({required this.label, required this.icon});
+/// 大型横向 Morph「查看全部」按钮（对标 BunPod ExploreSeeAllButton）。
+class VodExploreSeeAllButton extends StatelessWidget {
+  const VodExploreSeeAllButton({super.key, this.onTap, this.label = '查看全部'});
 
+  final VoidCallback? onTap;
   final String label;
-  final Glyph icon;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: cs.secondaryContainer,
-        shape: ExpressiveShapes.pillBorder(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    return MotionPressable(
+      restRadius: ExpressiveTokens.cornerXxl,
+      pressedRadius: ExpressiveTokens.cornerMd,
+      color: cs.onPrimaryContainer.withValues(alpha: 0.12),
+      enabled: onTap != null,
+      onTap: onTap,
+      semanticLabel: label,
+      child: SizedBox(
+        height: 56,
         child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GlyphIcon(icon, size: 14, color: cs.onSecondaryContainer),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: AppTextStyle.caption1
-                  .of(context)
-                  .copyWith(color: cs.onSecondaryContainer),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.title3
+                    .of(context, emphasized: true)
+                    .copyWith(color: cs.onPrimaryContainer),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GlyphIcon(
+              AppGlyphs.chevronForward,
+              size: 20,
+              color: cs.onPrimaryContainer,
             ),
           ],
         ),
@@ -197,72 +268,70 @@ class _VodExploreStat extends StatelessWidget {
 
 // ──────────────────────────────────────────────────────── 分类卡片（Expressive）
 
-/// 分类入口卡片：独立配色 + 异形装饰 + 按压 Morph 圆角（28→48）。
-class VodExploreCategoryTile extends StatelessWidget {
+/// 分类入口卡片（对标 BunPod ExploreCategoryTile）：
+/// * 分类名在卡片上方；
+/// * 卡片内部是该分类自己的真实海报叠压扇组（`categoryProvider` 第 1 页）；
+/// * 独立配色 + 按压 Morph 圆角（28→48）。
+///
+/// 数据还没到时只显示统一 Expressive 占位，不借别的分类的图片、不造图。
+class VodExploreCategoryTile extends ConsumerWidget {
   const VodExploreCategoryTile({
     super.key,
+    required this.siteKey,
     required this.category,
     required this.onTap,
   });
 
+  final String siteKey;
   final VodCategory category;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final VodExplorePalette palette = vodExplorePaletteOf(cs, category.typeId);
-    final int seed = _seedOf(category.typeId);
-    final ExpressivePolygon shape = ExpressiveShapes.of(seed);
     final String label = category.typeName.trim().isEmpty
         ? category.typeId
         : category.typeName.trim();
+    final AsyncValue<CategoryContent> async = ref.watch(
+      categoryProvider((siteKey: siteKey, tid: category.typeId, page: 1)),
+    );
+    final List<Vod> posters = fanVodPosters(
+      async.asData?.value.list ?? const <Vod>[],
+    );
     return MotionPressable(
       restRadius: ExpressiveTokens.cornerXxl,
       pressedRadius: 48,
       color: palette.container,
       onTap: onTap,
       semanticLabel: '分类 $label',
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          PositionedDirectional(
-            end: -26,
-            top: -28,
-            child: ExcludeSemantics(
-              child: Transform.rotate(
-                angle: (seed % 7) * 0.14,
-                child: SizedBox(
-                  width: 108,
-                  height: 108,
-                  child: ClipPath(
-                    clipper: ShapeBorderClipper(
-                      shape: ExpressiveShapes.borderOf(shape),
-                    ),
-                    child: ColoredBox(color: palette.accent.withValues(alpha: 0.28)),
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: AppTextStyle.title3
+                    .of(context, emphasized: true)
+                    .copyWith(color: palette.onContainer),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: VodPosterFan(vods: posters, onOpen: null),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.title3
-                      .of(context, emphasized: true)
-                      .copyWith(color: palette.onContainer),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -412,7 +481,7 @@ class VodPosterWallCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     if (vod.vodPic.trim().isEmpty)
-                      const _VodPosterPlaceholder()
+                      const VodPosterPlaceholder()
                     else
                       VodImage(url: vod.vodPic),
                     if (hasRemarks)
@@ -453,29 +522,6 @@ class VodPosterWallCard extends StatelessWidget {
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 无海报时的统一 Expressive 占位（形状 = 封面律 clover4Leaf，不伪造图片）。
-class _VodPosterPlaceholder extends StatelessWidget {
-  const _VodPosterPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: cs.surfaceContainerHighest,
-        shape: ExpressiveShapes.borderOf(ExpressiveShapes.cover),
-      ),
-      child: Center(
-        child: GlyphIcon(
-          AppGlyphs.photos,
-          size: 26,
-          color: cs.onSurfaceVariant.withValues(alpha: 0.6),
         ),
       ),
     );

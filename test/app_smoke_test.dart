@@ -50,6 +50,15 @@ void main() {
               ],
             ),
           ),
+          categoryProvider.overrideWith(
+            (ref, query) async => const CategoryContent(
+              page: 1,
+              pageCount: 1,
+              limit: 0,
+              total: 0,
+              list: <Vod>[],
+            ),
+          ),
         ],
         child: const M3CatVodApp(),
       ),
@@ -63,7 +72,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('示例源'), findsWidgets);
     expect(find.text('电影'), findsWidgets);
-    expect(find.text('测试影片'), findsWidgets);
+    expect(find.text('查看全部'), findsWidgets);
 
     // 点底部栏的一格（dock 已有 5 格，搜索在最右）：标签是画出来的，
     // `find.text('搜索')` 找不到东西；直接读 dock 的选中态才是这一下点击真正的结果。

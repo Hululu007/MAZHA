@@ -62,6 +62,16 @@ void main() {
               ],
             ),
           ),
+          // 分类卡片会按分类拉第一页真实海报；测试里覆盖掉，避免真实网络/超时计时器。
+          categoryProvider.overrideWith(
+            (Ref ref, query) async => const CategoryContent(
+              page: 1,
+              pageCount: 1,
+              limit: 0,
+              total: 0,
+              list: <Vod>[],
+            ),
+          ),
         ],
         child: const MaterialApp(home: AppShell()),
       ),

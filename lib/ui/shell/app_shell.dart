@@ -179,7 +179,10 @@ class _AppShellState extends ConsumerState<AppShell>
     final colorScheme = context.colorScheme;
     final index = ref.watch(shellProvider.select((state) => state.index));
 
-    // 发现页要把 Hero 画到状态栏背后，只有它不吃顶部安全区；
+    // 发现页要把 Hero 画到状态栏背后，不吃顶部安全区。
+    // R4：点播源首页同理——顶部沉浸容器从屏幕最顶端（状态栏后方）开始画，
+    // 页面自己用 MediaQuery.paddingOf(context).top 给内容留出状态栏高度，
+    // 所以这里既不能包 SafeArea，也不能 removePadding（否则页面拿不到 top inset）。
     // 其余页面照旧，底部手势区仍然由 SafeArea 之外的内边距保护。
     // P3（移植自 MisaTV `ui/shell/app_shell.dart` 的 IndexedStack 保活）：
     // 五个主页面常驻同一子树，切 tab 不销毁、不重建，滚动位置与选择状态
@@ -191,7 +194,9 @@ class _AppShellState extends ConsumerState<AppShell>
         for (int i = 0; i < _pages.length; i++)
           _LazyTab(
             active: i == index,
-            child: i == 1
+            child: i == 0
+                ? _pages[i]
+                : i == 1
                 ? MediaQuery.removePadding(
                     context: context,
                     removeTop: true,

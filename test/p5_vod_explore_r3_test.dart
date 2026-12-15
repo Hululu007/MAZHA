@@ -5,8 +5,10 @@ import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/catvod/catvod_repository.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
+import 'package:m3_catvod/ui/explore/vod_all_view.dart';
 import 'package:m3_catvod/ui/explore/vod_explore.dart';
 import 'package:m3_catvod/ui/explore/vod_link_match.dart';
+import 'package:m3_catvod/ui/explore/vod_poster_fan.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/home/home_view.dart';
 import 'package:m3_catvod/ui/search/search_view.dart';
@@ -120,48 +122,68 @@ void main() {
       expect(a.container, isNot(vodExplorePaletteOf(dark, '1').container));
     });
 
-    testWidgets('VodExploreHeader 展示真实站源统计并可换源', (tester) async {
-      var tapped = 0;
+    testWidgets('VodExploreHero 展示当前站源并可换源、查看全部', (tester) async {
+      var changed = 0;
+      var seeAll = 0;
       await tester.pumpWidget(
         host(
           SizedBox(
-            width: 360,
-            height: 180,
-            child: VodExploreHeader(
+            width: 390,
+            height: 520,
+            child: VodExploreHero(
               siteName: '示例源',
-              siteCount: 3,
-              categoryCount: 5,
-              onChangeSource: () => tapped++,
+              posters: const <Vod>[],
+              onChangeSource: () => changed++,
+              onSeeAll: () => seeAll++,
             ),
           ),
         ),
       );
       await tester.pump();
-      expect(find.text('点播源'), findsOneWidget);
+      expect(find.byType(VodPosterFan), findsOneWidget);
+      expect(find.text('当前点播源'), findsOneWidget);
       expect(find.text('示例源'), findsOneWidget);
-      expect(find.text('3 个站源'), findsOneWidget);
-      expect(find.text('5 个分类'), findsOneWidget);
-      await tester.tap(find.text('换源'));
+      expect(find.text('查看全部'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byTooltip('返回'), findsNothing);
+
+      await tester.tap(find.text('示例源'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(tapped, 1);
+      expect(changed, 1);
+
+      await tester.tap(find.text('查看全部'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(seeAll, 1);
     });
 
-    testWidgets('VodExploreCategoryTile 渲染分类名并响应点击', (tester) async {
+    testWidgets('VodExploreCategoryTile 渲染分类名与真实海报位并响应点击', (
+      tester,
+    ) async {
       var tapped = 0;
       await tester.pumpWidget(
         host(
           SizedBox(
-            width: 200,
-            height: 104,
+            width: 300,
+            height: 180,
             child: VodExploreCategoryTile(
+              siteKey: 'csp_Demo',
               category: const VodCategory(typeId: '1', typeName: '电影'),
               onTap: () => tapped++,
             ),
           ),
+          overrides: <Override>[
+            catVodRepositoryProvider.overrideWithValue(_StubRepository()),
+          ],
         ),
       );
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('电影'), findsOneWidget);
+      expect(find.byType(VodPosterFan), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('vod-fan-placeholder')),
+        findsOneWidget,
+      );
       await tester.tap(find.text('电影'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(tapped, 1);
@@ -244,11 +266,11 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(VodExploreHeader), findsOneWidget);
+    expect(find.byType(VodExploreHero), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('示例源'), findsWidgets);
-    expect(find.text('1 个站源'), findsOneWidget);
-    expect(find.text('1 个分类'), findsOneWidget);
+    expect(find.text('当前点播源'), findsOneWidget);
+    expect(find.text('查看全部'), findsOneWidget);
     expect(find.text('电影'), findsOneWidget);
 
     await tester.tap(find.text('电影'));
@@ -260,6 +282,48 @@ void main() {
     expect(find.byType(VodPosterWallCard), findsOneWidget);
     expect(find.text('片一'), findsOneWidget);
     expect(find.text('示例源 · 已加载 1 部'), findsOneWidget);
+  });
+
+  testWidgets('查看全部：进入当前站源完整内容列表', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2700);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final repo = _StubRepository();
+    await tester.pumpWidget(
+      host(
+        const HomeView(),
+        overrides: <Override>[
+          catVodRepositoryProvider.overrideWithValue(repo),
+          subscriptionProvider.overrideWith(
+            (ref) async => const TvBoxConfig(sites: <TvBoxSite>[demo]),
+          ),
+          homeContentProvider.overrideWith(
+            (ref, siteKey) async => const HomeContent(
+              categories: <VodCategory>[
+                VodCategory(typeId: '1', typeName: '电影'),
+              ],
+              list: <Vod>[
+                Vod(vodId: 'a', vodName: '片甲'),
+                Vod(vodId: 'b', vodName: '片乙'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('查看全部'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(find.byType(VodAllView), findsOneWidget);
+    expect(find.text('全部内容'), findsOneWidget);
+    expect(find.text('示例源 · 共 2 部'), findsOneWidget);
+    expect(find.text('片甲'), findsOneWidget);
+    expect(find.text('片乙'), findsOneWidget);
   });
 
   testWidgets('搜索页：输入链接走真实地址匹配 LinkCard，不发起聚合搜索', (tester) async {

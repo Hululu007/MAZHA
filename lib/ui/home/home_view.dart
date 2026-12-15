@@ -5,18 +5,15 @@ import 'package:flutter/foundation.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter/rendering.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/common/poster_palette.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
-import 'package:m3_catvod/providers/backdrop_provider.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
 import 'package:m3_catvod/ui/context.dart';
-import 'package:m3_catvod/ui/detail/unified_open.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/home/vod_page_merge.dart';
@@ -30,6 +27,9 @@ import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/shell/app_shell.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
 import 'package:m3_catvod/ui/explore/vod_explore.dart';
+import 'package:m3_catvod/ui/explore/vod_all_view.dart';
+import 'package:m3_catvod/ui/explore/vod_open.dart';
+import 'package:m3_catvod/ui/explore/vod_poster_fan.dart';
 import 'package:m3_catvod/ui/shell/source_sheet.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
@@ -158,97 +158,137 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
   }
 
-  /// 标题就是当前站源名（长按底部「首页」可换源）。
+  /// 标题就是当前站源名（点按标题可换源）。
   String _siteName() {
     final config = ref.watch(subscriptionProvider).value;
     final siteKey = ref.watch(selectedSiteProvider);
     if (config == null || config.sites.isEmpty) {
-      return '首页';
+      return '';
     }
     for (final site in config.sites) {
       if (site.key == siteKey) {
         return site.name;
       }
     }
-    return '首页';
+    return '';
   }
 
   @override
   Widget build(BuildContext context) {
-    final config = ref.watch(subscriptionProvider);
-    final siteKey = ref.watch(selectedSiteProvider);
-    final hasSubscription = ref.watch(subscriptionListProvider).urls.isNotEmpty;
-    // R3：点播源主页沉浸式顶部——展示当前业务上下文对应的真实站源数据
-    // （站源数 / 分类数），不新增搜索栏与国家切换控件。
-    final int siteCount = playableSites(config.value).length;
-    final AsyncValue<HomeContent>? homeAsync =
-        siteKey == null || config.value == null
-        ? null
-        : ref.watch(homeContentProvider(siteKey));
-    final int categoryCount =
-        homeAsync?.asData?.value.categories.length ?? 0;
-    return Column(
-      children: [
-        VodExploreHeader(
-          siteName: _plainName(_siteName()),
-          siteCount: siteCount,
-          categoryCount: categoryCount,
-          onChangeSource: () => showSourceSheet(context),
-        ),
-        Expanded(
-          child: config.when(
-            loading: () => const ExpressivePageLoading(),
-            error: (error, _) => ExpressiveErrorState(
-              kind: ExpressiveErrorKind.recoverable,
-              title: '订阅解析失败',
-              message: sanitizeErrorText(error),
-              details: '$error',
-              // Retry 绑的是原操作：重新拉订阅，不是关掉提示。
-              onRetry: () async => ref.invalidate(subscriptionProvider),
-              secondaryAction: ExpressiveButton(
-                variant: ExpressiveButtonVariant.text,
-                size: ExpressiveButtonSize.small,
-                label: '去换一个订阅源',
-                onPressed: () => openSubscriptionPage(context),
-              ),
-            ),
-            data: (config) {
-              // 壳模式：没填订阅源时直接引导，不去连任何内置地址。
-              if (config == null || config.sites.isEmpty) {
-                return _NoSubscription(hasSubscription: hasSubscription);
-              }
-              if (siteKey == null) {
-                return const NullStatus(
-                  label: '没有站点',
-                  description: '订阅里没有可用站点',
-                );
-              }
-              return ref
-                  .watch(homeContentProvider(siteKey))
-                  .when(
-                    loading: () => const ExpressivePageLoading(),
-                    error: (error, _) {
-                      Future<void>.microtask(
-                        () => _tryFallback(siteKey, config.sites),
-                      );
-                      return ExpressiveErrorState(
-                        kind: ExpressiveErrorKind.network,
-                        title: _fallbackTrying == null
-                            ? '该源无响应'
-                            : '该源无响应，正在试「$_fallbackTrying」',
-                        message: sanitizeErrorText(error),
-                        details: '$error',
-                        onRetry: () async => ref.invalidate(
-                          homeContentProvider(siteKey),
-                        ),
-                      );
-                    },
-                    data: (home) {
-                      return _HomeBody(siteKey: siteKey, home: home);
-                    },
-                  );
-            },
+    final AsyncValue<TvBoxConfig?> config = ref.watch(subscriptionProvider);
+    final String? siteKey = ref.watch(selectedSiteProvider);
+    final bool hasSubscription = ref.watch(subscriptionListProvider).urls.isNotEmpty;
+    final String siteName = _plainName(_siteName());
+    void changeSource() => showSourceSheet(context);
+    // R4：点播源主页整体就是一张可滚动的沉浸式页面——顶部容器自己从状态栏
+    // 后方开始画（AppShell 对首页不再包 SafeArea），内部不出现搜索栏/返回键。
+    return config.when(
+      loading: () => _HomeStatePage(
+        siteName: siteName,
+        onChangeSource: changeSource,
+        child: const ExpressivePageLoading(),
+      ),
+      error: (Object error, _) => _HomeStatePage(
+        siteName: siteName,
+        onChangeSource: changeSource,
+        child: ExpressiveErrorState(
+          kind: ExpressiveErrorKind.recoverable,
+          title: '订阅解析失败',
+          message: sanitizeErrorText(error),
+          details: '$error',
+          // Retry 绑的是原操作：重新拉订阅，不是关掉提示。
+          onRetry: () async => ref.invalidate(subscriptionProvider),
+          secondaryAction: ExpressiveButton(
+            variant: ExpressiveButtonVariant.text,
+            size: ExpressiveButtonSize.small,
+            label: '去换一个订阅源',
+            onPressed: () => openSubscriptionPage(context),
           ),
+        ),
+      ),
+      data: (TvBoxConfig? config) {
+        // 壳模式：没填订阅源时直接引导，不去连任何内置地址。
+        if (config == null || config.sites.isEmpty) {
+          return SafeArea(
+            bottom: false,
+            child: _NoSubscription(hasSubscription: hasSubscription),
+          );
+        }
+        if (siteKey == null) {
+          return _HomeStatePage(
+            siteName: siteName,
+            onChangeSource: changeSource,
+            child: const NullStatus(
+              label: '没有站点',
+              description: '订阅里没有可用站点',
+            ),
+          );
+        }
+        return ref
+            .watch(homeContentProvider(siteKey))
+            .when(
+              loading: () => _HomeStatePage(
+                siteName: siteName,
+                onChangeSource: changeSource,
+                child: const ExpressivePageLoading(),
+              ),
+              error: (Object error, _) {
+                Future<void>.microtask(
+                  () => _tryFallback(siteKey, config.sites),
+                );
+                return _HomeStatePage(
+                  siteName: siteName,
+                  onChangeSource: changeSource,
+                  child: ExpressiveErrorState(
+                    kind: ExpressiveErrorKind.network,
+                    title: _fallbackTrying == null
+                        ? '该源无响应'
+                        : '该源无响应，正在试「$_fallbackTrying」',
+                    message: sanitizeErrorText(error),
+                    details: '$error',
+                    onRetry: () async =>
+                        ref.invalidate(homeContentProvider(siteKey)),
+                  ),
+                );
+              },
+              data: (HomeContent home) => _HomeBody(
+                siteKey: siteKey,
+                siteName: siteName,
+                home: home,
+              ),
+            );
+      },
+    );
+  }
+}
+
+/// 加载中 / 出错 / 没有站点时的首页：顶部仍是同一块沉浸式容器（统一海报
+/// 占位），状态内容放在其下方的剩余区域里。
+class _HomeStatePage extends StatelessWidget {
+  const _HomeStatePage({
+    required this.siteName,
+    required this.onChangeSource,
+    required this.child,
+  });
+
+  final String siteName;
+  final VoidCallback onChangeSource;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverToBoxAdapter(
+          child: VodExploreHero(
+            siteName: siteName,
+            posters: const <Vod>[],
+            onChangeSource: onChangeSource,
+          ),
+        ),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: child),
         ),
       ],
     );
@@ -256,9 +296,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
 }
 
 class _HomeBody extends StatefulWidget {
-  const _HomeBody({required this.siteKey, required this.home});
+  const _HomeBody({
+    required this.siteKey,
+    required this.siteName,
+    required this.home,
+  });
 
   final String siteKey;
+  final String siteName;
   final HomeContent home;
 
   @override
@@ -268,66 +313,79 @@ class _HomeBody extends StatefulWidget {
 class _HomeBodyState extends State<_HomeBody> {
   @override
   Widget build(BuildContext context) {
-    final categories = widget.home.categories.take(12).toList(growable: false);
+    final List<VodCategory> categories = widget.home.categories;
     return CustomScrollView(
-      slivers: [
-        // R3：分类入口改成 Expressive 分类卡片网格（BunPod ExploreBrowse /
-        // ExploreCategoryTile），数据全部来自 home.categories 真实分类。
-        if (categories.isNotEmpty) ...[
-          const SliverToBoxAdapter(child: SectionHeader(title: '分类')),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 220,
-                mainAxisExtent: 104,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-              ),
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final VodCategory category = categories[index];
-                return VodExploreCategoryTile(
-                  category: category,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CategoryListView(
-                          siteKey: widget.siteKey,
-                          typeId: category.typeId,
-                          title: category.typeName,
-                          // 首页为该分类声明的筛选项（类型/地区/年份…）：
-                          // 带进分类页，保留原有筛选与翻页能力。
-                          filters:
-                              widget.home.filters[category.typeId] ??
-                              const <FilterGroup>[],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              }, childCount: categories.length),
+      slivers: <Widget>[
+        // R4：沉浸式顶部（BunPod ExploreHeader）——当前站源名 + 真实海报扇组
+        // + 「查看全部」；页面不出现搜索栏/返回键。
+        SliverToBoxAdapter(
+          child: VodExploreHero(
+            siteName: widget.siteName,
+            posters: fanVodPosters(widget.home.list),
+            onChangeSource: () => showSourceSheet(context),
+            onOpenPoster: (Vod vod) => openVodDetail(
+              context,
+              siteKey: widget.siteKey,
+              vodId: vod.vodId,
+              vodName: vod.vodName,
             ),
-          ),
-        ],
-        if (widget.home.list.isNotEmpty) ...[
-          const SliverToBoxAdapter(child: SectionHeader(title: '推荐')),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              // 字体放大后标题会高过写死的行高，按真实字号把增量加回来（P11 第六片）。
-              height: 236 + textBlockGrowth(context, fontSize: 13, lines: 2),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: widget.home.list.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) => VodPosterCard(
-                  vod: widget.home.list[index],
+            onSeeAll: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => VodAllView(
                   siteKey: widget.siteKey,
+                  siteName: widget.siteName,
                 ),
               ),
             ),
           ),
-        ],
+        ),
+        // R4：当前站源真实分类 → 双列大卡（卡片内是该分类自己的真实海报扇组）。
+        if (categories.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverLayoutBuilder(
+              builder: (BuildContext context, constraints) {
+                final int columns = constraints.crossAxisExtent >= 1000 ? 3 : 2;
+                final double cell =
+                    (constraints.crossAxisExtent - (columns - 1) * 12) / columns;
+                final double extent = (cell * 0.66).clamp(150.0, 224.0);
+                return SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent: extent,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (BuildContext context, int index) {
+                      final VodCategory category = categories[index];
+                      return VodExploreCategoryTile(
+                        siteKey: widget.siteKey,
+                        category: category,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CategoryListView(
+                                siteKey: widget.siteKey,
+                                typeId: category.typeId,
+                                title: category.typeName,
+                                // 首页为该分类声明的筛选项（类型/地区/年份…）：
+                                // 带进分类页，保留原有筛选与翻页能力。
+                                filters:
+                                    widget.home.filters[category.typeId] ??
+                                    const <FilterGroup>[],
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                    childCount: categories.length,
+                  ),
+                );
+              },
+            ),
+          ),
         // 这个源既没有分类也没有推荐时的兜底提示。
         if (categories.isEmpty && widget.home.list.isEmpty)
           SliverToBoxAdapter(
@@ -341,9 +399,9 @@ class _HomeBodyState extends State<_HomeBody> {
               ),
             ),
           ),
-        // E1：末尾只留「12 的内容间隙 + 系统手势区」，不再给 Dock 预留高度。
+        // E1：末尾只留「内容间隙 + 系统手势区」，不再给 Dock 预留高度。
         SliverToBoxAdapter(
-          child: SizedBox(height: shellTailGap(context, contentGap: 12)),
+          child: SizedBox(height: shellTailGap(context, contentGap: 24)),
         ),
       ],
     );
@@ -857,7 +915,7 @@ class VodPosterCard extends StatelessWidget {
       child: MotionPressable(
         restRadius: ExpressiveTokens.cornerMd,
         onTap: () {
-          _openDetail(
+          openVodDetail(
             context,
             siteKey: siteKey,
             vodId: vod.vodId,
@@ -1123,7 +1181,7 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
                 return VodPosterWallCard(
                   vod: vod,
                   siteName: siteName,
-                  onTap: () => _openDetail(
+                  onTap: () => openVodDetail(
                     context,
                     siteKey: widget.siteKey,
                     vodId: vod.vodId,
@@ -1249,36 +1307,6 @@ String _remarkLabel(String remarks) {
     return '';
   }
   return text;
-}
-
-/// 抓一张当前屏幕快照放进 [backdropProvider]，再推详情页——
-/// 抽屉背后的模糊底就是这张图，不受路由合成时机影响。
-Future<void> _openDetail(
-  BuildContext context, {
-  required String siteKey,
-  required String vodId,
-  required String vodName,
-}) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final object = appShellBackdropKey.currentContext?.findRenderObject();
-  final boundary = object is RenderRepaintBoundary ? object : null;
-  if (boundary != null && !boundary.debugNeedsPaint) {
-    try {
-      final image = await boundary.toImage(pixelRatio: 0.7);
-      container.read(backdropProvider.notifier).state = image;
-    } on Object {
-      // 抓帧失败就退回收缩态，不影响进详情
-    }
-  }
-  if (!context.mounted) {
-    return;
-  }
-  await openUnifiedDetail(
-    context,
-    siteKey: siteKey,
-    vodId: vodId,
-    vodName: vodName,
-  );
 }
 
 /// 有些源的站点名带 HTML 标记（例：豆豆｜片单<修复所有>），显示前剥掉。
