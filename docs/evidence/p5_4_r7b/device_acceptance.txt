@@ -1,0 +1,70 @@
+# P5-4-R7 第二阶段真机验收读数（Galaxy Z Fold6 / SM-W9025 / RFCX61NMQQM）— 2026-12-15
+
+- 设备：SM-W9025（Fold6），内屏 1856x2160 px @420dpi（2.625x），竖屏，全长屏沉浸播放
+- APK：build 2479，versionCode 2479，minSdk 24，targetSdk 37，40,610,536 bytes（20:48:56 产出）
+- 命令工具：adb = D:\dev\android-sdk\platform-tools\adb.exe
+
+## 进入播放器（构建 2479，清洁启动）
+
+1. `am start -n com.m3catvod/.MainActivity` → 首页（20:50，f00_home.png）
+2. tap 记录（1716,1745）→ 观看记录页（20:51，f01_history.png）
+3. tap 第一条「新闻女王2国语」标题（350,480）→ 播放器（f02_player.png）
+   - HUD 显示：02:12 / -41:45，新 M3 Ticked 进度条（粗轨道 + 竖向手柄）
+   - `dumpsys power | grep mScreenBrightnessOverrideFromWindowManager` = NaN（未设窗口亮度）
+
+## 进度条拖动（f03c / f04c）
+
+- 序列（同一批命令内）：tap(928,1650) 唤出 HUD → 400ms → DOWN(700,1945) → MOVE(760/820/880/900) → 300ms 截屏 → UP(900,1945) → 900ms 截屏
+- 拖动中截图 f03c：顶部时间气泡 `21:27`，左侧时间 `21:27` / 右侧 `-22:31`，已播段到 21:27，手柄落点 21:27
+- 松手后截图 f04c：`缓冲中...`，时间 `21:27` / `-22:31` —— 拖动预览后松手只提交一次 seek（进入缓冲）
+- 退出后记录页（f07）：新闻女王2国语 `50%`，看到 `22:05 / 43:58`（seek 后继续播放并已写入记录）
+
+## 亮度竖滑（f05）
+
+- 序列：tap(928,1650) 唤出 HUD → 450ms → `input swipe 350 1350 350 1100 400`
+- 截屏 f05：左上竖向分体滑块（gapped track + 横向手柄 + 圆底亮度图标），约 54%
+- `dumpsys power | mScreenBrightnessOverrideFromWindowManager` = `0.5414566`
+- `dumpsys window windows | grep sbrt=` → `... sbrt=0.5414566`
+- `settings get system screen_brightness` = 64（系统自动亮度读数为动态值；本应用只写窗口级 application 亮度，不改系统设置）
+
+## 音量竖滑（f06）
+
+- 序列：swipe 亮度后 1300ms → `input swipe 1500 1350 1500 1150 400`
+- 截屏 f06：右上竖向分体滑块（gapped track + 横向手柄 + 圆底音量图标），约 20%
+- 滑前：`cmd media_session volume --stream 3 --get` → `volume is 0 in range [0..15]`
+- 滑后：`volume is 3 in range [0..15]`（系统媒体音量的真实变化，非播放器增益）
+
+## 退出播放器（f07 + 系统读数）
+
+- 操作：`logcat -c` → `input keyevent KEYCODE_BACK` → 等待 4.5s
+- 截屏 f07：回到观看记录页
+- `dumpsys power | mScreenBrightnessOverrideFromWindowManager` = `NaN`
+- `dumpsys window windows | grep sbrt=` → 无匹配（`(no sbrt)`），窗口亮度覆盖已清除
+- `cmd media_session volume --stream 3 --get` → `volume is 3 in range [0..15]`（系统音量保持）
+- `dumpsys media_session` 中无 com.m3catvod 的活跃会话（无幽灵播放）
+- flutter logcat：无 `Bad state` / `ProviderScope` 异常；无 `PLAYER stage dispose` 之后的 `PLAYER state` 行
+
+## 修复项（2477 → 2479 的缺陷与验证）
+
+- 2477/2478 真机复现：BACK 退出播放器后窗口亮度覆盖未还原（sbrt 0.651/0.656/0.946/1.0 保持）
+- 2478 诊断版（restore 提到 dispose 开头 + R7DBG 打印）：
+  - R7DBG 日志：`restore enter` → `restore flushed` → `restore reset ok`，override 变为 NaN（亮度还原）
+  - 但随后 flutter error：`Bad state: No ProviderScope found`（stack `#0 ProviderScope.containerOf (provider_scope.dart:105) | #1 ConsumerStatefulElement.read (consumer.dart:...)`）
+  - 原因：`PlayerStageState.dispose()` 中 `widget.onPositionChanged(...)` 的回调在路由销毁时调用 `ref.read`，触发异常，导致其后的 `_facade.dispose()`、`_systemVolume.dispose()` 等清理被跳过 → 播放继续（幽灵播放）
+- 2479 修复：
+  - `dispose()` 开头即 `unawaited(ScreenBrightness.restore())`（不依赖后续清理是否成功）
+  - `widget.onPositionChanged(...)` 包 try/catch，异常仅 `debugPrint('PLAYER dispose onPositionChanged skipped: $e')`
+  - `ScreenBrightness.restore()` 增加 `catch (_)` 兜底
+- 2479 验证：退出后 override NaN、无 sbrt、无活跃 media_session、音量保持 3；无 ProviderScope 异常
+
+## 截图清单
+
+| 文件 | 内容 |
+|---|---|
+| r7b_01_history.png | 进入播放器前的观看记录页 |
+| r7b_02_player_hud.png | 播放器 HUD（新 M3 Ticked 进度条） |
+| r7b_03_progress_drag.png | 拖动中：时间气泡 21:27 + 手柄 + 已播段 |
+| r7b_04_seek_committed.png | 松手提交 seek：缓冲中 / 21:27 / -22:31 |
+| r7b_05_brightness.png | 左侧竖滑：亮度滑块 HUD（~54%） |
+| r7b_06_volume.png | 右侧竖滑：音量滑块 HUD（~20%） |
+| r7b_07_after_back.png | 退出回记录页（50% / 22:05），窗口亮度已还原 |

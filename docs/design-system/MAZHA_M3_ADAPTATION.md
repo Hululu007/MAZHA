@@ -1,4 +1,4 @@
-﻿# MAZHA × Material 3 / You / Expressive 适配规范
+# MAZHA × Material 3 / You / Expressive 适配规范
 
 > 输入：`docs/design-system/vendor/material-design-3-ui-skill/references/*`（v1.1.1）
 > 输出：MAZHA 该怎么用这些规则，以及**哪些地方我们故意不一样**。
@@ -135,6 +135,7 @@ MAZHA 的产品方向就是 Cinema × Expressive，但 M3 的告诫必须遵守�
 | D-4 | 导航 | NavigationBar/Rail/Drawer | 液态 Dock（自绘，62dp，5 项） | 液态镜片是 MAZHA 的核心识别；M3 的职责分离原则仍遵守 | 若 Dock 在 48dp 命中或无障碍上不可救时复核 |
 | D-5 | 表面层级 | surface / surfaceContainer* 五档 | `SurfaceLevel{page,card,block,inset}` 四档 + 暗色只升不降 | 暗色下"退回更暗"会丢失分组 | 若引入大屏多面板时复核 |
 | D-6 | 播放器控制 | 标准 M3 传输控件 | 中央三键 + 六项胶囊 + 独立时间轴 | 影视全屏场景的可达性与遥控焦点需求 | B2/B3 落地后复核 |
+| D-7 | 手势 HUD 滑块 / 播放进度条 | 标准 M3 Expressive Slider / 线性进度条 | 亮度/音量：竖向分体轨道（gapped）+ 横向手柄 + 拖拽时顶部百分比气泡 + 过冲；进度条：粗圆端分段轨道（已播/未播/缓冲分块）+ 竖向手柄 + 拖拽时顶部时间气泡 + 刻度圆点（M3TickedProgressBar 语义） | 全屏视频手势 HUD 需要 ≥48dp 命中与「拖动中数值实时可见」；标准 Slider 的横向手柄/固定轨道在竖向手势下辨识与可触性不足 | 若上游 M3 Expressive 提供对应竖向分体滑块与 ticked progress bar 规范，按规范复核 |
 
 ## 4. 不允许的"伪 M3"
 
