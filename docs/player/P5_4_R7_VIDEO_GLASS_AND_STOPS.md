@@ -185,7 +185,11 @@ R6 已通过项未回退：中央三连胶囊、纯色粗型 Slider、Size L ins
 
 ## 9. Git 与 P9 保护
 
-（提交与推送后回填：R7 提交 SHA、三方 SHA、P9 复核）
+- R7 提交：`75336ef21b5de900cdc95f5499c162d6b7a2cea3`（`feat(player): sample video texture into liquid glass and add timeline stops model`，21 files，+6553/−1）。
+- 推送：`git push origin main` → `c5f9125..75336ef  main -> main`；三方 SHA 一致：HEAD = origin/main = `git ls-remote origin refs/heads/main` = `75336ef21b5de900cdc95f5499c162d6b7a2cea3`，ahead/behind 0/0。
+- P9 复核（`C:\pt\p4_3\verify_p9.ps1`）：`files=27 same=24 diff=3`（MainActivity.kt / ref_player_stage.dart / player_stage.dart = 原有 P9 WIP），`worktreeStatusLines=23`（与开工一致），`aheadBehind=0 0`。R7 未触碰任何 P9 文件。
+- 暂存方式：显式 `git add -- <21 个 R7 文件>`，未使用 `git add -A` / `git add .`；未使用 reset / clean / rebase / checkout / 强推。
+- 注：APK 2476 构建于 `player_timeline_stops.dart` 新增之前；该文件当前只有测试引用，无生产 import（未接入 Stage），因此 APK 行为与最终提交一致。
 
 ## 10. 验收矩阵
 
