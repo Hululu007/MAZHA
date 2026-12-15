@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring.dart';
+import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 
 import 'ref_hud_tokens.dart';
 
@@ -102,7 +103,10 @@ class _RefProgressBarState extends State<RefProgressBar>
     });
     widget.onPreviewChanged?.call(_localPreview);
     widget.onDraggingChanged?.call(true);
-    _wave.repeat();
+    // Reduced Motion：拖动波形不做持续波动（禁止无限循环），保留静态波形与手柄放大。
+    if (!ExpressiveSpringProfile.reduceMotionOf(context)) {
+      _wave.repeat();
+    }
     _hapticFor(_fractionOf(_localPreview ?? widget.position));
   }
 

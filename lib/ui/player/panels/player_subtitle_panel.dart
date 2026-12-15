@@ -313,8 +313,8 @@ class _PlayerSubtitlePanelBodyState
                 const SizedBox(width: 10),
                 Text(
                   playerString(_s, 'player.p105'),
-                  style: const TextStyle(
-                    color: PlayerPanelPalette.detail,
+                  style: TextStyle(
+                    color: PlayerPanelSkin.of(context).detail,
                     fontSize: 12.5,
                   ),
                 ),
@@ -431,6 +431,7 @@ class _FieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: ExpressiveTokens.space2),
       child: Row(
@@ -441,37 +442,37 @@ class _FieldRow extends StatelessWidget {
               enabled: onSubmitted != null,
               textInputAction: TextInputAction.search,
               onSubmitted: onSubmitted,
-              style: const TextStyle(
-                color: PlayerPanelPalette.label,
+              style: TextStyle(
+                color: colors.label,
                 fontSize: 13.5,
               ),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: hint,
-                hintStyle: const TextStyle(
-                  color: PlayerPanelPalette.detail,
+                hintStyle: TextStyle(
+                  color: colors.detail,
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: PlayerPanelPalette.rowSurface,
+                fillColor: colors.rowSurface,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(ExpressiveTokens.cornerMd),
-                  borderSide: const BorderSide(
-                    color: PlayerPanelPalette.divider,
+                  borderSide: BorderSide(
+                    color: colors.divider,
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(ExpressiveTokens.cornerMd),
-                  borderSide: const BorderSide(
-                    color: PlayerPanelPalette.divider,
+                  borderSide: BorderSide(
+                    color: colors.divider,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(ExpressiveTokens.cornerMd),
-                  borderSide: const BorderSide(
-                    color: PlayerPanelPalette.accent,
+                  borderSide: BorderSide(
+                    color: colors.accent,
                   ),
                 ),
               ),
@@ -504,12 +505,13 @@ class _StepperRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: ExpressiveTokens.space2),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: PlayerPanelPalette.rowSurface,
+          color: colors.rowSurface,
           borderRadius: BorderRadius.circular(ExpressiveTokens.cornerMd),
         ),
         child: Row(
@@ -520,8 +522,8 @@ class _StepperRow extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: PlayerPanelPalette.label,
+                    style: TextStyle(
+                      color: colors.label,
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -529,8 +531,8 @@ class _StepperRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     value,
-                    style: const TextStyle(
-                      color: PlayerPanelPalette.detail,
+                    style: TextStyle(
+                      color: colors.detail,
                       fontSize: 12,
                     ),
                   ),

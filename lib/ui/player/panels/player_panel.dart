@@ -57,6 +57,73 @@ class PlayerPanelPalette {
   static const Color disabled = Color(0x61FFFFFF);
 }
 
+/// 面板配色的运行时解析（P5-4-R5）：**全部从当前 `Theme.colorScheme` 派生**。
+///
+/// 面板不再写死一套静态颜色：容器、行底色、文字、描边与强调色跟随全局
+/// 动态取色（深色主题下仍是深色表面）。[PlayerPanelPalette] 保留为
+/// 主题未提供动态色时的常量基线（同时是既有对比度测试的锚点）。
+@immutable
+class PlayerPanelSkin {
+  const PlayerPanelSkin({
+    required this.surface,
+    required this.rowSurface,
+    required this.rowSurfacePressed,
+    required this.title,
+    required this.label,
+    required this.detail,
+    required this.section,
+    required this.accent,
+    required this.divider,
+    required this.disabled,
+    required this.danger,
+  });
+
+  factory PlayerPanelSkin.fromScheme(ColorScheme s) {
+    return PlayerPanelSkin(
+      surface: s.surfaceContainerHigh,
+      rowSurface: s.surfaceContainerHighest.withValues(alpha: 0.55),
+      rowSurfacePressed: s.surfaceContainerHighest.withValues(alpha: 0.90),
+      title: s.onSurface,
+      label: s.onSurface.withValues(alpha: 0.95),
+      detail: s.onSurfaceVariant,
+      section: s.onSurfaceVariant.withValues(alpha: 0.85),
+      accent: s.primary,
+      divider: s.outlineVariant.withValues(alpha: 0.45),
+      disabled: s.onSurface.withValues(alpha: 0.38),
+      danger: s.error,
+    );
+  }
+
+  static PlayerPanelSkin of(BuildContext context) =>
+      PlayerPanelSkin.fromScheme(Theme.of(context).colorScheme);
+
+  static const PlayerPanelSkin fallback = PlayerPanelSkin(
+    surface: PlayerPanelPalette.surface,
+    rowSurface: PlayerPanelPalette.rowSurface,
+    rowSurfacePressed: PlayerPanelPalette.rowSurfacePressed,
+    title: PlayerPanelPalette.title,
+    label: PlayerPanelPalette.label,
+    detail: PlayerPanelPalette.detail,
+    section: PlayerPanelPalette.section,
+    accent: PlayerPanelPalette.accent,
+    divider: PlayerPanelPalette.divider,
+    disabled: PlayerPanelPalette.disabled,
+    danger: Color(0xFFFFB4AB),
+  );
+
+  final Color surface;
+  final Color rowSurface;
+  final Color rowSurfacePressed;
+  final Color title;
+  final Color label;
+  final Color detail;
+  final Color section;
+  final Color accent;
+  final Color divider;
+  final Color disabled;
+  final Color danger;
+}
+
 /// 打开一个播放器面板。
 ///
 /// 与直接调 `showMazhaSheet` 的差别只有三点：固定深色表面、带一根抓手、
@@ -81,7 +148,7 @@ Future<T?> showPlayerPanel<T>({
     barrierLabel: semanticsLabel ?? title,
     builder: (BuildContext frameContext) => MazhaSheetSurface(
       maxHeightFactor: maxHeightFactor,
-      backgroundColor: PlayerPanelPalette.surface,
+      backgroundColor: PlayerPanelSkin.of(frameContext).surface,
       child: PlayerPanelScaffold(
         title: title,
         summary: summary,
@@ -114,6 +181,7 @@ class PlayerPanelScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
     final double gutter = ExpressiveTokens.pageGutterOf(context);
     final Widget body = scrollable
         ? SingleChildScrollView(
@@ -142,8 +210,8 @@ class PlayerPanelScaffold extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         title,
-                        style: const TextStyle(
-                          color: PlayerPanelPalette.title,
+                        style: TextStyle(
+                          color: colors.title,
                           fontSize: 21,
                           fontWeight: FontWeight.w700,
                           height: 1.2,
@@ -153,8 +221,8 @@ class PlayerPanelScaffold extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           summary!,
-                          style: const TextStyle(
-                            color: PlayerPanelPalette.detail,
+                          style: TextStyle(
+                            color: colors.detail,
                             fontSize: 12.5,
                             height: 1.35,
                           ),
@@ -169,8 +237,8 @@ class PlayerPanelScaffold extends StatelessWidget {
                 label: closeLabel,
                 tooltip: closeLabel,
                 onPressed: () => Navigator.of(context).maybePop(),
-                foreground: PlayerPanelPalette.label,
-                containerColor: const Color(0x1FFFFFFF),
+                foreground: colors.label,
+                containerColor: colors.rowSurface,
               ),
             ],
           ),
@@ -202,6 +270,7 @@ class PlayerPanelSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         ExpressiveTokens.space1,
@@ -211,8 +280,8 @@ class PlayerPanelSection extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: PlayerPanelPalette.section,
+        style: TextStyle(
+          color: colors.section,
           fontSize: 12,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.4,
@@ -257,8 +326,9 @@ class PlayerPanelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
     final bool interactive = enabled && onTap != null && !busy;
-    final Color fg = enabled ? PlayerPanelPalette.label : PlayerPanelPalette.disabled;
+    final Color fg = enabled ? colors.label : colors.disabled;
     final String label2 = disabledReason == null ? label : '$label，$disabledReason';
 
     final Widget row = Padding(
@@ -267,7 +337,7 @@ class PlayerPanelRow extends StatelessWidget {
         children: <Widget>[
           if (icon != null) ...<Widget>[
             IconTheme(
-              data: IconThemeData(color: selected ? PlayerPanelPalette.accent : fg, size: 20),
+              data: IconThemeData(color: selected ? colors.accent : fg, size: 20),
               child: icon!,
             ),
             const SizedBox(width: 12),
@@ -279,7 +349,7 @@ class PlayerPanelRow extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    color: selected ? PlayerPanelPalette.accent : fg,
+                    color: selected ? colors.accent : fg,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     height: 1.25,
@@ -289,8 +359,8 @@ class PlayerPanelRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     detail!,
-                    style: const TextStyle(
-                      color: PlayerPanelPalette.detail,
+                    style: TextStyle(
+                      color: colors.detail,
                       fontSize: 12,
                       height: 1.3,
                     ),
@@ -307,14 +377,14 @@ class PlayerPanelRow extends StatelessWidget {
           if (trailing != null && trailing!.isNotEmpty)            Text(
               trailing!,
               style: TextStyle(
-                color: selected ? PlayerPanelPalette.accent : PlayerPanelPalette.detail,
+                color: selected ? colors.accent : colors.detail,
                 fontSize: 12.5,
                 height: 1.2,
               ),
             ),
           if (selected) ...<Widget>[
             const SizedBox(width: 6),
-            const Icon(Icons.check_rounded, size: 18, color: PlayerPanelPalette.accent),
+            Icon(Icons.check_rounded, size: 18, color: colors.accent),
           ],
         ],
       ),
@@ -336,7 +406,7 @@ class PlayerPanelRow extends StatelessWidget {
             ExpressiveTokens.cornerMd,
             level: ExpressivePressLevel.light,
           ),
-          color: selected ? PlayerPanelPalette.rowSurfacePressed : PlayerPanelPalette.rowSurface,
+          color: selected ? colors.rowSurfacePressed : colors.rowSurface,
           haptic: interactive,
           hapticLevel: hapticLevel,
           child: row,
@@ -361,14 +431,15 @@ class PlayerPanelNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color fg = danger ? const Color(0xFFFFB4AB) : PlayerPanelPalette.detail;
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
+    final Color fg = danger ? colors.danger : colors.detail;
     return Container(
       margin: const EdgeInsets.only(bottom: ExpressiveTokens.space2),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: PlayerPanelPalette.rowSurface,
+        color: colors.rowSurface,
         borderRadius: BorderRadius.circular(ExpressiveTokens.cornerMd),
-        border: Border.all(color: PlayerPanelPalette.divider),
+        border: Border.all(color: colors.divider),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,11 +464,12 @@ class PlayerPanelDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: ExpressiveTokens.space2),
+    final PlayerPanelSkin colors = PlayerPanelSkin.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: ExpressiveTokens.space2),
       child: SizedBox(
         height: 1,
-        child: ColoredBox(color: PlayerPanelPalette.divider),
+        child: ColoredBox(color: colors.divider),
       ),
     );
   }
