@@ -139,7 +139,7 @@ class VodAllView extends ConsumerWidget {
                     16,
                     16,
                     16,
-                    shellTailGap(context, contentGap: 24),
+                    shellTailGap(context),
                   ),
                   sliver: SliverGrid(
                     gridDelegate:

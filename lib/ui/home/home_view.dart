@@ -186,11 +186,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
     // 后方开始画（AppShell 对首页不再包 SafeArea），内部不出现搜索栏/返回键。
     return config.when(
       loading: () => _HomeStatePage(
+        siteKey: siteKey,
         siteName: siteName,
         onChangeSource: changeSource,
         child: const ExpressivePageLoading(),
       ),
       error: (Object error, _) => _HomeStatePage(
+        siteKey: siteKey,
         siteName: siteName,
         onChangeSource: changeSource,
         child: ExpressiveErrorState(
@@ -218,6 +220,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         }
         if (siteKey == null) {
           return _HomeStatePage(
+            siteKey: siteKey,
             siteName: siteName,
             onChangeSource: changeSource,
             child: const NullStatus(
@@ -230,6 +233,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
             .watch(homeContentProvider(siteKey))
             .when(
               loading: () => _HomeStatePage(
+                siteKey: siteKey,
                 siteName: siteName,
                 onChangeSource: changeSource,
                 child: const ExpressivePageLoading(),
@@ -239,6 +243,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   () => _tryFallback(siteKey, config.sites),
                 );
                 return _HomeStatePage(
+                  siteKey: siteKey,
                   siteName: siteName,
                   onChangeSource: changeSource,
                   child: ExpressiveErrorState(
@@ -268,11 +273,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
 /// 占位），状态内容放在其下方的剩余区域里。
 class _HomeStatePage extends StatelessWidget {
   const _HomeStatePage({
+    required this.siteKey,
     required this.siteName,
     required this.onChangeSource,
     required this.child,
   });
 
+  final String? siteKey;
   final String siteName;
   final VoidCallback onChangeSource;
   final Widget child;
@@ -283,6 +290,7 @@ class _HomeStatePage extends StatelessWidget {
       slivers: <Widget>[
         SliverToBoxAdapter(
           child: VodExploreHero(
+            siteKey: siteKey,
             siteName: siteName,
             posters: const <Vod>[],
             onChangeSource: onChangeSource,
@@ -322,6 +330,7 @@ class _HomeBodyState extends State<_HomeBody> {
         // + 「查看全部」；页面不出现搜索栏/返回键。
         SliverToBoxAdapter(
           child: VodExploreHero(
+            siteKey: widget.siteKey,
             siteName: widget.siteName,
             posters: fanVodPosters(widget.home.list),
             onChangeSource: () => showSourceSheet(context),
@@ -341,22 +350,25 @@ class _HomeBodyState extends State<_HomeBody> {
             ),
           ),
         ),
-        // R4：当前站源真实分类 → 双列大卡（卡片内是该分类自己的真实海报扇组）。
+        // R4：当前站源真实分类 → 大卡网格（卡片内是该分类自己的真实海报扇组）。
+        // R4.2：列数由当前可用宽度决定（大卡最小约 272dp 一列），不再写死
+        // 二档阈值；窄屏自动 1~2 列，内屏/横屏/平板按宽度自然增列。
         if (categories.isNotEmpty)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             sliver: SliverLayoutBuilder(
               builder: (BuildContext context, constraints) {
-                final int columns = constraints.crossAxisExtent >= 1000 ? 3 : 2;
-                final double cell =
-                    (constraints.crossAxisExtent - (columns - 1) * 12) / columns;
+                const double gap = 12;
+                final double width = constraints.crossAxisExtent;
+                final int columns = math.max(1, (width / 272).ceil());
+                final double cell = (width - gap * (columns - 1)) / columns;
                 final double extent = (cell * 0.66).clamp(150.0, 224.0);
                 return SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     mainAxisExtent: extent,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
+                    mainAxisSpacing: gap,
+                    crossAxisSpacing: gap,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
@@ -401,9 +413,9 @@ class _HomeBodyState extends State<_HomeBody> {
               ),
             ),
           ),
-        // E1：末尾只留「内容间隙 + 系统手势区」，不再给 Dock 预留高度。
+        // R4.2：尾部只保留系统手势安全区，不保留人为内容间隙 / Dock 避让。
         SliverToBoxAdapter(
-          child: SizedBox(height: shellTailGap(context, contentGap: 24)),
+          child: SizedBox(height: shellTailGap(context)),
         ),
       ],
     );
@@ -1104,7 +1116,8 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
 
   @override
   Widget build(BuildContext context) {
-    // R3：海报墙卡片的「源信息」列——真实站点名（找不到就退回 siteKey）。
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    // 真实站点名（找不到就退回 siteKey）。
     final TvBoxConfig? cfg = ref.watch(subscriptionProvider).value;
     String siteName = '';
     if (cfg != null) {
@@ -1118,40 +1131,68 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
     if (siteName.isEmpty) {
       siteName = widget.siteKey;
     }
+    final VodExplorePalette palette = vodExplorePaletteOf(cs, widget.typeId);
+    final String title = widget.title.trim().isEmpty
+        ? widget.typeId
+        : widget.title;
     return Scaffold(
-      // F3：分类页顶部不再用 Material `AppBar` —— 它的 surfaceTint 与
-      // `scrolledUnderElevation` 会在滚动时压出一条色带／阴影，看起来就是
-      // 用户说的「黑色大边 + 分隔线」。把标题做成沉浸式 sliver：
-      // 透明底、零高度、随内容滚走，滚动时页面底色连续，没有断层。
+      backgroundColor: SurfaceLevel.page.colorOf(cs),
       body: CustomScrollView(
         controller: _scroll,
-        slivers: [
+        slivers: <Widget>[
+          // R4.2：BunPod ExploreCategoryHeader 式顶栏——pinned + stretch；
+          // 背景从屏幕最顶端（状态栏后方）开始绘制，底部大圆角。向上滚动
+          // 收缩并固定在顶部（不整体滑走），向下滚动平滑恢复展开。
           SliverAppBar(
-            floating: true,
-            backgroundColor: Colors.transparent,
+            pinned: true,
+            stretch: true,
+            expandedHeight: 288,
+            backgroundColor: palette.container,
+            foregroundColor: palette.onContainer,
             surfaceTintColor: Colors.transparent,
             shadowColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
-            titleSpacing: 0,
-            title: Text(
-              widget.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.title3.of(context, emphasized: true),
+            clipBehavior: Clip.antiAlias,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
             ),
-          ),
-          // R3：标题下的源信息与状态行（真实源名 + 已加载数量）。
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(
-                '$siteName · 已加载 ${_items.length} 部',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption2
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+            leadingWidth: 64,
+            leading: Center(
+              child: _CategoryBackButton(
+                color: palette.onContainer,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              centerTitle: true,
+              expandedTitleScale: 1.5,
+              titlePadding: const EdgeInsets.fromLTRB(56, 0, 56, 14),
+              stretchModes: const <StretchMode>[StretchMode.zoomBackground],
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: AppTextStyle.title2
+                      .of(context, emphasized: true)
+                      .copyWith(color: palette.onContainer),
+                ),
+              ),
+              background: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 56, 24, 76),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: VodPosterFan(
+                        vods: fanVodPosters(_items),
+                        onOpen: null,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1163,34 +1204,44 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
                 onPick: _pick,
               ),
             ),
-          SliverPadding(
-            // P2：分类「更多」页的末尾交给全局占位，别让最后一行海报压在导航下。
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              shellTailGap(context, contentGap: 16),
-            ),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 140,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.54,
+          // 真实源名 + 已加载数量（保留原有文案口径）。
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Text(
+                '$siteName · 已加载 ${_items.length} 部',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption2
+                    .of(context)
+                    .copyWith(color: cs.onSurfaceVariant),
               ),
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final Vod vod = _items[index];
-                return VodPosterWallCard(
-                  vod: vod,
-                  siteName: siteName,
-                  onTap: () => openVodDetail(
-                    context,
-                    siteKey: widget.siteKey,
-                    vodId: vod.vodId,
-                    vodName: vod.vodName,
-                  ),
-                );
-              }, childCount: _items.length),
+            ),
+          ),
+          SliverPadding(
+            // 尾部只保留系统手势安全区，不保留人为内容间隙 / Dock 避让。
+            padding: EdgeInsets.fromLTRB(16, 0, 16, shellTailGap(context)),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (BuildContext context, int index) {
+                  final Vod vod = _items[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: VodExploreRankTile(
+                      rank: index + 1,
+                      vod: vod,
+                      siteName: siteName,
+                      onTap: () => openVodDetail(
+                        context,
+                        siteKey: widget.siteKey,
+                        vodId: vod.vodId,
+                        vodName: vod.vodName,
+                      ),
+                    ),
+                  );
+                },
+                childCount: _items.length,
+              ),
             ),
           ),
           SliverToBoxAdapter(
@@ -1205,6 +1256,49 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 分类页顶栏返回按钮：命中区 48dp，按压 Morph + 触觉。
+class _CategoryBackButton extends StatelessWidget {
+  const _CategoryBackButton({required this.color, required this.onTap});
+
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '返回',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          unawaited(ExpressiveHaptics.press());
+          onTap();
+        },
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: color.withValues(alpha: 0.12),
+                shape: ExpressiveShape.squircle(ExpressiveTokens.cornerXl),
+              ),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: GlyphIcon(AppGlyphs.arrowBack, size: 20, color: color),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1243,12 +1337,12 @@ class CategoryHomeView extends ConsumerWidget {
                   onRetry: () async => ref.invalidate(homeContentProvider(siteKey)),
                 ),
                 data: (home) => GridView.builder(
-                  // E1：末尾 = 16 的内容间隙 + 系统手势区，与其它列表同一个出口。
+                  // R4.2：点播源页面只保留系统手势安全区，不叠加额外内容间隙。
                   padding: EdgeInsets.fromLTRB(
                     16,
                     16,
                     16,
-                    shellTailGap(context, contentGap: 16),
+                    shellTailGap(context),
                   ),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 168,
