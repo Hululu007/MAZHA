@@ -178,7 +178,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final AsyncValue<TvBoxConfig?> config = ref.watch(subscriptionProvider);
     final String? siteKey = ref.watch(selectedSiteProvider);
     final bool hasSubscription = ref.watch(subscriptionListProvider).urls.isNotEmpty;
-    final String siteName = _plainName(_siteName());
+    // R4.1：站源名必须原样展示（例：片单┃<修复所有>），不做 HTML 剥离 / 符号归一化。
+    // 与站源选择面板（site.name 原样渲染）保持一致；超长由 FittedBox 缩放处理。
+    final String siteName = _siteName();
     void changeSource() => showSourceSheet(context);
     // R4：点播源主页整体就是一张可滚动的沉浸式页面——顶部容器自己从状态栏
     // 后方开始画（AppShell 对首页不再包 SafeArea），内部不出现搜索栏/返回键。
@@ -1307,13 +1309,4 @@ String _remarkLabel(String remarks) {
     return '';
   }
   return text;
-}
-
-/// 有些源的站点名带 HTML 标记（例：豆豆｜片单<修复所有>），显示前剥掉。
-String _plainName(String raw) {
-  final stripped = raw
-      .replaceAll(RegExp(r'<[^>]*>'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-  return stripped.isEmpty ? raw.trim() : stripped;
 }

@@ -108,7 +108,8 @@ class VodExploreHero extends StatelessWidget {
     final MediaQueryData media = MediaQuery.of(context);
     final double topInset = media.padding.top;
     final double screenHeight = media.size.height;
-    final String name = siteName.trim().isEmpty ? '未选择站源' : siteName.trim();
+    // R4.1：站源名原样展示（不 trim / 不剥离符号），仅在完全空白时显示占位。
+    final String name = siteName.trim().isEmpty ? '未选择站源' : siteName;
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
