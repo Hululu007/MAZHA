@@ -235,7 +235,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(tester.takeException(), isNull);
-        expect(find.byType(VodExploreHero), findsOneWidget);
+        expect(find.byType(VodExploreHeaderSliver), findsOneWidget);
         expect(find.text('查看全部'), findsOneWidget);
         expect(find.text('电影'), findsWidgets);
       }

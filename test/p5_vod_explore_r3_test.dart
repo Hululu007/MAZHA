@@ -266,7 +266,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(VodExploreHero), findsOneWidget);
+    expect(find.byType(VodExploreHeaderSliver), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('示例源'), findsWidgets);
     expect(find.text('当前点播源'), findsOneWidget);
@@ -279,7 +279,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(CategoryListView), findsOneWidget);
-    expect(find.byType(VodExploreRankTile), findsOneWidget);
+    expect(find.byType(VodPosterWallSliver), findsOneWidget);
     expect(find.text('片一'), findsOneWidget);
     expect(find.text('示例源 · 已加载 1 部'), findsOneWidget);
   });
@@ -320,7 +320,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
 
     expect(find.byType(VodAllView), findsOneWidget);
-    expect(find.text('全部内容'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(VodAllView),
+        matching: find.text('查看全部'),
+      ),
+      findsWidgets,
+    );
     expect(find.text('示例源 · 共 2 部'), findsOneWidget);
     expect(find.text('片甲'), findsOneWidget);
     expect(find.text('片乙'), findsOneWidget);

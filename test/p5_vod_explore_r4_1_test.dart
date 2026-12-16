@@ -150,8 +150,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(find.byType(VodExploreHero), findsOneWidget);
-    expect(find.text(rawName), findsOneWidget);
+    expect(find.byType(VodExploreHeaderSliver), findsOneWidget);
+    expect(find.text(rawName), findsWidgets);
     expect(find.text('片单┃'), findsNothing);
     expect(tester.takeException(), isNull);
   });

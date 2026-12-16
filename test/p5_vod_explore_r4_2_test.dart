@@ -171,11 +171,9 @@ void main() {
       (bar.shape! as RoundedRectangleBorder).borderRadius,
       const BorderRadius.vertical(bottom: Radius.circular(36)),
     );
-    expect(find.byType(VodExploreRankTile), findsWidgets);
-    expect(
-      tester.widget<VodExploreRankTile>(find.byType(VodExploreRankTile).first).rank,
-      1,
-    );
+    // R4.3：分类主体是自适应海报网格（排行行已被替换）。
+    expect(find.byType(VodPosterWallSliver), findsOneWidget);
+    expect(find.byType(VodPosterWallCard), findsWidgets);
     expect(find.text('影片1'), findsWidgets);
     expect(find.text('示例源 · 已加载 30 部'), findsOneWidget);
 
@@ -258,8 +256,8 @@ void main() {
     expect(await columnsAt(700), 3); // 668/272 = 2.46 → 3
     expect(await columnsAt(1200), 5); // 1168/272 = 4.29 → 5
 
-    final VodExploreHero hero = tester.widget<VodExploreHero>(
-      find.byType(VodExploreHero),
+    final VodExploreHeaderSliver hero = tester.widget<VodExploreHeaderSliver>(
+      find.byType(VodExploreHeaderSliver),
     );
     expect(hero.siteKey, 's1');
   });
@@ -309,21 +307,23 @@ void main() {
     expect(find.text(rawName), findsOneWidget);
     expect(find.text('片单┃'), findsNothing);
     expect(find.text('当前点播源'), findsOneWidget);
-    expect(find.text('切换站源'), findsOneWidget);
+    // R4.3：大状态面板是订阅源信息面板，不再承担切换站源功能。
+    expect(find.text('切换站源'), findsNothing);
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
             w is Semantics &&
-            (w.properties.label ?? '').startsWith('切换站源 $rawName'),
+            (w.properties.label ?? '').startsWith('切换站源'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.textContaining('128'), findsWidgets);
 
     // 三个快捷入口各出现一次，下方列表不得重复它们。
     expect(find.text('外观'), findsOneWidget);
     expect(find.text('网盘'), findsOneWidget);
-    expect(find.text('影视资源来源'), findsOneWidget);
+    expect(find.text('直播'), findsOneWidget);
+    expect(find.text('影视资源来源'), findsNothing);
 
     // 既有功能入口保留。
     expect(find.text('播放设置'), findsOneWidget);
@@ -333,7 +333,7 @@ void main() {
     expect(find.text('关于 MAZHA'), findsOneWidget);
 
     // 三个快捷入口都是可点击的 Expressive 按压卡（导航到既有功能页）。
-    for (final String label in <String>['外观', '网盘', '影视资源来源']) {
+    for (final String label in <String>['外观', '网盘', '直播']) {
       expect(
         find.ancestor(
           of: find.text(label),
