@@ -8,6 +8,7 @@ import 'package:m3_catvod/ui/widgets/glass.dart';
 import 'package:m3_catvod/ui/widgets/connected_button_group.dart';
 import 'package:m3_catvod/ui/widgets/segmented_capsule.dart';
 import 'package:m3_catvod/ui/theme/color_editor_dialog.dart';
+import 'package:m3_catvod/ui/theme/liquid_glass_picker.dart';
 import 'package:m3_catvod/ui/theme/theme_preview.dart';
 import 'package:m3_catvod/ui/settings/diag_section.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
@@ -177,9 +178,7 @@ class ThemeCenterView extends ConsumerWidget {
                     title: AppStrings.of(context).id('appearance.liquidGlass'),
                     glyph: AppGlyphs.liquidGlass,
                     subtitle: AppStrings.of(context).id('appearance.glassQuality'),
-                    child: CapsuleSegmented<LiquidGlassMode>(
-                      values: LiquidGlassMode.values,
-                      labels: <String>[for (final mode in LiquidGlassMode.values) mode.label],
+                    child: LiquidGlassPicker(
                       selected: settings.liquidGlassMode,
                       onChanged: notifier.setLiquidGlassMode,
                     ),

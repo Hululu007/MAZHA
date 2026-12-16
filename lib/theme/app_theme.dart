@@ -1,34 +1,24 @@
-import 'package:animations/animations.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/widgets.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
-import 'package:m3_catvod/ui/navigator.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 页面转场：整站统一 FlClash 的共享 X 轴推进，桌面/安卓同一套。
+/// 页面转场（R4.3，BunPod 对齐）：只覆盖 Android，用 FadeForwards（与 BunPod
+/// `PageTransitionsTheme` 的 `FadeForwardsPageTransitionsBuilder` 一致）；
+/// iOS 留给 material_ui 默认回退的 Cupertino 转场，其余平台保持默认。
 ///
-/// **必须给 fillColor**：上游那份 `commonSharedXPageTransitions` 用的是
-/// `Colors.transparent`，横向推进时「新页还没盖住的那条缝」没有任何图层负责
-/// 绘制，真机上就是一帧黑边（进设置子页面时最明显）。这里按当前主题的页面
-/// 底色填上，视觉上等价「抽屉滑动」，不再有黑帧。
+/// `backgroundColor` 显式传当前主题页面底色：FadeForwards 默认取
+/// `ColorScheme.surface`，在纯黑等变体下与页面层不一致时会闪出黑缝。
 PageTransitionsTheme _pageTransitionsThemeOf(ColorScheme colorScheme) {
   final Color page = SurfaceLevel.page.colorOf(colorScheme);
   return PageTransitionsTheme(
     builders: <TargetPlatform, PageTransitionsBuilder>{
-      for (final TargetPlatform platform in <TargetPlatform>[
-        TargetPlatform.android,
-        TargetPlatform.windows,
-        TargetPlatform.linux,
-        TargetPlatform.macOS,
-      ])
-        platform: SharedAxisPageTransitionsBuilder(
-          transitionType: SharedAxisTransitionType.horizontal,
-          fillColor: page,
-        ),
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(
+        backgroundColor: page,
+      ),
     },
   );
 }
