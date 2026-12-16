@@ -237,11 +237,14 @@ class _SearchViewState extends ConsumerState<SearchView> {
     final bool searching = _searching;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     final double topInset = MediaQuery.paddingOf(context).top;
-    // R4.2：搜索页顶部的沉浸式大圆角容器从屏幕最顶端（状态栏后方）开始绘制，
-    // 内容经 topInset 让位；状态栏图标按容器色亮度切换深浅。
-    return MazhaSystemOverlayRegion(
-      surface: cs.surfaceContainerHigh,
-      child: Column(
+    // R4.3：整页由搜索页自绘主题 Surface（SurfaceLevel.card：深色走
+    // surfaceContainer，不再让外壳的页面底色透成一块黑色底板）；顶部沉浸容器、
+    // 胶囊轨与结果区都在这同一层之上，之间没有额外容器/黑色残留。
+    return Material(
+      color: SurfaceLevel.card.colorOf(cs),
+      child: MazhaSystemOverlayRegion(
+        surface: cs.surfaceContainerHigh,
+        child: Column(
       children: [
         Container(
           width: double.infinity,
@@ -301,7 +304,8 @@ class _SearchViewState extends ConsumerState<SearchView> {
           ),
         ),
       ],
-    ),
+        ),
+      ),
     );
   }
 
@@ -451,13 +455,14 @@ class _SearchViewState extends ConsumerState<SearchView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 48,
+          height: 52,
           child: ListView(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 14),
                 child: _SourceChip(
                   label: _s(context).id('search.all'),
                   selected: active == null,
@@ -466,7 +471,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
               ),
               for (final source in ranked)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: 14),
                   child: _SourceChip(
                     label: source.sourceName,
                     badge: source.resultCount,
@@ -500,7 +505,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
               16,
               4,
               16,
-              shellTailGap(context, contentGap: 24),
+              shellTailGap(context),
             ),
             // 列数由可用宽度决定：折叠态约 3 列，展开态自动多列。
             // 固定 crossAxisCount: 3 在展开态会把海报拉得过大，一屏只
@@ -734,33 +739,38 @@ class _SourceChip extends StatelessWidget {
     final Color fg = selected
         ? colorScheme.onPrimary
         : colorScheme.onSurfaceVariant;
-    // R4.2：胶囊本身保留，但改用 Expressive 主题色 + 按压 Morph；数量改
-    // Material 3 Superscript 角标，贴在文字右上方、视觉独立不挤压标题。
+    // R4.3：数量徽章是胶囊之外的独立 Superscript——不占胶囊内部空间，
+    // 胶囊文字因此始终居中；角标挂在按压层外侧的 Stack 上，不被按压态
+    // 的裁剪吞掉（clipBehavior: Clip.none + 列表自身不裁剪）。
     final Color background = selected
         ? colorScheme.primary
-        : colorScheme.surfaceContainerHigh;
+        : colorScheme.surfaceContainerHighest;
     return Semantics(
       button: true,
       selected: selected,
       label: '$label，$badge 条结果',
       excludeSemantics: true,
-      child: MotionPressable(
-        restRadius: ExpressiveTokens.cornerXl,
-        pressedRadius: ExpressiveTokens.cornerMd,
-        color: background,
-        onTap: onTap,
-        semanticLabel: null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 96),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          MotionPressable(
+            restRadius: ExpressiveTokens.cornerXl,
+            pressedRadius: ExpressiveTokens.cornerMd,
+            color: background,
+            onTap: onTap,
+            semanticLabel: null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 148),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: AppTextStyle.caption1
                       .of(context)
                       .copyWith(
@@ -771,20 +781,22 @@ class _SourceChip extends StatelessWidget {
                       ),
                 ),
               ),
-              PositionedDirectional(
-                top: -6,
-                end: -12,
-                child: ExpressiveCountBadge(
-                  count: badge,
-                  tone: selected
-                      ? ExpressiveBadgeTone.inverse
-                      : ExpressiveBadgeTone.accent,
-                  semanticsLabel: '$label，$badge 条结果',
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          PositionedDirectional(
+            top: -6,
+            end: -6,
+            child: ExcludeSemantics(
+              child: ExpressiveCountBadge(
+                count: badge,
+                tone: selected
+                    ? ExpressiveBadgeTone.inverse
+                    : ExpressiveBadgeTone.accent,
+                semanticsLabel: '$label，$badge 条结果',
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -936,7 +948,7 @@ class _HotWords extends ConsumerWidget {
         children: [
           for (final word in words)
             Material(
-              color: SurfaceLevel.card.colorOf(colorScheme),
+              color: colorScheme.surfaceContainerHighest,
               borderRadius: AppRadius.full,
               child: InkWell(
                 borderRadius: AppRadius.full,
@@ -962,7 +974,7 @@ class _HotWords extends ConsumerWidget {
         16,
         0,
         16,
-        shellTailGap(context, contentGap: 24),
+        shellTailGap(context),
       ),
       children: [
         Row(
@@ -1096,7 +1108,7 @@ class _LinkResult extends StatelessWidget {
         16,
         12,
         16,
-        shellTailGap(context, contentGap: 24),
+        shellTailGap(context),
       ),
       children: [
         Text(
