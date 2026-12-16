@@ -117,7 +117,14 @@
 - 开工基线：HEAD = origin/main = `7823d785c534bab9673506a34baebf61655ec2c4`；工作区仅 P9 WIP（10 M + 13 ??）。
 - 本阶段显式暂存文件：`lib/ui/home/home_view.dart`、`lib/ui/explore/vod_explore.dart`、`test/p5_vod_explore_r4_1_test.dart`、`docs/explore/P5_VOD_EXPLORE_R4_1.md`、`docs/evidence/p5_vod_explore_r4_1/`（33 个文件：32 张 PNG + device_acceptance.txt）。
 - 代码提交、文档提交、推送结果与三方 SHA：见本文件末尾「H 推送记录」。
-<!--H_PUSH_BLOCK-->
+**H 推送记录**
+
+- 代码提交：`4771e18a6ee17942115fe10328dc9651efc1895a` —— `fix(vod): preserve full raw site name on the vod source home (R4.1)`（3 文件：`lib/ui/home/home_view.dart`、`lib/ui/explore/vod_explore.dart`、`test/p5_vod_explore_r4_1_test.dart`，+184/−11）。
+- 文档提交：`dd00427497efeca5a858246004b1d38ad0f7d5ef` —— `docs(vod): record P5 VOD Explore R4.1 acceptance, morph recordings and playback regression`（33 文件：本报告 + 32 张 PNG + device_acceptance.txt）。
+- 推送：2026-12-16 `git push origin main` 成功（`7823d78..dd00427  main -> main`）。
+- 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `dd00427497efeca5a858246004b1d38ad0f7d5ef`；`git rev-list --left-right --count HEAD...origin/main` = `0 0`。
+- P9 复核（推送后）：verify_p9 → `files=27 same=24 diff=3`（DIFF：`MainActivity.kt`、`lib/ui/player/stage_v2/ref_player_stage.dart`、`lib/ui/player/widgets/player_stage.dart`，均 P9 WIP 原样）；工作区仅剩 P9 WIP，无本阶段残留。
+- 随后的文档同步提交（本段回填）：`docs(vod): record R4.1 push result and three-way SHA check`，同样显式暂存并推送 origin/main。
 
 ## I. 遗留问题
 
