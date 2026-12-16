@@ -25,8 +25,10 @@ import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart'
     as expressive_icon;
+import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
+import 'package:m3_catvod/ui/system_overlay.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -234,7 +236,12 @@ class _SearchViewState extends ConsumerState<SearchView> {
     final ColorScheme cs = context.colorScheme;
     final bool searching = _searching;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
-    return Column(
+    final double topInset = MediaQuery.paddingOf(context).top;
+    // R4.2：搜索页顶部的沉浸式大圆角容器从屏幕最顶端（状态栏后方）开始绘制，
+    // 内容经 topInset 让位；状态栏图标按容器色亮度切换深浅。
+    return MazhaSystemOverlayRegion(
+      surface: cs.surfaceContainerHigh,
+      child: Column(
       children: [
         Container(
           width: double.infinity,
@@ -244,7 +251,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
               bottom: Radius.circular(44),
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+          padding: EdgeInsets.fromLTRB(12, topInset + 10, 12, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -294,6 +301,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
           ),
         ),
       ],
+    ),
     );
   }
 
@@ -443,7 +451,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 44,
+          height: 48,
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -726,22 +734,26 @@ class _SourceChip extends StatelessWidget {
     final Color fg = selected
         ? colorScheme.onPrimary
         : colorScheme.onSurfaceVariant;
-    return GestureDetector(
-      onTap: () {
-        ExpressiveHaptics.press();
-        onTap();
-      },
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: selected
-              ? colorScheme.primary
-              : colorScheme.surfaceContainerHighest,
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.all(20)),
-        ),
+    // R4.2：胶囊本身保留，但改用 Expressive 主题色 + 按压 Morph；数量改
+    // Material 3 Superscript 角标，贴在文字右上方、视觉独立不挤压标题。
+    final Color background = selected
+        ? colorScheme.primary
+        : colorScheme.surfaceContainerHigh;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label，$badge 条结果',
+      excludeSemantics: true,
+      child: MotionPressable(
+        restRadius: ExpressiveTokens.cornerXl,
+        pressedRadius: ExpressiveTokens.cornerMd,
+        color: background,
+        onTap: onTap,
+        semanticLabel: null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+          child: Stack(
+            clipBehavior: Clip.none,
             children: <Widget>[
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 96),
@@ -759,15 +771,16 @@ class _SourceChip extends StatelessWidget {
                       ),
                 ),
               ),
-              // F2：数量是角标而不是普通数字；0 / 一位 / 多位同高，
-              // 数字变化只按位变宽，站源名不会被挤（tabluar figures + 最小盒）。
-              const SizedBox(width: 6),
-              ExpressiveCountBadge(
-                count: badge,
-                tone: selected
-                    ? ExpressiveBadgeTone.inverse
-                    : ExpressiveBadgeTone.neutral,
-                semanticsLabel: '$label，$badge 条结果',
+              PositionedDirectional(
+                top: -6,
+                end: -12,
+                child: ExpressiveCountBadge(
+                  count: badge,
+                  tone: selected
+                      ? ExpressiveBadgeTone.inverse
+                      : ExpressiveBadgeTone.accent,
+                  semanticsLabel: '$label，$badge 条结果',
+                ),
               ),
             ],
           ),

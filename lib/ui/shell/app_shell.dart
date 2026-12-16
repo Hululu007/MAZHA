@@ -202,6 +202,11 @@ class _AppShellState extends ConsumerState<AppShell>
                     removeTop: true,
                     child: _pages[i],
                   )
+                // R4.2：搜索页与点播源首页一样，顶部大圆角容器背景从屏幕最
+                // 顶端（状态栏后方）开始绘制，页面自己按 MediaQuery.padding
+                // 的 top 让位；这里只保留左右安全区并传给页面，不吃 top。
+                : i == 3
+                ? SafeArea(top: false, bottom: false, child: _pages[i])
                 : SafeArea(bottom: false, child: _pages[i]),
           ),
       ],
