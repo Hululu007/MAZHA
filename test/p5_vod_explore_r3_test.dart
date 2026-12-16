@@ -279,7 +279,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(CategoryListView), findsOneWidget);
-    expect(find.byType(VodPosterWallCard), findsOneWidget);
+    expect(find.byType(VodExploreRankTile), findsOneWidget);
     expect(find.text('片一'), findsOneWidget);
     expect(find.text('示例源 · 已加载 1 部'), findsOneWidget);
   });

@@ -15,6 +15,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<void> pumpView(WidgetTester tester, _PagedRepository repo) async {
+    // R4.2：分类页换成沉浸式 288dp 顶栏 + 排行列表后，一页 8 条在 600dp 高的
+    // 视口里已经能撑满屏幕（不再触发补页）。把测试视口设高到 1400dp，保持
+    // 原意：一页装不满时自动补到第 2/3 页。
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [catVodRepositoryProvider.overrideWithValue(repo)],
