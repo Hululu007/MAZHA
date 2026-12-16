@@ -1,0 +1,127 @@
+MAZHA-P5-VOD-EXPLORE-R4.3 真机验收记录
+=====================================================================
+日期：2026-12-16
+设备：Samsung Galaxy Z Fold6（SM-W9025），Android 15（API 35），arm64-v8a，
+      serial=RFCX61NMQQM，密度 420dpi（2.625x）
+      内屏：1856×2160 px = 707.0×822.9 dp（展开态 device_state=3）
+      外屏：968×2376 px = 368.8×905.1 dp（折叠态 device_state=0，系统
+      DeviceStateManager 切换，非人工物理合盖）
+APK：build-number 2485（release），大小 40,734,160 B，构建时间 2026-12-16 15:12:02
+      SHA-256 135CB694F508B6115CBDBAA97074218704A4D44A751EAD576D0A4B4112B57BB3
+      versionCode=2485 / versionName=0.1.0 / minSdk 24 / targetSdk 37
+构建：flutter build apk --release --build-number 2485 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+      首轮构建哈希 078BB68CDDCB7ECC2BE236574A69DFEC5A8A24D90C8A7992850D811097B8F859
+      （40,734,040 B）；真机自查发现快捷卡视觉宽度收缩到内容宽（MotionPressable
+      的 Align(widthFactor:1) 导致），补 SizedBox(width: double.infinity) +
+      widget 断言后重建为最终 2485。r43_01–r43_18 截图采集自首轮 2485
+      （该轮与最终版仅差 Mine 快捷卡的宽度约束），r43_19 起为最终 2485。
+测试：flutter test --no-pub → +2658 ~9 -29（29 条 [E] 全为既有 quickjs_c_bridge.dll
+      缺失：p4_host_dsl_test 10 / p4_js_category_filters_test 2 /
+      p4_js_http_replay_test 9 / p4_js_site_client_test 8，无其它失败）
+静态分析：flutter analyze --no-pub lib test\p5_vod_explore_r4_3_test.dart
+      → 397 issues（0 error / 97 warning / 300 info；均既有风格/信息类与既有 warning）
+主题：全程深色（鲜明明色系），浅色段切换后已恢复深色；液态玻璃最终=高质量
+=====================================================================
+
+验收项与结果
+---------------------------------------------------------------------
+A 首页顶栏展开：PASS
+  r43_01_home_expanded_dark.png：当前点播源 玩偶哥哥 | 4K弹幕；展开区（368dp）
+  含大标题 + 真实海报扇组（home.list 前 5 部，Hero 包裹）+ 查看全部 按钮；
+  容器色进状态栏、底部圆角 52、MazhaSystemOverlayRegion 深浅图标正确。
+
+B 首页上滚收缩并固定：PASS
+  r43_02_home_collapsed_fixed.png + r43_02_home_scroll.mp4：
+  上滚后顶栏固定为 56dp 紧凑栏（站名 + chevronDown、右侧「全部 >」），
+  列表已滚到分类网格中段；展开层淡出、圆角 52→36；无黑缝。
+
+C 首页回滚恢复展开：PASS
+  r43_03_home_restored.png 与 A 一致（扇组/查看全部重新展开）。
+
+D 首页 → 分类 Hero 转场：PASS（录屏 + 截图）
+  r43_14_home_to_category_wanou.mp4（玩偶电影）；r43_04_home_to_category.mp4（喜剧片）。
+  r43_13_category_wanou_expanded.png：进入分类页首帧即有真实海报扇组（预取
+  initialVods + Hero 配对），SliverAppBar pinned/stretch 288dp、底部圆角 36、
+  标题居中，主体 5 列海报网格（70 部）。转场录屏未见异常/黑帧。
+
+E 分类页滚动收缩 / 恢复：PASS
+  r43_14_category_wanou_collapsed.png：上滚后 玩偶电影 标题固定在顶栏，
+  列表滚至第 6–10 行；r43_15_category_wanou_restored.png：回滚恢复展开。
+
+F 查看全部页（头部 + 分类胶囊 + 海报网格）：PASS
+  r43_35_all_view_from_home.png：查看全部 + 站名、8 个分类胶囊、共 255 部、
+  5 列海报网格；r43_08_all_view_collapsed.png：上滚后标题固定；
+  r43_35_home_to_all.mp4（首页→查看全部转场录屏）；
+  r43_10_all_to_category.mp4：从分类胶囊进入分类页（带首帧真实海报）。
+
+G 网格随宽度自适应：PASS
+  内屏（707.0dp）：5 列（r43_13/r43_14/r43_32…）；外屏（368.8dp）：3 列
+  （r43_32_outer_category.png、r43_33_outer_category_collapsed.png）；
+  内屏横屏（822.9dp）：首页分类网格 3 列（r43_34_inner_landscape_home.png）。
+  widget 测试覆盖 390/800/1200dp → 3/5/8 列与首行同列断言。
+
+H 搜索页无黑底板：PASS
+  r43_16_search_idle.png：页面底色改为 SurfaceLevel.card（深色 surfaceContainer），
+  不再透出 AppShell 的近黑 page 底色；热词胶囊为 surfaceContainerHighest。
+
+I 搜索来源胶囊 + 上标徽章：PASS
+  r43_17_search_results.png（搜索中，5/33）；r43_18_search_results_done.png
+  （3 源有结果）：全部 0 / AI剧|弹幕 6 / 玩偶哥哥|4K弹幕 1 / 皮蛋|多线 1 —
+  徽章在胶囊右上角外侧、无裁切、不占胶囊内部空间（文字居中）；状态行
+  「3 源有结果 · 13 无结果 · 12 超时 · 1 失败 · 4 需授权」。
+
+J Mine 大状态面板：PASS
+  r43_19_mine_dark.png：真实订阅源 5（大号 64 数字）、当前点播源
+  玩偶哥哥 | 4K弹幕、运行中绿点、循环播放抽象动效（r43_19_mine_loop.mp4，
+  6s 周期）；指标行：1497 ms 解析耗时 / 5 条 订阅地址 / 已就绪 内核；
+  无切换点播源按钮 / 下拉 / 语义入口。light：r43_26_mine_light.png；恢复
+  dark：r43_28_mine_dark_restored.png。三快捷卡等宽等高撑满三分列。
+
+K 液态玻璃三档：PASS
+  r43_21_theme_center_glass_ultra.png（默认/持久化=高质量选中）；
+  r43_22_glass_off.png（关闭：平涂样片、无 BackdropFilter 样片）；
+  r43_23_glass_standard.png（标准：sigma 8 模糊样片）；
+  r43_24_glass_ultra.png（高质量：sigma 20 + 顶部高光 + 强描边）；
+  r43_21_glass_switch.mp4（连续 关闭→标准→高质量 切换录屏）。
+  widget 测试断言三档卡可点选、AppearanceNotifier.setLiquidGlassMode 写入
+  SharedPreferences（appearance_settings 含 "liquidGlass":"ultra"）与新容器
+  load 读回；AppFrame→LiquidGlassScope/LiquidGlassHost 真实消费 enabled/quality。
+
+L 三快捷卡与入口：PASS
+  外观：r43_20_theme_center_top.png（ThemeCenterView，快捷卡 327,1052 进入）；
+  网盘：r43_30_pan_accounts.png（PanAccountsView，已登录夸克、三网盘可授权）；
+  直播：r43_29_live_view.png（LiveView 真实频道 476 台 / 15195 条）；
+  浅色核对：r43_25_theme_center_light.png / r43_26_mine_light.png /
+  r43_27_home_light.png；深色恢复 r43_28。既有「直播」列表行与「影视资源来源」
+  快捷卡已移除（Mine 列表含 数据与同步 / 订阅源 5 / 语言 / 播放设置…）。
+
+M Dock 原样、无新增避让/额外底部留白：PASS
+  真机：Dock 仍为右侧悬浮纵向（内屏）与底部横向（外屏 r43_31）。
+  守卫测试：R4.3 改动文件无 DockGutterScope/NavigationDock/shellBottomInset；
+  shellTailGap(context) 无 contentGap；home_view 仅保留既有 SectionHeader
+  的 DockGutterScope 与 _NoSubscription 的 NavigationDock.insetOf。
+  网格尾部只留系统手势安全区。
+
+N P9 保护：PASS
+  P9 清单 27 文件：same=24、diff=3（MainActivity.kt、ref_player_stage.dart、
+  player_stage.dart，均为基线即存在的 P9 WIP diff）；工作区 P9 23 行
+  （10 M + 13 ??）原样保留、未暂存/未提交/未格式化。本轮所有提交显式列出
+  文件，未使用 git add -A / git add .。
+
+限制与说明
+---------------------------------------------------------------------
+1. 外屏经 `adb shell cmd device_state state 0` 由系统 DeviceStateManager 切换，
+   非人工物理合盖（与 R4.1/R4.2 口径一致）。
+2. 「光影 | 不卡」源的分类页第一页仅返回 5 部，第二页请求超过 60s 未返回，
+   页脚停留「加载更多」；分类滚动验收改用 玩偶哥哥 源（70 部）。R4.3 的
+   `_fillViewportIfNeeded` 逻辑与 R4.2 相同，widget 测试覆盖短列表自动补页；
+   该现象属站源侧行为，未改动翻页逻辑。
+3. 录屏为 screenrecord 30fps 原始 mp4（1856×2376，含上下约 108px 黑边），
+   未做逐帧抽帧分析；连续动效由静态截图 + mp4 人工复核。
+4. 横屏仅真机验收了首页（分类 3 列）；其余页面横屏依赖同一自适应布局，
+   由 widget 测试覆盖多宽度。
+5. Mine 快捷卡的视觉宽度修复（SizedBox(width: double.infinity)）在真机自查
+   后补做，widget 测试新增「卡片表面 DecoratedBox 宽度 > 90、高 ≥ 100」断言。
+6. 液态玻璃选择器里的样片使用真实 ImageFilter.blur（sigma 8 / 20）演示档位
+   差异；真正的界面折射质量仍由 AppFrame 的 LiquidGlassScope.quality 全局消费。
+7. 站源颜色映射仍在进程内静态表（VodHeroColorStore），不跨进程持久化（同 R4.2）。

@@ -125,6 +125,23 @@ MAZHA 的产品方向就是 Cinema × Expressive，但 M3 的告诫必须遵守�
 
 逐条对照结果见审计报告 §4。已确认命中的：Every section in a card（发现页模块）、Every control a pill（A2/A3 已否）、Shadows on every container（24 处待查）、Tiny icon-only controls（播放器）、Color as only state（禁用项）。
 
+### 2.13 全局页面转场规范（R4.3，对标 BunPod）
+
+1. **平台默认转场由 `pageTransitionsTheme` 统一**（`lib/theme/app_theme.dart` `_pageTransitionsThemeOf`）：
+   - Android：`FadeForwardsPageTransitionsBuilder(backgroundColor: SurfaceLevel.page.colorOf(colorScheme))`——与 BunPod 对齐，旧的共享 X 轴推进不再作为全站默认；显式传 `backgroundColor` 为页面底色，避免转场期间露黑缝。
+   - iOS / macOS：不覆写，沿用 `material_ui` 默认的 `CupertinoPageTransitionsBuilder`（本仓库不直接依赖 `cupertino_ui`，不手写该类）。
+   - 其余平台由 `PageTransitionsTheme` 默认回退（Zoom）。
+2. **所有页面跳转走 `MaterialPageRoute`**（首页 → 查看全部、首页/查看全部 → 分类、我的 → 外观/网盘/直播、设置类子页），不新增自定义全屏转场；BunPod 式的 FadeForwards 只通过主题生效一次，页面代码不重复声明。
+3. **共享元素只用于真实海报**（`VodPosterFan.heroTagPrefix` → `_FanPoster` 内 `Hero(tag, transitionOnUserGestures: true)`）：
+   - 首页扇组 ↔ 查看全部扇组：`vod-hero-<colorKey>-<i>`；
+   - 首页分类卡扇组 ↔ 分类页扇组：`vod-cat-<siteKey>-<typeId>-<i>`；
+   - 扇组的倾斜角度放在 `Hero` 内部（`Transform.rotate` 包裹 poster），飞行过程中保留倾角；`Hero` tag 以「站源 + 分类」为命名空间，避免跨页面冲突。
+   - `animate: false` 的到达页扇组在首帧即展开，来源页 `initialVods` 预取保证 Hero 首帧有真实海报可配对。
+4. **沉浸头 + 海报网格是全站点播页面的统一构图**：首页用可收缩 `VodExploreHeaderSliver`（展开 368 → 收缩 56，底部圆角 52→36，展开层在 t=0.7 前淡出、紧凑栏在 t=0.6 后淡入，见 D-12）；查看全部与分类页用 `SliverAppBar(pinned, stretch, expandedHeight 288, 底部圆角 36, FlexibleSpaceBar centerTitle expandedTitleScale 1.5, zoomBackground)`；网格统一 `VodPosterWallSliver`（`maxCrossAxisExtent: 148`，主/次间距 16/12，childAspectRatio 0.54，列数随可用宽度自适应，不用机型/分辨率分支）。
+5. **搜索与我的**：搜索页根节点自绘 `Material(color: SurfaceLevel.card.colorOf(cs))` 主题底色（不再透出 AppShell 的 `SurfaceLevel.page` 近黑底）；来源胶囊为独立 `MotionPressable` + 右上角 `ExpressiveCountBadge` 外层上标（`Stack(clipBehavior: Clip.none)`，徽章在按压层之外、不占胶囊内部宽度；列表容器 `clipBehavior: Clip.none`）；我的页顶部为订阅源信息大状态面板，三张快捷卡（外观/网盘/直播）等宽等高。
+6. **导航 Dock 不参与本轮布局**：R4.3 不改 `NavigationDock` / `DockGutterScope` / `shellTailGap`；页面尾部只保留系统手势安全区，不叠加内容间隙（`shellTailGap(context)`，无 `contentGap`）。
+7. **减少动效**：主题转场由平台/系统设置决定；页面内 TweenAnimationBuilder/动画控制器仍读 `ExpressiveSpringProfile.reduceMotionOf(context)` 并停用（如 Mine 面板循环动效）。
+
 ## 3. 偏离登记表
 
 | ID | 偏离项 | M3 标准 | MAZHA 做法 | 产品理由 | 复核条件 |
@@ -140,6 +157,11 @@ MAZHA 的产品方向就是 Cinema × Expressive，但 M3 的告诫必须遵守�
 | D-9 | 分类卡片配色 | 全部走 `ColorScheme` 角色（primaryContainer 等） | 每个分类以 `typeId` FNV-1a 哈希得 hue，按当前主题亮度用 HSL 派生 container / onContainer / accent（亮暗两套参数，不写死色值） | 多分类并列时需要独立可辨识配色；只从真实 `home.categories` 取数据、颜色由主题亮度派生，保证深浅色一致 | 若上游提供分类调色板，或对比度审计发现不达标时复核 |
 | D-10 | 点播源主页海报扇组与分类网格构图 | 标准 M3 卡片（图标 + 标题）与栅格 | 顶部用当前站源 `home.list` 的真实海报做错位叠压扇组（最多 5 张：中央 112×158 主海报用 Expressive cover 形，两侧 84×118 / 64×90 依次倾斜缩小在后；无海报时用统一占位，不重复凑数）；「查看全部」为 56 高 Morph 胶囊（圆角 28→16）；分类网格为响应式大卡（R4.2 起列数 = `max(1, ceil(可用宽度 / 272))`，窄屏 2/1 列、宽屏多列；标题在卡片上方，卡内展示 `categoryProvider` 该分类第一页真实海报的同款扇组） | 2026-12-16 MAZHA-P5-VOD-EXPLORE-R4 对标 BunPod Explore 首页（ExploreCoverFan / ExploreSeeAllButton / ExploreCategoryTile），真实数据驱动，无虚构海报 | 若 M3 官方提供 cover fan / 海报叠压组件规范，或性能/对比度审计发现问题时复核 |
 | D-11 | 点播源分类页沉浸容器与排行列表 / 我的页 Wallet 状态面板（R4.2） | 标准 M3 TopAppBar + 平铺列表；Mine 为普通设置分组列表 | 分类页：`SliverAppBar(pinned: true, stretch: true, expandedHeight: 288, 底部圆角 36)`，容器色取 `vodExplorePaletteOf(cs, typeId).container`，背景为分类真实海报扇组；列表行 `VodExploreRankTile`（36 序号 + 58×80 cover 形海报 + 标题/副标题）；搜索分类胶囊为 Morph 胶囊 + 右上角 `ExpressiveCountBadge` 上标（外层 Semantics 保留「分类名，N 条结果」）；首页顶部配色按站源从 10 个主题派生候选里选取（同源稳定、换源不同、深浅分离，`TweenAnimationBuilder` 平滑过渡）；我的页为 Wallet 式大状态面板（当前点播源原样名 + 真实站点数/解析耗时/订阅数/内核状态 + 站源切换入口）+ 三个快速入口（外观 ThemeCenterView / 网盘 PanAccountsView / 影视资源来源 SubscriptionView）+ 既有圆角行列表（无重复项）；点播源页面尾部只保留系统手势安全区（`shellTailGap(context)`，不叠内容间隙） | 2026-12-16 MAZHA-P5-VOD-EXPLORE-R4.2 对标 BunPod Explore 分类页（ExploreCategoryHeader / ExploreChartTile / ExploreRank）与 Wallet 参考图；数据全部来自既有 provider，不新建重复页面 | 若 M3 官方提供对应组件规范，或真机验收发现对比度/布局问题时复核 |
+| D-12 | 全局页面转场（R4.3） | M3 建议各平台用默认过渡；MAZHA 旧版全平台统一共享 X 轴推进 450ms | Android 改用 `FadeForwardsPageTransitionsBuilder(backgroundColor: SurfaceLevel.page.colorOf(colorScheme))`；iOS/macOS 沿用 `material_ui` 默认 Cupertino；页面内 `MaterialPageRoute` 不变；海报 Hero（`transitionOnUserGestures: true`，旋转角在 Hero 内）用于首页↔查看全部与分类卡↔分类页 | 2026-12-16 对标 BunPod（`PageTransitionsTheme` android→FadeForwards、iOS→Cupertino）；FadeForwards 与海报共享元素组合更接近「内容推进」而不是全页横滑，且 `backgroundColor` 取页面底色避免黑缝；iOS 不引入新依赖 | 若 Flutter/material_ui 升级后默认转场/`cupertino_ui` 依赖策略变化，或真机反馈转场生硬时复核 |
+| D-13 | 首页可收缩顶栏与 Hero 扇组（R4.3） | 标准 M3 TopAppBar / 固定大标题 | 首页 `VodExploreHeaderSliver`（`SliverPersistentHeader` pinned，展开 368 → 收缩 56，底部圆角 52→36，展开层在 t>0.7 前淡出、紧凑栏在 t>0.6 后淡入并翻译 -20t；`t=shrinkOffset/(maxExtent-minExtent)`）；分类卡扇组与查看全部扇组接 Hero；查看全部页替换旧透明 `SliverAppBar(floating)` 为与分类页同构的 `SliverAppBar(pinned, stretch, 288, 底部圆角 36)` | 2026-12-16 对标 BunPod ExplorePage 滚动收缩头部 + 共享封面过渡（对应 BunPod `ExploreCoverFan` 的 Hero tag 规则） | 若 M3 Expressive 给出官方 collapsing header 规范，或真机滚动性能不达标时复核 |
+| D-14 | 查看全部 / 分类页统一海报网格（R4.3） | 标准 M3 栅格卡片 | 两页均用 `VodPosterWallSliver`（`SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 148, mainAxisSpacing: 16, crossAxisSpacing: 12, childAspectRatio: 0.54)`），列数随可用宽度自适应；分类页移除旧 `VodExploreRankTile` 排行列表；查看全部页分类入口为 `ExpressiveChip` 胶囊行（48 高） | 2026-12-16 R4.3 明确要求分类与查看全部统一成海报网格、全宽度自适应（用户 §二/§三） | 若 M3 官方给出网格密度规范或窄屏列数过少导致扫描效率下降时复核 |
+| D-15 | 我的页订阅源大状态面板 + 液态玻璃三档可视化选择器（R4.3） | 标准 M3 设置列表；开关类设置使用 SegmentedButton | 顶部大面板（`_SubscriptionPanel`）展示真实订阅源数量（`subscriptionListProvider.urls.length`，大号 64 数字）、当前点播源原样名、运行状态绿点（`#4ADE80`）、循环播放抽象动效（`_LoopPlayPainter`，6s 周期，可在 lifecycle/reduceMotion/TickerMode 下暂停）；**移除站源切换入口**；三张等尺寸快捷卡（外观 `AppGlyphs.palette` / 网盘 `AppGlyphs.resources` / 直播 `AppGlyphs.liveTv`），直播卡进入既有 `LiveView`；列表补「订阅源」行（进入 `SubscriptionView`）并移除原 LiveEntry；外观页液态玻璃改用 `LiquidGlassPicker` 三档预览卡（关闭/标准/高质量：无模糊 → sigma 8 单层模糊 → sigma 20 + 顶部高光 + 更强描边），持久化走既有 `AppearanceNotifier.setLiquidGlassMode` | 2026-12-16 R4.3 任务（用户 §六–§八）：避免 Mine 出现重复切换入口、让液态玻璃档位选择能「看得见差别」；实际渲染由既有 `AppFrame → LiquidGlassScope/LiquidGlassHost` 消费 | 若 M3 官方提供 glass/elevation 三档 token 或订阅源管理改版时复核 |
+| D-16 | 搜索页底色与来源胶囊上标（R4.3） | 标准 M3 SearchBar 直接落在 `surface` 上 | 搜索页根节点自绘 `Material(color: SurfaceLevel.card.colorOf(cs))`；头部 `surfaceContainerHigh` 底部圆角 44；「全部」与来源胶囊为 `MotionPressable` 圆角胶囊，`ExpressiveCountBadge` 作为**独立的右上角上标**放在按压层之外（`PositionedDirectional(top: -6, end: -6)`，`Stack(clipBehavior: Clip.none)`，列表 `clipBehavior: Clip.none`、行高 52、右侧间距 14），不占胶囊内部宽度；热词胶囊底色 `surfaceContainerHighest` | 避免搜索页结果区透出 AppShell 近黑页面底色（用户 §四）、让角标不挤压来源名且不被胶囊裁剪（用户 §五） | 若 M3 SearchBar 规范或上游 Badge 定位策略变化时复核 |
 
 ## 4. 不允许的"伪 M3"
 
