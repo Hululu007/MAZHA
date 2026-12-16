@@ -1,0 +1,102 @@
+MAZHA P5-VOD-EXPLORE-R4.1 真机验收证据
+日期: 2026-12-16 (设备时间 08:xx)
+设备: SM-W9025 (Galaxy Z Fold6), Android 15 (API 35), arm64-v8a, serial RFCX61NMQQM, wm density 420dpi
+- 内屏: 1856x2160 px = 707.0x822.9 dp (display 0)
+- 外屏: 968x2376 px = 368.8x905.1 dp (display 1)
+- 折叠态切换(用于外屏验收): `adb shell cmd device_state state 0` 进入系统折叠态 → 外屏 display 1 点亮、
+  物理尺寸 968x2376；`state 3` 回到展开态(内屏 display 0, 1856x2160)。非 wm size 模拟。
+- 主题: 应用内 我的 → 外观 → 浅色 / 深色 切换
+- 构建: flutter build apk --release --build-number 2483 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+  → build/app/outputs/flutter-apk/app-release.apk  40,677,960 B  2026-12-16 08:11:58
+  SHA-256 B010D5B9FDA5A4C40F318BACBFAC25B4C4D940155CF8ED8520A6AF532725C878
+- 安装: adb install -r → Success；versionCode=2483 versionName=0.1.0 minSdk 24 targetSdk 37
+
+一、站源名称完整性（C）
+- 内屏首页语义节点: "切换点播源：片单┃ <修复所有>"，截图 r41_01
+- 外屏首页(暗色/浅色/恢复后): 顶部完整显示 "片单┃ <修复所有>"，截图 r41_03 / r41_08 / r41_09
+- 站源选择列表: "片单┃ <修复所有>"、"👽玩偶哥哥┃4K弹幕" 等原样展示，截图 r41_05
+- 分类页副标题: "片单┃ <修复所有> · 已加载 20 部"，截图 r41_04
+- 查看全部页副标题: "片单┃ <修复所有> · 共 20 部"（应用内打开确认）
+- 代码修复: lib/ui/home/home_view.dart 不再调用 _plainName（已删除该函数）；
+  lib/ui/explore/vod_explore.dart 原样展示 siteName，仅在完全空白时显示"未选择站源"。
+
+二、外屏验收（E）—— 真实外屏 display 1（968x2376），经 DeviceStateManager 折叠态切换
+1. 暗色首页 r41_03: 顶部沉浸 hero（状态栏起连续绘制、无黑带）、完整站源名+箭头、真实海报组合、
+   "查看全部"、双列分类卡（卡内真实海报组合）、底部横向 dock。
+2. 分类卡点击 → 分类详情页 r41_04（标题 热门电影、筛选条、5 列海报墙）。
+3. 站源标题点击 → 站源 sheet r41_05（共 51 个站点，行内含站名/别名/等级）。
+4. 选择 👽玩偶哥哥┃4K弹幕 → r41_06（标题、海报组合、分类网格全部更新为 玩偶电影/玩偶剧集/臻彩视界/短漫剧…）。
+5. 海报点击 → 详情 r41_07（最后锁定的只有你：返回/分享/标题/立即播放/换源(1)/追剧/收藏/播出日历/简介）。
+6. 浅色主题 r41_08（浅色分类卡、hero 连续、无断层）→ 恢复深色 r41_09。
+7. 切回内屏 `cmd device_state state 3`，内屏 1856x2160 正常。
+注: 外屏全部项目由系统折叠态切换后在实体外屏上实测；物理铰链合盖动作未由人手执行（无法自动化），
+    报告中按标准记 PARTIAL 并说明。
+
+三、Morph 动效录屏（D）—— 真机 screenrecord（内屏），30fps 抽帧分析
+录屏文件（本机，未入库）: C:\pt\p5_vod_r41\r41_rec01_fan_entry.mp4 … r41_rec06_reduce_motion.mp4
+- rec01 扇组入场（16s）: hero 区 3.93s–4.60s 展开（20 帧）；4.13 宽峰→轻微回收→4.60 稳定；r41_10（连续帧）
+- rec02 分类卡按压取消（7s）: 0.90–0.97s 压下（圆角 28→48、叠层变暗），1.90–2.00s 回弹；r41_11
+- rec03 主海报按压取消（7s）: 0.87–1.17s 按下（scale≈0.94），1.83–2.00s 回弹（余波至 1.17）；r41_12
+- rec04 查看全部按压取消（7s）: 0.90–1.17s 压下（圆角 28→16），1.87–2.00s 回弹；r41_13
+- rec05 站源切换（22s）: sheet 开合、加载态、新源 hero 扇组 5.33–6.20s 展开、分类扇组出现；r41_14
+- rec06 减少动效（animator_duration_scale=0, remove_animations=1）: hero 扇组 3.63–4.13s 展开
+  （约 4 帧/0.13s，临界阻尼无回弹，正常录制为 20–26 帧）；查看全部与分类卡按压仍各 5 帧；r41_15 / r41_16
+- 检查结论: 未见抖动、闪烁、裁剪异常、布局跳动；动画结束状态与静态截图一致。
+- 录屏后已恢复 animator_duration_scale=1、remove_animations=0。
+
+四、真实影视播放回归（F）
+【片单┃ <修复所有>】
+- 内屏首页点 云初令 海报 → 详情页 "站源里没有匹配到这部作品" + 重试（重试后仍失败）→ r41_17
+- 片单源 复仇者联盟5 同结果（另一次点击，dump 确认）。
+【👽玩偶哥哥┃4K弹幕】
+- 海报 最后锁定的只有你 → 详情正常 r41_18 → 立即播放 → "播放失败：需要登录夸克网盘：需要一次夸克网页授权"
+  + "去扫码授权"（未进行授权）→ r41_19
+【🚀荐影┃预告片】
+- 切源后首页 >24s 仍为 "加载中" → r41_31
+【🎮一直播┃直播】
+- 首页 4 分类（虎牙/斗鱼/抖音/哔哩哔哩）；点 虎牙 分类 → "已加载 0 部" + "加载中" >12s → r41_32
+【🌞光影┃不卡】
+- 切源后约 19s 返回首页（加载中 r41_20 → 完成 r41_21）；点 hero 海报 弹珠汽水瓶里的千岁同学 第二季
+  → 详情 r41_22 → 立即播放 → 真实播放画面 00:12 r41_23
+- 进度推进 00:12 → 00:53 → 01:30（r41_24）
+- 暂停: 02:03 按钮变为 ▶ r41_25；2 秒后画面与进度不变 r41_26
+- 继续播放: 02:04 按钮变回 ⏸ r41_27
+- 前进 10 秒: 02:57 → 03:09（r41_28 → r41_29）
+- 返回详情（keyevent 4 → 详情，显示"继续观看 · 第1集"）、返回主页（页头 "🌞光影┃不卡"）
+- 切换站源: 光影 → 片单 → 光影（页头/分类随之更新）→ 海报 → 详情 → 继续观看（第1集）→ 播放画面 03:59 r41_30
+注: 播放时间取自播放器进度文本截图；uiautomator dump 间歇性返回隐藏 Quark WebView 节点
+    （bounds 均为 [4,4][4,4]），取证以截图 + 正常 dump 为准。
+
+五、测试 / 静态分析 / 构建（G）
+- 定向: flutter test test/p5_vod_explore_r4_1_test.dart test/p5_vod_explore_r4_test.dart test/p5_vod_explore_r3_test.dart → 22 passed
+- 全量: flutter test --no-pub → 01:51 +2642 ~9 -29（29 条既有失败全部为 quickjs_c_bridge.dll 缺失:
+  p4_host_dsl_test 10 / p4_js_category_filters_test 2 / p4_js_http_replay_test 9 / p4_js_site_client_test 8）
+- 分析: flutter analyze --no-pub lib → 414 issues（0 error / 104 warning / 310 info，与 R4 基线一致）
+- 构建: build 2483（exit 0，378.6s，APK 40,677,960 B，sha256 B010D5…）
+- 安装: Success（versionCode 2483）
+
+六、Git / P9（提交与推送结果见 docs/explore/P5_VOD_EXPLORE_R4_1.md 的 H 节）
+- 基线: HEAD = origin/main = 7823d785c534bab9673506a34baebf61655ec2c4
+- P9 保护: 开工与收尾 verify_p9 均为 files=27 same=24 diff=3
+  （MainActivity.kt / lib/ui/player/stage_v2/ref_player_stage.dart / lib/ui/player/widgets/player_stage.dart），
+  P9 WIP 未暂存、未提交、未改动；R4.1 仅显式暂存本阶段文件。
+- 本阶段改动: lib/ui/home/home_view.dart、lib/ui/explore/vod_explore.dart、
+  test/p5_vod_explore_r4_1_test.dart、docs/explore/P5_VOD_EXPLORE_R4_1.md、docs/evidence/p5_vod_explore_r4_1/**
+
+七、证据文件（按序号）
+r41_01 内屏首页(完整站名)            r41_02 内屏竖屏首页
+r41_03 外屏暗色首页                  r41_04 外屏分类页
+r41_05 外屏站源sheet                 r41_06 外屏切源后首页
+r41_07 外屏海报详情                  r41_08 外屏浅色首页
+r41_09 外屏深色恢复                  r41_10 rec01 扇组入场连续帧
+r41_11 rec02 分类卡按压帧            r41_12 rec03 主海报按压帧
+r41_13 rec04 查看全部按压帧          r41_14 rec05 切源扇组帧
+r41_15 rec06 减少动效扇组帧          r41_16 rec06 减少动效查看全部帧
+r41_17 片单详情匹配失败              r41_18 玩偶哥哥详情正常
+r41_19 玩偶哥哥播放需夸克授权        r41_20 光影首页加载中
+r41_21 光影首页                        r41_22 光影详情
+r41_23 光影播放 00:12                  r41_24 光影播放 01:30
+r41_25 光影暂停 02:03                  r41_26 暂停 2 秒后不变
+r41_27 继续播放 02:04                  r41_28 前进前 02:57
+r41_29 前进后 03:09                    r41_30 切源重进播放 03:59
+r41_31 荐影首页加载中                  r41_32 一直播分类加载中
