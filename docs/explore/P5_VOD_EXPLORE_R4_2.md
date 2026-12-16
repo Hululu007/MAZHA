@@ -198,13 +198,20 @@ R4.2 改动文件（全部逐文件显式 `git add`，未使用 `git add -A` / `
 
 ## F. Git 提交与推送
 
-待提交完成后回填（本轮按功能拆分提交，逐文件显式 `git add`，不触碰 P9 及并发 P9 文件）：
+本轮按功能拆分 6 个提交（逐文件显式 `git add`，未使用 `git add -A` / `git add .`；未触碰 P9 及并发 P9 文件）：
 
-- 提交清单与 SHA：见 §推送记录
-- 推送：`git push origin main`
-- 三方比对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main`
-- `git rev-list --left-right --count HEAD...origin/main` = `0 0`
-- `verify_p9.ps1`：见 §M
+| # | SHA | 标题 | 内容 |
+|---|---|---|---|
+| 1 | `981aa6ab697092b0701249b7685beffbc3c5ce1a` | feat(mine): rebuild Mine as Wallet-style source status hub (R4.2) | `lib/ui/mine/mine_view.dart`、`lib/l10n/mine_r42_strings.dart` |
+| 2 | `46f57b252c95bb1f4c6cdc0e32905e3d1c7f95e7` | feat(vod): immersive category header, responsive grid and per-source hero palette (R4.2) | `lib/ui/explore/vod_explore.dart`、`lib/ui/explore/vod_all_view.dart`、`lib/ui/home/home_view.dart` |
+| 3 | `58b368b0c37cd48b39b2000c0b3410345ee2ccd0` | feat(search): immersive search header and superscript source chips (R4.2) | `lib/ui/search/search_view.dart`、`lib/ui/shell/app_shell.dart` |
+| 4 | `da81a0f72b574faa86098d055f79815e1d733d5c` | test(vod): cover R4.2 explore, search and mine redesign | `test/p5_vod_explore_r4_2_test.dart`、`test/p4_category_pagination_test.dart`、`test/p5_vod_explore_r3_test.dart` |
+| 5 | `dfb954807a7a2557f87b8f937ba7cbb3edaab4b3` | docs(design): record R4.2 M3 deviations for hero palette, category header and Mine panel | `docs/design-system/MAZHA_M3_ADAPTATION.md` |
+| 6 | `cfae97c4f46ee5c07268768fe777376f0c65d5dc` | docs(vod): record P5 VOD Explore R4.2 report, evidence and acceptance | `docs/explore/P5_VOD_EXPLORE_R4_2.md` + `docs/evidence/p5_vod_explore_r4_2/`（36 文件） |
+
+推送：`git push origin main` → `c069812..cfae97c  main -> main`（exit 0）。
+三方比对（推送后）：`HEAD` = `origin/main` = `ls-remote` = `cfae97c4f46ee5c07268768fe777376f0c65d5dc`；`git rev-list --left-right --count HEAD...origin/main` = `0 0`。
+本报告回填推送记录的同步提交（`docs(vod): record R4.2 push result and three-way SHA check`）随后推送，最终 SHA 以该提交为准。
 
 ---
 
@@ -240,4 +247,16 @@ R4.2 改动文件（全部逐文件显式 `git add`，未使用 `git add -A` / `
 
 基线：`files=27 same=24 diff=3`（DIFF：`android/app/src/main/kotlin/com/m3catvod/MainActivity.kt`、`lib/ui/player/stage_v2/ref_player_stage.dart`、`lib/ui/player/widgets/player_stage.dart`）。
 
-<!--PUSH_BLOCK-->
+推送后实测（`C:\pt\p4_3\verify_p9.ps1`）：
+
+```
+files=27 same=24 diff=3
+  DIFF android/app/src/main/kotlin/com/m3catvod/MainActivity.kt
+  DIFF lib/ui/player/stage_v2/ref_player_stage.dart
+  DIFF lib/ui/player/widgets/player_stage.dart
+worktreeStatusLines=23
+aheadBehind=0	0
+head=cfae97c4f46ee5c07268768fe777376f0c65d5dc
+```
+
+P9 清单前后一致（27 文件 / 24 一致 / 3 DIFF，3 个 DIFF 与开工相同）；工作区 23 行为既有 P9/并发 P9 WIP，本轮未触碰。本轮改动的 12 个文件（代码 7 + 测试 3 + 文档 2 + 证据 34）全部提交并推送，工作区不再含本轮未提交内容。
