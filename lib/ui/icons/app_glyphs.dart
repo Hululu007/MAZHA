@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:m3_catvod/ui/icons/glyph.dart';
@@ -1363,6 +1363,21 @@ abstract final class AppGlyphs {
     GlyphCircle(7.96, 9.32, 1.4, role: GlyphRole.detail, solid: true),
     GlyphCircle(12, 7.15, 1.4, role: GlyphRole.detail, solid: true),
     GlyphCircle(16.04, 9.32, 1.4, role: GlyphRole.detail, solid: true),
+  ]);
+
+  /// 直播：圆角屏幕 + 顶部天线 + 播放三角（R4.3 快捷卡「直播」语义图标）。
+  static const liveTv = Glyph([
+    GlyphBox(3, 6.4, 21, 19.4, 2.6),
+    GlyphPolyline([
+      GlyphVertex(8.4, 3.4),
+      GlyphVertex(12, 6.4, 0.6),
+      GlyphVertex(15.6, 3.4),
+    ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(10.3, 10.1),
+      GlyphVertex(10.3, 15.7),
+      GlyphVertex(15.2, 12.9),
+    ], closed: true, role: GlyphRole.detail),
   ]);
 
   static const paintbrush = Glyph([
