@@ -124,10 +124,10 @@ R4.3（BunPod 对齐：可收缩头部 / 海报 Morph / 搜索无黑底 / Mine �
 3. `d3741bc` feat(mine): R4.3 订阅源大状态面板、三快捷卡与直播入口（mine_view.dart / mine_r43_strings.dart / app_glyphs.dart）
 4. `10979da` feat(theme): R4.3 液态玻璃三档预览选择器与 Android FadeForwards 转场（theme_center_view.dart / liquid_glass_picker.dart / app_theme.dart）
 5. `a299df2` test(vod): R4.3 首页/分类/搜索/Mine/玻璃三档测试与既有断言适配（5 个 test 文件）
-6. 文档提交（本报告 + `MAZHA_M3_ADAPTATION.md` §2.13 与 D-12…D-16 + `docs/evidence/p5_vod_explore_r4_3/` 38 文件 + device_acceptance.txt）
-7. 推送回填提交（推送记录 / 最终 SHA）
+6. `b3f9062` docs(design+evidence): R4.3 转场规范 D-12..D-16、交付报告与真机验收证据（`MAZHA_M3_ADAPTATION.md` + 本报告 + `docs/evidence/p5_vod_explore_r4_3/` 38 文件 + `device_acceptance.txt`）
+7. 推送回填提交（本段更新，见 git log）
 
-推送：`git push origin main`（远端 https://github.com/zuopie2024/MAZHA.git）；三方核对 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main`；`git log --oneline origin/main..HEAD` 应为空；`verify_p9.ps1` 复核 27/24/3、worktree 只剩预期 P9/并发 WIP；`aheadBehind 0 0`。
+推送：`git push origin main`（远端 https://github.com/zuopie2024/MAZHA.git）；首次连接 SSL 握手失败、重试 1 次成功；三方核对 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `b3f90627bea516119a64a421fb063dd36257d990`（推送时）；`git log --oneline origin/main..HEAD` 为空；`verify_p9.ps1` 复核 `files=27 same=24 diff=3`、`worktreeStatusLines=23`（仅 P9/并发 WIP）、`aheadBehind 0 0`。
 
 ## G. 遗留问题
 
