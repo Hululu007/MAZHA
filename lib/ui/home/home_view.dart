@@ -288,13 +288,11 @@ class _HomeStatePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomScrollView(
       slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: VodExploreHero(
-            siteKey: siteKey,
-            siteName: siteName,
-            posters: const <Vod>[],
-            onChangeSource: onChangeSource,
-          ),
+        VodExploreHeaderSliver(
+          siteKey: siteKey,
+          siteName: siteName,
+          posters: const <Vod>[],
+          onChangeSource: onChangeSource,
         ),
         SliverFillRemaining(
           hasScrollBody: false,
@@ -326,26 +324,25 @@ class _HomeBodyState extends State<_HomeBody> {
     final List<VodCategory> categories = widget.home.categories;
     return CustomScrollView(
       slivers: <Widget>[
-        // R4：沉浸式顶部（BunPod ExploreHeader）——当前站源名 + 真实海报扇组
-        // + 「查看全部」；页面不出现搜索栏/返回键。
-        SliverToBoxAdapter(
-          child: VodExploreHero(
+        // R4.3：沉浸式可收缩顶部（BunPod ExploreHeader 的 MAZHA 版）——
+        // 展开时是站源标题 + 真实海报扇组 + 「查看全部」；上滚收缩为固定
+        // 紧凑顶栏（站源标题 + 查看全部入口），下滚平滑恢复。
+        VodExploreHeaderSliver(
+          siteKey: widget.siteKey,
+          siteName: widget.siteName,
+          posters: fanVodPosters(widget.home.list),
+          onChangeSource: () => showSourceSheet(context),
+          onOpenPoster: (Vod vod) => openVodDetail(
+            context,
             siteKey: widget.siteKey,
-            siteName: widget.siteName,
-            posters: fanVodPosters(widget.home.list),
-            onChangeSource: () => showSourceSheet(context),
-            onOpenPoster: (Vod vod) => openVodDetail(
-              context,
-              siteKey: widget.siteKey,
-              vodId: vod.vodId,
-              vodName: vod.vodName,
-            ),
-            onSeeAll: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => VodAllView(
-                  siteKey: widget.siteKey,
-                  siteName: widget.siteName,
-                ),
+            vodId: vod.vodId,
+            vodName: vod.vodName,
+          ),
+          onSeeAll: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => VodAllView(
+                siteKey: widget.siteKey,
+                siteName: widget.siteName,
               ),
             ),
           ),
@@ -377,6 +374,22 @@ class _HomeBodyState extends State<_HomeBody> {
                         siteKey: widget.siteKey,
                         category: category,
                         onTap: () {
+                          // R4.3：把分类卡已展示的真实海报带入分类页，目标页
+                          // 第一帧就有同源 Hero（共享元素 Morph）可飞。
+                          final AsyncValue<CategoryContent> preloaded =
+                              ProviderScope.containerOf(
+                                context,
+                                listen: false,
+                              ).read(
+                                categoryProvider((
+                                  siteKey: widget.siteKey,
+                                  tid: category.typeId,
+                                  page: 1,
+                                )),
+                              );
+                          final List<Vod> initialVods = fanVodPosters(
+                            preloaded.asData?.value.list ?? const <Vod>[],
+                          );
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => CategoryListView(
@@ -388,6 +401,7 @@ class _HomeBodyState extends State<_HomeBody> {
                                 filters:
                                     widget.home.filters[category.typeId] ??
                                     const <FilterGroup>[],
+                                initialVods: initialVods,
                               ),
                             ),
                           );
@@ -985,6 +999,7 @@ class CategoryListView extends ConsumerStatefulWidget {
     required this.typeId,
     required this.title,
     this.filters = const <FilterGroup>[],
+    this.initialVods = const <Vod>[],
   });
 
   final String siteKey;
@@ -993,6 +1008,10 @@ class CategoryListView extends ConsumerStatefulWidget {
 
   /// 站源在首页为该分类声明的筛选项（类型/地区/年份…）。空表就不显示筛选条。
   final List<FilterGroup> filters;
+
+  /// R4.3：来源页（分类卡）已展示的真实海报；用于目标页第一帧即建立
+  /// 与来源同 tag 的 Hero 扇组（共享元素 Morph），不借用其它分类数据。
+  final List<Vod> initialVods;
 
   @override
   ConsumerState<CategoryListView> createState() => _CategoryListViewState();
@@ -1037,6 +1056,9 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialVods.isNotEmpty) {
+      _items.addAll(widget.initialVods);
+    }
     _scroll.addListener(_onScroll);
     unawaited(_loadNext());
   }
@@ -1189,6 +1211,8 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
                       child: VodPosterFan(
                         vods: fanVodPosters(_items),
                         onOpen: null,
+                        animate: false,
+                        heroTagPrefix: 'vod-cat-${widget.siteKey}-${widget.typeId}',
                       ),
                     ),
                   ),
@@ -1218,30 +1242,16 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
               ),
             ),
           ),
-          SliverPadding(
-            // 尾部只保留系统手势安全区，不保留人为内容间隙 / Dock 避让。
-            padding: EdgeInsets.fromLTRB(16, 0, 16, shellTailGap(context)),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (BuildContext context, int index) {
-                  final Vod vod = _items[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: VodExploreRankTile(
-                      rank: index + 1,
-                      vod: vod,
-                      siteName: siteName,
-                      onTap: () => openVodDetail(
-                        context,
-                        siteKey: widget.siteKey,
-                        vodId: vod.vodId,
-                        vodName: vod.vodName,
-                      ),
-                    ),
-                  );
-                },
-                childCount: _items.length,
-              ),
+          // R4.3：分类主体改自适应影视海报网格（全宽海报墙，不再是排行行）。
+          VodPosterWallSliver(
+            vods: _items,
+            siteName: siteName,
+            padding: EdgeInsets.fromLTRB(16, 8, 16, shellTailGap(context)),
+            onTap: (Vod vod) => openVodDetail(
+              context,
+              siteKey: widget.siteKey,
+              vodId: vod.vodId,
+              vodName: vod.vodName,
             ),
           ),
           SliverToBoxAdapter(

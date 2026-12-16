@@ -122,11 +122,17 @@ class VodPosterFan extends StatefulWidget {
     required this.vods,
     this.onOpen,
     this.animate = true,
+    this.heroTagPrefix,
   });
 
   final List<Vod> vods;
   final ValueChanged<Vod>? onOpen;
   final bool animate;
+
+  /// R4.3：非空时为每一张海报包 `Hero(tag: '$heroTagPrefix-$i')`，
+  /// 与目标页同前缀的扇组之间做连续共享元素过渡（对齐 BunPod
+  /// `ExploreFlyingCover` 的 `'explore-cover-${category.id}-$i'` 规则）。
+  final String? heroTagPrefix;
 
   @override
   State<VodPosterFan> createState() => _VodPosterFanState();
@@ -185,19 +191,20 @@ class _VodPosterFanState extends State<VodPosterFan> {
                 for (int i = count - 1; i >= 0; i--)
                   Transform.translate(
                     offset: Offset(_fanSlots[i].dx * e, _fanSlots[i].dy * e),
-                    child: Transform.rotate(
+                    child: _FanPoster(
+                      key: ValueKey<String>('vod-fan-${vods[i].vodId}-$i'),
+                      vod: vods[i],
+                      width: _fanSlots[i].width,
+                      height: _fanSlots[i].height,
+                      front: i == 0,
+                      frameColor: cs.surface,
                       angle: _fanSlots[i].angle * e,
-                      child: _FanPoster(
-                        key: ValueKey<String>('vod-fan-${vods[i].vodId}-$i'),
-                        vod: vods[i],
-                        width: _fanSlots[i].width,
-                        height: _fanSlots[i].height,
-                        front: i == 0,
-                        frameColor: cs.surface,
-                        onTap: widget.onOpen == null
-                            ? null
-                            : () => widget.onOpen!(vods[i]),
-                      ),
+                      heroTag: widget.heroTagPrefix == null
+                          ? null
+                          : '${widget.heroTagPrefix!}-$i',
+                      onTap: widget.onOpen == null
+                          ? null
+                          : () => widget.onOpen!(vods[i]),
                     ),
                   ),
             ],
@@ -220,6 +227,8 @@ class _FanPoster extends StatefulWidget {
     required this.height,
     required this.front,
     required this.frameColor,
+    required this.angle,
+    this.heroTag,
     this.onTap,
   });
 
@@ -227,11 +236,18 @@ class _FanPoster extends StatefulWidget {
   final double width;
   final double height;
 
+  /// R4.3：扇开角度放在 Hero 内部（对齐 BunPod ExploreFlyingCover 的
+  /// Hero → FittedBox → Transform.rotate 层级），飞行途中仍保留该张海报的倾角。
+  final double angle;
+
   /// 中央主海报：用 Expressive 异形轮廓 + 更大的尺寸。
   final bool front;
 
   /// 描边颜色（与所在容器底色一致，形成叠压时的分隔边）。
   final Color frameColor;
+
+  /// R4.3 共享元素 tag（BunPod ExploreFlyingCover 同款 Hero 机制）。
+  final String? heroTag;
   final VoidCallback? onTap;
 
   @override
@@ -265,31 +281,43 @@ class _FanPosterState extends State<_FanPoster> {
       ),
     );
     final VoidCallback? onTap = widget.onTap;
+    final Widget content;
     if (onTap == null) {
-      return poster;
-    }
-    final String name = widget.vod.vodName.trim();
-    return Semantics(
-      button: true,
-      label: name.isEmpty ? '影视海报' : name,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
-        onTap: () {
-          unawaited(ExpressiveHaptics.press());
-          onTap();
-        },
-        child: ExpressiveSpringValue(
-          tier: ExpressiveMotionTier.light,
-          value: _down ? 1.0 : 0.0,
-          builder: (BuildContext context, double t) {
-            final double e = t.clamp(0.0, 1.0);
-            return Transform.scale(scale: 1.0 - 0.06 * e, child: poster);
+      content = poster;
+    } else {
+      final String name = widget.vod.vodName.trim();
+      content = Semantics(
+        button: true,
+        label: name.isEmpty ? '影视海报' : name,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _down = true),
+          onTapUp: (_) => setState(() => _down = false),
+          onTapCancel: () => setState(() => _down = false),
+          onTap: () {
+            unawaited(ExpressiveHaptics.press());
+            onTap();
           },
+          child: ExpressiveSpringValue(
+            tier: ExpressiveMotionTier.light,
+            value: _down ? 1.0 : 0.0,
+            builder: (BuildContext context, double t) {
+              final double e = t.clamp(0.0, 1.0);
+              return Transform.scale(scale: 1.0 - 0.06 * e, child: poster);
+            },
+          ),
         ),
-      ),
+      );
+    }
+    final Widget rotated = widget.angle == 0
+        ? content
+        : Transform.rotate(angle: widget.angle, child: content);
+    final String? tag = widget.heroTag;
+    if (tag == null) return rotated;
+    return Hero(
+      tag: tag,
+      transitionOnUserGestures: true,
+      child: rotated,
     );
   }
 }

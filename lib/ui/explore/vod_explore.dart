@@ -318,6 +318,361 @@ class VodExploreHero extends StatelessWidget {
   }
 }
 
+// ───────────────────────────────────────────── 首页可收缩顶栏（R4.3）
+
+/// 首页顶栏展开总高（不含状态栏 inset）。
+const double kVodExploreHeaderExpanded = 368;
+
+/// 收缩后的紧凑顶栏高度（不含状态栏 inset）。
+const double kVodExploreHeaderCompact = 56;
+
+/// 点播源首页的沉浸式可收缩顶栏（P5 VOD Explore R4.3）。
+///
+/// 与分类页同一套交互规则：初始展开 → 上滚逐渐收缩 → 收缩后紧凑顶栏固定在
+/// 顶部（保留站源标题 + 查看全部入口）→ 下滚平滑恢复。用 `SliverPersistentHeader`
+/// 直接按 `shrinkOffset` 连续驱动，不重建页面；背景始终覆盖状态栏区域。
+class VodExploreHeaderSliver extends StatelessWidget {
+  const VodExploreHeaderSliver({
+    super.key,
+    this.siteKey,
+    required this.siteName,
+    required this.posters,
+    required this.onChangeSource,
+    this.onOpenPoster,
+    this.onSeeAll,
+  });
+
+  final String? siteKey;
+  final String siteName;
+  final List<Vod> posters;
+  final VoidCallback onChangeSource;
+  final ValueChanged<Vod>? onOpenPoster;
+  final VoidCallback? onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final MediaQueryData media = MediaQuery.of(context);
+    final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
+    // R4.1：站源名原样展示（不 trim / 不剥离符号），仅在完全空白时显示占位。
+    final String name = siteName.trim().isEmpty ? '未选择站源' : siteName;
+    final String colorKey = (siteKey ?? '').trim().isNotEmpty
+        ? siteKey!
+        : (siteName.trim().isEmpty ? '__none__' : siteName.trim());
+    final VodExplorePalette target = vodHeroPaletteOf(cs, colorKey);
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _VodExploreHeaderDelegate(
+        topInset: media.padding.top,
+        target: target,
+        reduceMotion: reduce,
+        siteName: name,
+        posters: posters,
+        heroTagPrefix: 'vod-hero-$colorKey',
+        onChangeSource: onChangeSource,
+        onOpenPoster: onOpenPoster,
+        onSeeAll: onSeeAll,
+      ),
+    );
+  }
+}
+
+class _VodExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _VodExploreHeaderDelegate({
+    required this.topInset,
+    required this.target,
+    required this.reduceMotion,
+    required this.siteName,
+    required this.posters,
+    required this.heroTagPrefix,
+    required this.onChangeSource,
+    required this.onOpenPoster,
+    required this.onSeeAll,
+  });
+
+  final double topInset;
+  final VodExplorePalette target;
+  final bool reduceMotion;
+  final String siteName;
+  final List<Vod> posters;
+  final String heroTagPrefix;
+  final VoidCallback onChangeSource;
+  final ValueChanged<Vod>? onOpenPoster;
+  final VoidCallback? onSeeAll;
+
+  @override
+  double get maxExtent => topInset + kVodExploreHeaderExpanded;
+
+  @override
+  double get minExtent => topInset + kVodExploreHeaderCompact;
+
+  @override
+  bool shouldRebuild(covariant _VodExploreHeaderDelegate old) {
+    return old.topInset != topInset ||
+        old.target.container != target.container ||
+        old.reduceMotion != reduceMotion ||
+        old.siteName != siteName ||
+        old.posters != posters ||
+        old.heroTagPrefix != heroTagPrefix ||
+        old.onChangeSource != onChangeSource ||
+        old.onOpenPoster != onOpenPoster ||
+        old.onSeeAll != onSeeAll;
+  }
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final double extent = (maxExtent - shrinkOffset).clamp(minExtent, maxExtent);
+    final double delta = maxExtent - minExtent;
+    final double t = delta <= 0
+        ? 0.0
+        : (shrinkOffset / delta).clamp(0.0, 1.0);
+    return TweenAnimationBuilder<VodExplorePalette>(
+      tween: _VodHeroPaletteTween(end: target),
+      duration: reduceMotion
+          ? Duration.zero
+          : ExpressiveTokens.durationTransition,
+      curve: AppMotionCurves.morph,
+      builder: (BuildContext context, VodExplorePalette palette, _) {
+        final Color fg = palette.onContainer;
+        final double radius = 52 - 16 * t;
+        final double expandedOpacity = (1 - t / 0.7).clamp(0.0, 1.0);
+        final double compactOpacity = ((t - 0.6) / 0.4).clamp(0.0, 1.0);
+        return SizedBox(
+          height: extent,
+          child: MazhaSystemOverlayRegion(
+            surface: palette.container,
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(radius),
+              ),
+              child: ColoredBox(
+                color: palette.container,
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: <Widget>[
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: topInset + kVodExploreHeaderExpanded,
+                      child: IgnorePointer(
+                        ignoring: t > 0.7,
+                        child: Opacity(
+                          opacity: expandedOpacity,
+                          child: Transform.translate(
+                            offset: Offset(0, -20 * t),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                24,
+                                topInset + 10,
+                                24,
+                                24,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  SizedBox(
+                                    height: 76,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: _VodSourceTitle(
+                                        siteName: siteName,
+                                        foreground: fg,
+                                        onTap: onChangeSource,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  SizedBox(
+                                    height: 150,
+                                    child: Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: VodPosterFan(
+                                          vods: posters,
+                                          onOpen: onOpenPoster,
+                                          heroTagPrefix: heroTagPrefix,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  VodExploreSeeAllButton(
+                                    onTap: onSeeAll,
+                                    foreground: fg,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: topInset,
+                      left: 0,
+                      right: 0,
+                      height: kVodExploreHeaderCompact,
+                      child: IgnorePointer(
+                        ignoring: t < 0.6,
+                        child: Opacity(
+                          opacity: compactOpacity,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Semantics(
+                                    button: true,
+                                    label: '切换点播源：$siteName',
+                                    excludeSemantics: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        unawaited(ExpressiveHaptics.press());
+                                        onChangeSource();
+                                      },
+                                      child: SizedBox(
+                                        height: kVodExploreHeaderCompact,
+                                        child: Align(
+                                          alignment: AlignmentDirectional
+                                              .centerStart,
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: AlignmentDirectional
+                                                .centerStart,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: <Widget>[
+                                                Text(
+                                                  siteName,
+                                                  maxLines: 1,
+                                                  style: AppTextStyle.title3
+                                                      .of(
+                                                        context,
+                                                        emphasized: true,
+                                                      )
+                                                      .copyWith(color: fg),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                GlyphIcon(
+                                                  AppGlyphs.chevronDown,
+                                                  size: 20,
+                                                  color: fg,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (onSeeAll != null)
+                                  Semantics(
+                                    button: true,
+                                    label: '查看全部',
+                                    excludeSemantics: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        unawaited(ExpressiveHaptics.press());
+                                        onSeeAll!();
+                                      },
+                                      child: SizedBox(
+                                        height: kVodExploreHeaderCompact,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              Text(
+                                                '全部',
+                                                style: AppTextStyle.caption1
+                                                    .of(
+                                                      context,
+                                                      emphasized: true,
+                                                    )
+                                                    .copyWith(color: fg),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              GlyphIcon(
+                                                AppGlyphs.chevronForward,
+                                                size: 16,
+                                                color: fg,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// R4.3 通用影视海报墙 Sliver（分类页与查看全部共用）。
+///
+/// 列数/卡片宽度由可用宽度决定（`SliverGridDelegateWithMaxCrossAxisExtent`），
+/// 不写死列数；海报为卡片主体，标题等信息不挤压海报。
+class VodPosterWallSliver extends StatelessWidget {
+  const VodPosterWallSliver({
+    super.key,
+    required this.vods,
+    required this.siteName,
+    required this.onTap,
+    this.showSource = false,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final List<Vod> vods;
+  final String siteName;
+  final ValueChanged<Vod> onTap;
+  final bool showSource;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverPadding(
+      padding: padding,
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 148,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 12,
+          childAspectRatio: 0.54,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (BuildContext context, int index) => VodPosterWallCard(
+            vod: vods[index],
+            siteName: siteName,
+            showSource: showSource,
+            onTap: () => onTap(vods[index]),
+          ),
+          childCount: vods.length,
+        ),
+      ),
+    );
+  }
+}
+
 /// 当前站源名 + 下拉箭头（对标 BunPod ExploreRegionTitle）。
 class _VodSourceTitle extends StatelessWidget {
   const _VodSourceTitle({
@@ -492,7 +847,11 @@ class VodExploreCategoryTile extends ConsumerWidget {
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: VodPosterFan(vods: posters, onOpen: null),
+                  child: VodPosterFan(
+                    vods: posters,
+                    onOpen: null,
+                    heroTagPrefix: 'vod-cat-$siteKey-${category.typeId}',
+                  ),
                 ),
               ),
             ),
