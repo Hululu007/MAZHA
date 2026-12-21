@@ -135,14 +135,23 @@ Launcher `com.sec.android.app.launcher`（One UI Home）；调色板页 `com.sam
 - 证据目录：`docs/evidence/adaptive_icon_r1/`（26 文件，含 `device_acceptance.txt`、`sha256_index.txt`）；
   截图均为真机 1856×2160 原始 `screencap`（状态栏时间 08:37–08:48），裁剪特写由原图等比放大 2×。
 
-## I. Git 提交及远端同步状态 — 提交后回填
+## I. Git 提交及远端同步状态 — PASS
 
-- 待提交清单（显式 add，不使用 `git add -A` / `git add .`）：
-  1. `feat(android): adaptive icon（weekend 单色矢量+彩色图标+manifest）` — Manifest、values/drawable/mipmap-anydpi-v26/mipmap-* 共 14 文件；
-  2. `test(icon): R1 adaptive/themed icon 资源守卫` — `test/r1_adaptive_icon_test.dart`；
-  3. `docs(icon): R1 报告与真机证据` — `docs/MAZHA_ADAPTIVE_ICON_R1.md` + `docs/evidence/adaptive_icon_r1/`；
-  4. 推送后三方核对并回填本段（HEAD = origin/main = ls-remote）。
+- 基线：`HEAD = origin/main = 300f74243b7521b25c2aa9a3ab9a116b38daacb1`；提交前 `aheadBehind 0 0`。
+- 显式 add 提交（未使用 `git add -A` / `git add .`，未触碰 P9/并发 WIP）：
+  1. **`0c4ed7d` feat(android): adaptive icon with weekend mono vector + manifest refs**
+     — AndroidManifest.xml、values/ic_launcher_background.xml、drawable/ic_launcher_foreground.xml、
+     drawable/ic_launcher_monochrome.xml、mipmap-anydpi-v26/ic_launcher.xml、mipmap-anydpi-v26/ic_launcher_round.xml、
+     mipmap-*/ic_launcher.png（5 改）、mipmap-*/ic_launcher_round.png（5 新），共 16 文件；
+  2. **`89de2f8` test(icon): R1 adaptive/themed icon resource guards**
+     — `test/r1_adaptive_icon_test.dart`（+205 行，5 组守卫全部通过）；
+  3. **`5effe52` docs(icon): R1 report + device acceptance evidence**
+     — `docs/MAZHA_ADAPTIVE_ICON_R1.md` + `docs/evidence/adaptive_icon_r1/`（27 文件）；
+  4. 本次回填提交：`docs(icon): R1 推送记录回填`（本文）。
+- 提交后 P9 核对：`files=27 same=24 diff=3`（差异仍为 MainActivity.kt / ref_player_stage.dart / player_stage.dart 的既有 P9 WIP），
+  `worktreeStatusLines=23`、`aheadBehind 0 3`、`head=5effe52e997886c2d50a242e9d0c905683eb5c23`。
 - 远端：`origin = https://github.com/zuopie2024/MAZHA.git`，`main`，不 force、不覆盖历史。
+- 推送结果与三方核对记录见最终交付回复（`git push origin main` 后核对 `HEAD = origin/main = git ls-remote origin refs/heads/main`）。
 
 ## J. 遗留问题
 
