@@ -210,3 +210,21 @@ Launcher `com.sec.android.app.launcher`（One UI Home）；调色板页 `com.sam
   2. `8a20bc0` `test(icon): guard crop_21_9_24 adaptive icon vector and cleanup` — `test/r1_adaptive_icon_test.dart`；
   3. 本文档 + 证据提交见 §L。
 - v2 限制：已真机验证的只有当前主题（青、ON）与普通色（#007AFF、OFF）两种状态；其它调色板/壁纸组合沿用 v1 机制（同一 monochrome 层）不再重测；API 24/25 仍无实机。
+
+---
+
+## L. v2 推送与三方核对 — PASS
+
+- v2 提交清单（推送前完整清单）：
+  1. `4a97f20` feat(android): launcher icon glyph crop_21_9 (Material Symbols Rounded) — 图标资源 15 文件；
+  2. `8a20bc0` test(icon): guard crop_21_9_24 adaptive icon vector and cleanup — 守卫测试 1 文件；
+  3. `0771b06` docs(icon): R1 v2 crop_21_9 report, evidence and acceptance — 报告 + 证据 13 文件。
+- `git push origin main` → `4e35775..0771b06  main -> main`（https://github.com/zuopie2024/MAZHA.git，main，不 force）。
+- 推送后三方核对：
+  - `git rev-parse HEAD` = `0771b06e5ae575d2bfd9d8491a23e28dbc56557b`
+  - `git rev-parse origin/main` = `0771b06e5ae575d2bfd9d8491a23e28dbc56557b`
+  - `git ls-remote origin refs/heads/main` = `0771b06e5ae575d2bfd9d8491a23e28dbc56557b`
+  - `git rev-list --left-right --count HEAD...origin/main` = `0 0`（aheadBehind）。
+- P9 核对（提交与推送后）：`verify_p9` → `files=27 same=24 diff=3`（差异仍为 MainActivity.kt /
+  ref_player_stage.dart / player_stage.dart 的既有 P9 WIP）、`worktreeStatusLines=23`、`aheadBehind=0 0`、head=0771b06…。
+- 本回填提交（§L）之后的最终 HEAD 以交付回复记录为准；全量测试与 analyze 沿用 §H（v2 仅改资源/测试，未触 lib/）。
