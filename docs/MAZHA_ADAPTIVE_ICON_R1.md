@@ -131,6 +131,7 @@ Launcher `com.sec.android.app.launcher`（One UI Home）；调色板页 `com.sam
   - `res/BW.xml`：`adaptive-icon` 含 background `@0x7f060063`、foreground `@0x7f080089`、monochrome `@0x7f08008a`。
   - 资源表：`mipmap/ic_launcher`、`mipmap/ic_launcher_round` 各含 mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi PNG + anydpi-v26 XML。
 - 资源守卫测试：`flutter test --no-pub test/r1_adaptive_icon_test.dart` → **+5 All tests passed**。
+- 全量测试：`flutter test --no-pub` → **+2663 ~9 -29**（29 条失败全部为既有 `quickjs_c_bridge.dll` 缺失用例，R4.3 基线为 +2658 ~9 -29，差 +5 即本次新增守卫）。
 - 静态分析：`flutter analyze --no-pub lib test/r1_adaptive_icon_test.dart` → **0 error**（397 issues = 97 warning + 300 info，均为既有项，与 R4.3 基线一致；新测试 0 issue）。
 - 证据目录：`docs/evidence/adaptive_icon_r1/`（26 文件，含 `device_acceptance.txt`、`sha256_index.txt`）；
   截图均为真机 1856×2160 原始 `screencap`（状态栏时间 08:37–08:48），裁剪特写由原图等比放大 2×。
