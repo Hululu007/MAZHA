@@ -53,3 +53,22 @@ APK 批次（同一份代码 + 两次真机验收中即时修正）：
 状态采集：
 - 每次截图前 `adb shell screencap -p /sdcard/x.png` + `adb pull`；UI 节点来自 `adb shell uiautomator dump`。
 - 外屏切换：`adb shell cmd device_state state 0`（折叠态=0）/ `state 3`（展开态）；旋转：`settings put system user_rotation 1/0`。
+
+后续补录（2026-12-21 12:50–13:35，同一任务补证；设备序列号 RFCX61NMQQM）
+------------------------------------------------------------
+- APK 批次 4（最终）：DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737
+  （41,036,240 B，2026-12-21 13:06:59）— 在批次 3 基础上修正 PosterPalette 缓存命中不发布 monetSeed；已 adb install -r 安装（versionCode 2490）。
+- 录屏 itb_theme_switch.mp4（4,871,533 B，screenrecord --time-limit 16 --bit-rate 6000000）：
+  外观中心执行「浅色 → 深色 → 浅色 → 自动」切换，随后截图 itb_41_after_record.png 为「自动（跟随系统·左浅右深）」。
+- itb_48_color_editor_dialog.png：自定义外观「配色元组 → 添加」打开的 ColorEditorDialog（对话框/按钮/滑条随主题 Token 着色）。
+- itb_33_mine_transparency.png：背景透明度 80%（ITB 口径 alpha≈0.712 深色，文字可读）；
+  itb_34_outer_screen.png：外屏 968×2376；itb_35/36/37_landscape_*.png：内屏横屏 2160×1856（我的 / 外观中心 / 自定义外观）；
+  itb_39_theme_center_after_apply_amoled.png：主题库应用 NightMode 后回到外观中心，纯黑模式「扩展」恢复选中；
+  itb_40_current.png：深色 + AMOLED 扩展 + 应用背景开启 + 彩虹配色。
+- Image Monet 真机复测（itb_43/50/61/62/65）：开启「图片取色（Image Monet）」开关成功（Switch checked=true）；
+  豆瓣热播源海报加载后主题主色未见变化（关闭 Image Monet 时的基准外观中心 itb_61 与开启后 itb_65 相同）→ 真机效果未确认（NOT TESTED）。
+- 清理影响说明：为复测执行过 `adb shell pm clear com.m3catvod`（清空本机 app 数据：订阅与外观）；随后在订阅源页重新添加
+  `https://cdn.jsdelivr.net/gh/liu673cn/box@main/m.json`。首次「添加并解析」提示「没有解析到内容」——app 既有行为：
+  `subscription_view._submit` 走 `reloadCurrent()`，其读取 `state.value.url`（空态为 ''）而未取列表 activeUrl；
+  先添加占位 URL 使 m.json 条目变为非 active，再点该条目触发 `switchTo` 后解析成功（豆瓣热播）。本机现为默认外观 + m.json 订阅，仓库交付不受影响。
+- 结论：Image Monet 真机保持 NOT TESTED / PARTIAL（单测覆盖优先级）；录屏、弹窗联动、外屏、横屏、透明度 80% 已补证。

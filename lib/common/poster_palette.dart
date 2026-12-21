@@ -118,14 +118,40 @@ class PosterPalette {
     return parsed == null ? null : Color(0xFF000000 | parsed);
   }
 
-  static Color? cached(String url) => _cache[url];
+  static Color? cached(String url) {
+    final color = _cache[url];
+    if (color != null) {
+      _publishMonet(color);
+    }
+    return color;
+  }
+
+  /// 让「详情页命中缓存」的取色结果同样进入 Image Monet 种子。
+  ///
+  /// 详情页大多命中内存/磁盘缓存（`restore()` 冷启动回填），若只在新提取时
+  /// 写 [monetSeed]，打开已有取色的作品永远等不到主题更新。这里延后一个
+  /// microtask 再赋值，避免在 build/layout 期间同步通知上游 ValueListenable。
+  static void _publishMonet(Color color) {
+    if (monetSeed.value == color) {
+      return;
+    }
+    scheduleMicrotask(() {
+      if (monetSeed.value != color) {
+        monetSeed.value = color;
+      }
+    });
+  }
 
   static Future<Color?> of(String url) async {
     if (url.isEmpty) {
       return null;
     }
     if (_cache.containsKey(url)) {
-      return _cache[url];
+      final color = _cache[url];
+      if (color != null) {
+        _publishMonet(color);
+      }
+      return color;
     }
     try {
       final color = await _extract(url);

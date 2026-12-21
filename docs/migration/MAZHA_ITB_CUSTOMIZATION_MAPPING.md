@@ -22,7 +22,7 @@
 | 5 | 反色主题（`onToggleInvertColors`；`invertColors()`） | 关闭；与动态色互斥 | `invertColors`；`invertSchemeColors()` 对全部槽位 `xor 0x00FFFFFF`，`dynamicBase != null` 时不生效（`allowInvert`） | 自定义外观「可访问性 → 反色主题」 | PASS（截图 07） |
 | 6 | 色盲模拟 8 型（`ColorBlindUtils.kt:108/119`） | 无；8 档可选 | `ColorBlindType` 8 值 + `kColorBlindMatrices` 8×9 矩阵 + `toColorBlindScheme` | 自定义外观「色盲模拟」8 chips（点选再点取消） | PASS（截图 06；矩阵单测） |
 | 7 | 系统动态取色（`DynamicColorsSettingItem.kt:34`；SDK≥31 dynamic scheme） | 开（ITB 默认 true） | `dynamicColors`（MAZHA 默认 false，避免旧行为突变）；`DynamicColorBuilder`（`dynamic_color` 包）的 light/dark 动态 scheme 传入 `resolveColorScheme(dynamicBase:)`；旧系统回退 `systemAccentProvider` | 自定义外观「动态取色 → 系统动态取色（Material You）」；app.dart 与 theme_preview 共用 | PASS（截图 30；R1 优先级测试） |
-| 8 | AllowImageMonet（`AllowImageMonetSettingItem.kt:36`；AutoContentBasedColors） | 开；动态色/背景取色占用时禁用 | `allowImageMonet`；`PosterPalette.monetSeed`（`lib/common/poster_palette.dart`，海报主色提取成功时更新）→ `resolveAppearanceColoring(imageSeed:)` 种子优先级 | 自定义外观「图片取色（Image Monet）」（海报主色） | PARTIAL：代码接线 + 单测 PASS；真机未做海报加载后主色变化截图（NOT TESTED） |
+| 8 | AllowImageMonet（`AllowImageMonetSettingItem.kt:36`；AutoContentBasedColors） | 开；动态色/背景取色占用时禁用 | `allowImageMonet`；`PosterPalette.monetSeed`（`lib/common/poster_palette.dart`，海报主色提取成功时更新）→ `resolveAppearanceColoring(imageSeed:)` 种子优先级 | 自定义外观「图片取色（Image Monet）」（海报主色） | PARTIAL：代码接线 + 单测 PASS；后续修订（缓存命中同样发布 monetSeed）。真机开启并加载海报后未观察到主色变化（截图 61→62→65）→ 真机效果未确认（NOT TESTED） |
 | 9 | AMOLED 标准 + 扩展（`AmoledModeSettingItem.kt:40`；`toAmoled()` `DynamicTheme.kt:900`；扩展 `Color.kt:61` `isSurfaceColor`） | 关；标准/扩展 | `pureBlack` + `amoledExtended`（`amoledLevel` 0/1/2）；`toAmoledScheme()`（ITB 归零/降亮策略）+ `_extendAmoled()`（surface/surfaceDim/surfaceBright/surfaceContainerLowest..Highest 全 #000） | 外观中心「纯黑模式」三档 `CapsuleSegmented<int>`（关闭/标准/扩展） | PASS（截图 18/19/39；R1 测试） |
 | 10 | 应用背景（`AppBackground.kt:22`；`AppBackgroundSettingItem.kt:112`；绘制 `core/ui/.../theme/AppBackground.kt:114`） | 关；Gradient/Photo；透明度 0.6；模糊 0；useBackgroundColors 关；Blur 0..32；10 张内置照片 + 自定义照片 | `AppBackgroundSettings`（`lib/theme/app_background.dart`：enabled / mode / gradient / angle / scene / transparency / blurRadius / useBackgroundColors）；76 渐变预设（`app_background_palettes.dart`，来自 ITB GradientPalette.kt）；10 内置场景（`AppBackgroundScene` 用渐变色标代替照片）；`AppBackgroundLayer` 在 `app_frame.dart` 全局铺底；`_fadeSurfaceFamily` 按 ITB withAppBackground 口径设置表面 alpha（`1 - easeOutQuad(t) * (dark ? 0.30 : 0.38)`） | 自定义外观「应用背景」：开关 / 渐变·场景分段 / 渐变下拉（76 项）/ 角度 / 场景 chips / 透明度 / 模糊 / 用背景取色作为主题主色 | PARTIAL：渐变/角度/透明度/模糊/背景取色/场景替代已实现并真机验证（截图 31–33/29）；照片模式以 10 个内置渐变场景替代，无相册选择器（未接 image_picker） |
 | 11 | 边框厚度（`BorderThicknessSettingItem.kt:41`，0–1.5 dp） | 未设（-1f） | `borderWidth`（clamp 0..1.5）+ `MazhaCustomizationTokens.borderWidth`；`withAppCustomization` 给 card/dialog/bottomSheet/popupMenu 的 shape 加 `BorderSide(outlineVariant, width)` | 自定义外观「边框与阴影 → 边框厚度」 | PASS（单测断言 ThemeData；真机滑条存在；见限制） |
@@ -107,7 +107,7 @@ lib/app_frame.dart：…… → LiquidGlassHost(child: AppBackgroundLayer(settin
 | `lib/providers/app_providers.dart`（改） | 新字段 + JSON 读写 + 全部 setter + `SavedAppTheme` + `saveAppTheme/applyAppTheme/deleteAppTheme` + `amoledLevel` + `ColorStyle.fromLegacyName` |
 | `lib/app.dart`（改，104 行） | `DynamicColorBuilder` + `ValueListenableBuilder<Color?>(PosterPalette.monetSeed)` + `resolveAppearanceScheme` + `customizationTokensOf` + `appBackgroundEnabled` |
 | `lib/app_frame.dart`（改） | `LiquidGlassHost` 内层包 `AppBackgroundLayer(settings: appearance.appBackground, child: child)` |
-| `lib/common/poster_palette.dart`（改） | 新增 `static final ValueNotifier<Color?> monetSeed`；`of()` 提取成功后写入 |
+| `lib/common/poster_palette.dart`（改） | 新增 `static final ValueNotifier<Color?> monetSeed`；`_publishMonet(color)` 在 `of()` 提取成功与 `cached()`/`of()` 命中缓存时都发布（microtask 延后，避开 build/layout 期间同步通知） |
 | `lib/ui/theme/theme_center_view.dart`（改，660 行） | 新增「自定义外观」入口（打开 `ThemeCustomizationView`）；纯黑模式二段 → 三段（`CapsuleSegmented<int>`，key `amoled-level-segmented`，`setAmoledLevel`）；新增 7 个 R1 文案键走 `appearance_r1_strings.dart` |
 | `lib/ui/theme/theme_customization_view.dart`（新，874 行） | 自定义外观页：实时预览 + 配色方案/配色元组/对比度/可访问性/Emoji 主色/动态取色/应用背景/图标形状/边框与阴影/主屏标题/主题库 |
 | `lib/ui/theme/theme_preview.dart`（改，352 行） | 与 app.dart 同解析（`resolveAppearanceColoring` + `resolveColorScheme` + `DynamicColorBuilder`），预览高度 196→208（修复分屏 6px 溢出） |
@@ -163,7 +163,7 @@ lib/app_frame.dart：…… → LiquidGlassHost(child: AppBackgroundLayer(settin
 - 相关回归：`app_smoke`、`l10n_coverage`、`p3_shell_keepalive`、`p5_vod_explore_r4_3`、`p9_page_migration`、`theme_preview` 共 92 条通过；守卫 `p3_5_guard_self_test` + `p9_legacy_scan_test` 37 条通过。
 - 全量 `flutter test --no-pub`：`+2687 ~9 -29`，29 条失败均为既有 `quickjs_c_bridge.dll` 缺失（p4_host_dsl / p4_js_category_filters / p4_js_http_replay / p4_js_site_client），无新增失败。
 - `flutter analyze --no-pub lib test/itb_customization_r1_test.dart`：392 issues / 0 error（96 warning / 296 info，全部既有；触碰文件无新增）。
-- 真机：Samsung Galaxy Z Fold6（SM-W9025，Android 15，420 dpi），Release APK versionCode 2490，最终 SHA-256 `3F5B45608A32173D29B9698D7940EF7893572F0EF7715350217CAAB120E3436D`；截图 32 张 + 记录见 `docs/evidence/itb_customization_r1/`（`device_acceptance.txt`）。
+- 真机：Samsung Galaxy Z Fold6（SM-W9025，Android 15，420 dpi），Release APK versionCode 2490，最终 SHA-256 `DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737`（41,036,240 B，13:06:59，含 poster_palette 修订）；截图 39 张 + 录屏 1 段 + 记录见 `docs/evidence/itb_customization_r1/`（`device_acceptance.txt`）。
 
 ## 5. 未迁 / 偏离登记（与最终报告一致）
 
@@ -174,7 +174,7 @@ lib/app_frame.dart：…… → LiquidGlassHost(child: AppBackgroundLayer(settin
 5. 布局组（SwitchType/SliderType/ShapeType/…）不迁。
 6. Emoji 动画/随机/数量不迁。
 7. 颜色切换沿用 `ThemeCrossFade`，不引入 ITB 的 300ms 逐槽位补间。
-8. 图片取色（PosterPalette.monetSeed → 全局种子）真机未做海报加载前后对比截图（NOT TESTED）；单测覆盖优先级。
+8. 图片取色（PosterPalette.monetSeed → 全局种子）：已修「缓存命中不发布种子」；真机开启并加载海报后主色无可见变化（截图 61→62→65），真机效果未确认（NOT TESTED）；单测覆盖优先级。
 9. 播放器固定色板与反馈胶囊硬编码颜色未在 R1 替换（见 §3.2）。
 10. 应用背景 + 纯黑扩展档同时启用时，表面族 alpha 会透出背景（语义叠加），如需纯黑请关闭背景或降低透明度。
 

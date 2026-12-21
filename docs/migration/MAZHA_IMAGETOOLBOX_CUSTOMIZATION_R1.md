@@ -6,7 +6,7 @@
 > 远端：`https://github.com/zuopie2024/MAZHA.git`（branch `main`）
 > 上游：ImageToolbox 快照 `C:\pt\itb\repo` @ `4942d2edcaa0f101051bb98884edc09be939127e`（Apache License 2.0）
 > 设备：Samsung Galaxy Z Fold6（SM-W9025，Android 15，420 dpi），Release APK `com.m3catvod` versionCode 2490
-> 最终 APK：`build/app/outputs/flutter-apk/app-release.apk`，41,035,300 B，SHA-256 `3F5B45608A32173D29B9698D7940EF7893572F0EF7715350217CAAB120E3436D`
+> 最终 APK：`build/app/outputs/flutter-apk/app-release.apk`，41,036,240 B，2026-12-21 13:06:59，SHA-256 `DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737`（批次 4，含 poster_palette 修订；批次 3 为 3F5B45608A32173D29B9698D7940EF7893572F0EF7715350217CAAB120E3436D）
 
 结论口径：`PASS / PARTIAL / BLOCKED / NOT TESTED / UI_ONLY / CORE_ONLY`（部分通过必须写明限制）。
 
@@ -27,8 +27,8 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 | G 接入现有设置入口 | PASS | 外观中心新增「自定义外观」入口 + 纯黑三档；新文案走 `appearance_r1_strings.dart`（7 语） |
 | H 全局页面/组件主题联动整改 | PARTIAL | Token 消费面全部联动；播放器固定色板、反馈胶囊等硬编码本轮未替换（清单见映射文档 §3.2） |
 | I 图标/图形/视觉资源 | PARTIAL | IconShape 5 语义形状、76 渐变预设、16 emoji 主色；仅 Mine 快捷卡消费图标形状；Apache-2.0 声明保留 |
-| J 自动化测试·构建·Fold6 真机验收 | PARTIAL | 新增 24 测试全过、相关 92、守卫 37、全量 `+2687 ~9 -29`（29 条既有 quickjs 缺失）；APK 已装；32 张真机截图。图片取色真机、切换动画/性能未留证 |
-| K 文档·截图·APK·校验 | PASS | 本报告 + 审计/映射/许可证 + `docs/evidence/itb_customization_r1/`（32 图 + device_acceptance.txt） |
+| J 自动化测试·构建·Fold6 真机验收 | PARTIAL | 新增 24 测试全过、相关 92、守卫 37、全量 `+2687 ~9 -29`（29 条既有 quickjs 缺失）；APK 已装；39 张真机截图 + 1 段主题切换录屏（含弹窗、外屏、横屏、透明 80%）。图片取色真机效果未确认（NOT TESTED） |
+| K 文档·截图·APK·校验 | PASS | 本报告 + 审计/映射/许可证 + `docs/evidence/itb_customization_r1/`（39 图 + 录屏 + device_acceptance.txt） |
 | L 独立提交与远端核对 | PASS | 实现提交 `ed386b6…` 已推送；HEAD = origin/main = ls-remote；P9 23 行仍在 |
 
 ---
@@ -96,7 +96,7 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 5. Layout 组（SwitchType/SliderType/ShapeType/CornersSize/…）不迁移（属控件形态/布局，非视觉自定义；与 MAZHA 既有形状/组件规范冲突）。
 6. Emoji 动画/随机/数量（UseAnimatedEmojis/UseRandomEmojis/EmojisCount）不迁移（静态 16 项色彩近似）。
 7. 颜色切换动画沿用既有 `ThemeCrossFade`（旧帧淡出 + `AnimationStyle.noAnimation`），未做 ITB 的 300ms 逐槽位 `animateAllColors` 补间。
-8. 图片取色（Image Monet）：`PosterPalette.monetSeed`（海报提取成功时更新）→ `app.dart` 种子；真机未做海报加载前后对比截图 → **NOT TESTED**（单测覆盖优先级）。
+8. 图片取色（Image Monet）：`PosterPalette.monetSeed`（海报提取成功时更新；后续修订让缓存命中亦发布）→ `app.dart` 种子；真机开启并加载海报后主色未观察到变化（截图 61→62→65）→ **NOT TESTED**（单测覆盖优先级）。
 9. 应用背景 + 纯黑扩展同时启用时，表面族 alpha 会透出背景（两者语义叠加）；要纯黑请关闭背景或降透明度。
 10. 动态色开启且系统无动态色（旧系统/测试环境）回退 accent/主色（已有逻辑）。
 
@@ -131,15 +131,15 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 2. 回归与守卫：`app_smoke / l10n_coverage / p3_shell_keepalive / p5_vod_explore_r4_3 / p9_page_migration / theme_preview` → +92 通过；`p3_5_guard_self_test + p9_legacy_scan_test` → +37 通过（曾因自定义页 `TextButton` 触发守卫，改为 `ExpressiveButton(text, small)` 后通过）。
 3. 全量：`flutter test --no-pub` → `+2687 ~9 -29`：29 条失败均为既有 `quickjs_c_bridge.dll` 缺失（p4_host_dsl / p4_js_category_filters / p4_js_http_replay / p4_js_site_client），无新增失败；9 条 skip 为既有。
 4. 静态分析：`flutter analyze --no-pub lib test/itb_customization_r1_test.dart` → 392 issues / **0 error**（96 warning / 296 info；触碰文件的 issue 均为既有）。基线 399。
-5. 构建：`flutter build apk --release --build-number 2490 --dart-define=MAZHA_HLS_PROBE=true --no-pub` 成功；最终 41,035,300 B / 2026-12-21 12:28:10 / SHA-256 `3F5B45608A32173D29B9698D7940EF7893572F0EF7715350217CAAB120E3436D`。迭代构建记录见 `device_acceptance.txt`（首轮 829D…、背景修复 CA79…、最终 3F5B…）。
-6. 真机：`adb install -r` 成功（versionCode=2490, minSdk=24, targetSdk=37），monkey 启动；32 张截图 + `docs/evidence/itb_customization_r1/device_acceptance.txt`：
-   - 覆盖：9 风格、tuple、对比度 0.60、反色、色盲（绿色弱）、emoji 主色（🔥）、AMOLED 标准/扩展、深/浅色、动态色开启、背景透明度 80%、图标形状（Mine 圆弧容器）、主屏标题（MAZHA）、主题库保存 NightMode→应用→AMOLED 扩展恢复、冷启动持久化；
+5. 构建：`flutter build apk --release --build-number 2490 --dart-define=MAZHA_HLS_PROBE=true --no-pub` 成功；最终批次 4：41,036,240 B / 2026-12-21 13:06:59 / SHA-256 `DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737`（含 poster_palette 修订）。迭代构建记录见 `device_acceptance.txt`（批次 1 `829D…` 12:05、批次 2 `CA79…` 12:18、批次 3 `3F5B…` 12:28、批次 4 `DBCC…` 13:06）。
+6. 真机：`adb install -r` 成功（versionCode=2490, minSdk=24, targetSdk=37），monkey 启动；39 张截图 + 1 段录屏 `itb_theme_switch.mp4` + `docs/evidence/itb_customization_r1/device_acceptance.txt`：
+   - 覆盖：9 风格、tuple、对比度 0.60、反色、色盲（绿色弱）、emoji 主色（🔥）、AMOLED 标准/扩展、深/浅色、动态色开启、背景透明度 80%、图标形状（Mine 圆弧容器）、主屏标题（MAZHA）、主题库保存 NightMode→应用→AMOLED 扩展恢复、冷启动持久化；主题切换录屏（浅→深→浅→自动）、ColorEditorDialog 弹窗联动（itb_48）；
    - 多形态：内屏 1856×2160、外屏 968×2376（`cmd device_state state 0`，系统 DeviceStateManager 折叠态切换，非人工物理合盖）、内屏横屏 2160×1856（`settings put system accelerometer_rotation 0` + `user_rotation 1`）；外观页/自定义页在三种尺寸均可滚动无 RenderFlex 溢出；
    - 已知观察：外屏 Mine 底部 dock 与最后一行有既有重叠（与 R1 无关）；应用背景在 build CA79 之前被不透明 Scaffold 遮挡，已由 `_fadeSurfaceFamily` + `backgroundEnabled` 修复（截图 29/31–33 验证）。
 7. 缺失（PARTIAL 原因）：
-   - 图片取色（Image Monet）真机未做海报加载前后对比截图（NOT TESTED；单测覆盖）；
-   - 主题切换动画/闪烁/性能（要求 §6.10）未做 screenrecord/frame 统计留证（仅人工操作观察 + 既有 ThemeCrossFade 复用）；
-   - 弹窗/抽屉/底部弹层主题联动未做真机专项截图（单测覆盖部分 ThemeData；依赖 Theme.of 的组件自动联动）；
+   - 图片取色（Image Monet）真机开启并加载海报后主色未观察到变化（NOT TESTED；单测覆盖优先级）；
+   - 主题切换动画已录屏（itb_theme_switch.mp4），未做逐帧 frame/性能统计；
+   - 抽屉/底部弹层主题联动未做真机专项截图（单测覆盖 ThemeData，ColorEditorDialog 弹窗已真机验证）；
    - 8 种色盲矩阵只真机验证了「绿色弱」一档（其余由单测覆盖）。
    - 开关/滑块阴影为 Token-only。
 
@@ -150,9 +150,9 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 2. `docs/migration/MAZHA_THEME_SYSTEM_AUDIT.md`
 3. `docs/migration/MAZHA_ITB_CUSTOMIZATION_MAPPING.md`（映射表 §1；Token/架构 §2；全局视觉整改清单 §3；测试摘要 §4；偏离登记 §5；许可 §6）
 4. `docs/migration/third_party/ImageToolbox-LICENSE.txt`（Apache-2.0 全文）
-5. `docs/evidence/itb_customization_r1/*.png`（32 张）+ `device_acceptance.txt`
+5. `docs/evidence/itb_customization_r1/*.png`（39 张）+ `itb_theme_switch.mp4`（1 段录屏）+ `device_acceptance.txt`
 6. 本报告
-7. APK：`build/app/outputs/flutter-apk/app-release.apk` 41,035,300 B，SHA-256 `3F5B45608A32173D29B9698D7940EF7893572F0EF7715350217CAAB120E3436D`（构建产物未入库，按既有惯例）
+7. APK：`build/app/outputs/flutter-apk/app-release.apk` 41,036,240 B，SHA-256 `DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737`（构建产物未入库，按既有惯例）
 
 ## L. 独立提交、推送并核对远端 — PASS
 
@@ -161,6 +161,7 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 - 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `ed386b6e443d871c1a0d229c16e85d65d1273086`。
 - 工作区：`git status --short` 23 行，全部为 P9 WIP（未触碰）；`verify_p9.ps1` → `files=27 same=24 diff=3`、`worktreeStatusLines=23`（提交后）、`aheadBehind=0 0`。
 - 本报告以单独 docs 提交推送至 `main`（HEAD 以推送后 `git rev-parse HEAD` 为准）；核对项同上。
+- 后续补录提交（poster_palette 缓存命中发布 monetSeed + 证据增补 + 文档更新）：见文末「后续补录」；推送后三方核对同上。
 
 ---
 
@@ -172,3 +173,13 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 
 文档/许可（4）：审计 B、审计 C、映射 D/E/H、Apache-2.0 文本
 证据（33）：`docs/evidence/itb_customization_r1/`（32 PNG + device_acceptance.txt）
+
+---
+
+## 后续补录（2026-12-21 13:2x）
+
+- 代码修订：`lib/common/poster_palette.dart` — `_publishMonet(color)` 统一发布 `monetSeed`（`of()` 提取成功、`of()`/`cached()` 命中缓存均发布；microtask 延后避免 build 期同步通知）；此前缓存命中路径不会更新全局种子。
+- 证据增补：`docs/evidence/itb_customization_r1/` 由 32 图增至 39 图 + 1 录屏（`itb_theme_switch.mp4`），新增弹窗（itb_48）、透明度 80%（itb_33）、外屏/横屏、AMOLED 应用恢复（itb_39）、Image Monet 复测（itb_43/50/61/62/65）等；`device_acceptance.txt` 增补「后续补录」段。
+- 测试：`flutter test --no-pub test/itb_customization_r1_test.dart` 24 通过；`flutter analyze --no-pub lib/common/poster_palette.dart test/itb_customization_r1_test.dart` 仅既有 duplicate_import 提示。
+- APK 批次 4：`DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737`（41,036,240 B，13:06:59）已安装真机（Fold6，RFCX61NMQQM）。
+- 后续补录提交：`（待填）`；推送后三方 SHA 与 verify_p9 复核（files=27 same=24 diff=3、worktreeStatusLines=23）。

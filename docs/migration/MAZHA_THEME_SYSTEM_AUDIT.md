@@ -96,7 +96,7 @@ M3CatVodApp.build (lib/app.dart)
 | 旧存档只有 4 种 `colorStyle` | `ColorStyle.fromLegacyName`：`vivid`/`tinted`→`content`、`soft`→`tonalSpot`、`monochrome`→`monochrome`；未知值回落 `content`（默认观感与旧版一致）；保留静态别名 `ColorStyle.vivid / tinted / soft` |
 | 纯黑只压四个表面，容器层不黑 | `pureBlack` 走 ITB `toAmoledScheme`（冻结/降亮全部槽位），`amoledExtended` 再把 surface* 系列压成 #000；外观页二段改为 关/标准/扩展 三段（`setAmoledLevel`） |
 | `ThemeCrossFade` 只管旧帧淡出，缺少 300ms 全色板补间 | 复用现有 `ThemeCrossFade` 过渡（不重复造动画），作为「颜色切换过渡」实现 |
-| 海报取色只在详情页局部生效 | `PosterPalette.monetSeed`（`ValueNotifier<Color?>`）在不同图片主色提取成功时更新；`app.dart` watch 它作为 `imageSeed` 传 `resolveAppearanceScheme`，由 `allowImageMonet` 开关控制优先级 |
+| 海报取色只在详情页局部生效 | `PosterPalette.monetSeed`（`ValueNotifier<Color?>`）在不同图片主色提取成功时更新，后续修订让缓存命中（`cached()` / `of()` 命中）也经 `_publishMonet` 发布；`app.dart` watch 它作为 `imageSeed` 传 `resolveAppearanceScheme`，由 `allowImageMonet` 开关控制优先级 |
 | 无系统 dynamic scheme | 引入已内置依赖 `dynamic_color` 的 `DynamicColorBuilder`（`lib/app.dart`、`theme_preview.dart`），旧系统自动回退 accent/主色 |
 | 页面 Scaffold 显式 `backgroundColor: SurfaceLevel.page.colorOf(cs)` | 应用背景开启时，`resolveAppearanceScheme` 按 ITB `withAppBackground` 口径把 surface 族 alpha 设为 `1 - easeOutQuad(transparency) * (dark ? 0.30 : 0.38)`（背景最大透出 30%/38%，保证文字对比度）；`AppBackgroundLayer` 满不透明绘制背景；`buildAppTheme(appBackgroundEnabled: true)` 将 `scaffoldBackgroundColor` 设透明 |
 | 预览小屏在系统主题分屏时 6px 溢出（196 高 vs 竖 dock 需求 202） | `theme_preview.dart` `_buildPreview` 高度 196→208（加注释） |
