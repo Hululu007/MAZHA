@@ -185,3 +185,27 @@
   - 三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `3c414805b59ecb8b542825f1f867a6644f9f9145`。
   - 推送后 `verify_p9.ps1`：`files=27 same=24 diff=3`、`worktreeStatusLines=23`（只剩 P9 WIP）、`aheadBehind 0 0`、`head=3c414805b59ecb8b542825f1f867a6644f9f9145`。
   - 本段回填提交：`docs(r1.1): 回填 R1.1 交付补录与提交 SHA`（见 `git log --oneline -3`；回填后 HEAD 为该 docs 提交）。
+
+---
+
+## 交付补录 2（Emoji 主色下标修复 + 真机补充证据，2026-12-21 晚）
+
+### 发现与修复
+- 真机验证 Emoji 主色时发现：`resolveAppearanceColoring`（`lib/theme/appearance_scheme.dart`）用 `kEmojiPrimaries`（16 项，`lib/theme/color_tuple.dart`）的下标索引，但主题中心选择器 `showEmojiPrimaryPicker` 返回的是 `kEmojiPrimaryOptions`（71 项，`lib/ui/widgets/emoji_catalog.dart`）的下标 → 选第 17 项之后（例如 🍓）时种子不生效，主题仍停留在旧主色（真机 `23_theme_emoji_primary.png` / `24_theme_emoji_applied.png`）。
+- 修复：`lib/theme/appearance_scheme.dart` 改为 `kEmojiPrimaryOptions[index].argb`（导入 `ui/widgets/emoji_catalog.dart`），`kEmojiPrimaries` 旧常量保留不动。
+- 测试：`test/itb_customization_r1_test.dart` 增补断言——🍓 的下标必须大于 15，且 `resolveAppearanceColoring` 的 seed 必须等于 `kEmojiPrimaryOptions[strawberryIndex].argb`。
+- 分析：`flutter analyze --no-pub lib/theme/appearance_scheme.dart test/itb_customization_r1_test.dart` → No issues found。
+- 回归：`flutter test --no-pub test/itb_customization_r1_test.dart test/r1_1_mine_redesign_test.dart test/r1_1_start_flow_test.dart test/l10n_coverage_test.dart test/p9_page_migration_test.dart test/p3_5_guard_self_test.dart` → `+140: All tests passed!`（itb 24 例）。
+- 重新构建 APK：`flutter build apk --release --build-number 2490 --dart-define=MAZHA_HLS_PROBE=true --no-pub` → `build/app/outputs/flutter-apk/app-release.apk`，41,123,432 B，构建 2026-12-21 20:45:54，SHA-256 `08E868D30600523F77160AF2CE637F8C28E9ECD09246BD9C7E4500B72CE89844`（versionCode 2490 / versionName 0.1.0）。
+
+### 真机补充证据（docs/evidence/r1_1/）
+- `20_returning_user_relaunch.png`：老用户（有订阅）强制停止后重开 → 直接进主界面（无 StartView）。
+- `21_theme_dynamic_color.png`：主题中心开启「系统动态取色」开关。
+- `22_emoji_picker.png`：Emoji 主色选择器（分类 / 搜索 / 网格）。
+- `23_theme_emoji_primary.png` / `24_theme_emoji_applied.png`：修复前——已选 🍓 且开关打开，但主题主色未变（即上述下标 bug 现场）。
+- `25_emoji_after_fix_home.png` / `26_emoji_after_fix_home2.png` / `27_mine_emoji_theme.png`：修复后重新安装 → 主界面与 Mine 页主色变为草莓粉（emoji 种子生效）。
+- `28_empty_sources_back_to_start.png`：在订阅管理删除全部订阅后返回 → 重新出现「开始使用」引导（无 dock）。
+- `29_readd_after_empty_start.png`：在空源引导重新添加有效订阅 → 再次进入主界面。
+- `30_font_menu.png`：字体选择弹出菜单。
+- `31_text_size_slider.png`：文字大小 `AppSlider`（拖动后 100%→125%）。
+- 说明：动态取色在 Fold6 上默认强调色与系统 Material You 调色板同源（`systemAccentProvider` 读 `DynamicColorPlugin`），开关前后色调相近属预期，截图证明开关状态与主题中心渲染；临时文件（`_theme_scrolled.png` / `_tmp_*.png` / `_ui.xml`）已删除。

@@ -144,4 +144,45 @@ M Dock 避让修复（DockTrailingInset）
   18_first_launch_invalid.png  最终构建：无效订阅提示
   19_first_launch_success.png  最终构建：有效订阅 → 进入主界面
   r11_mine_liquid.mp4          最终构建：Mine 液态背景 6s 录屏
+
+补充验收（2026-12-21 晚，Emoji 主色下标修复后重建 APK，
+  SHA-256 08E868D30600523F77160AF2CE637F8C28E9ECD09246BD9C7E4500B72CE89844，
+  41,123,432 B，versionCode 2490，内屏 1856×2160 px / 420dpi / device_state 3 OPENED）
+
+N Emoji 主色选择器
+  PASS：22_emoji_picker.png（「选择 Emoji 主色」底部弹层：搜索框、分类
+  全部/水果/自然/美食/动物/符号、网格；选中 🍓 后开关自动打开并显示当前 🍓）。
+
+O Emoji 主色 bug 修复对照
+  FAIL（修复前）：23_theme_emoji_primary.png / 24_theme_emoji_applied.png ——
+  已选 🍓 且「使用 Emoji 作为主色」打开，但主题主色仍是旧棕色（根因：
+  resolveAppearanceColoring 按 kEmojiPrimaries(16 项) 查下标，选择器返回的是
+  kEmojiPrimaryOptions(71 项) 下标，🍓 下标 > 15 静默失效）。
+  PASS（修复后）：25_emoji_after_fix_home.png、26_emoji_after_fix_home2.png、
+  27_mine_emoji_theme.png —— 重装后首页与 Mine 页主色变为草莓粉。
+
+P 动态取色开关
+  PASS：21_theme_dynamic_color.png（「系统动态取色」开关打开；开关前后色调
+  相近属预期——systemAccentProvider 读 DynamicColorPlugin 与 Material You 同源）。
+
+Q 老用户冷重启
+  PASS：20_returning_user_relaunch.png（已有订阅，force-stop 后重开 → 直接
+  主界面，不出现 StartView）。
+
+R 删除全部订阅后空源重引导
+  PASS：28_empty_sources_back_to_start.png（在订阅管理删除唯一订阅 → 返回后
+  重新显示 StartView，无 dock）。29_readd_after_empty_start.png（在 StartView
+  重新输入有效订阅 → 约 20s 后再次进入主界面「豆瓣｜热播」）。
+
+S 字体弹出菜单与文字大小 Slider
+  PASS：30_font_menu.png（主题中心字体弹出菜单：系统默认✓ / 无衬线 / 细体 /
+  衬线 / 等宽 / JetBrains Mono 内置）；31_text_size_slider.png（AppSlider
+  拖动 100% → 125%）。
+
+补充说明
+  1. 21 的透明度/色调对比基于截图人工目检，未做像素级对比。
+  2. 23/24 是修复前的失败现场，保留作对照；修复后同一设备的 25–27 已证明
+     emoji 种子生效（无 emoji 主色的主题在此前 07–15 已验收）。
+  3. 30/31 为同一最终构建（含 emoji 修复）在 Fold6 内屏实测。
+  4. 临时文件（_theme_scrolled.png / _tmp_*.png / _ui.xml）已删除，未纳入提交。
 =====================================================================

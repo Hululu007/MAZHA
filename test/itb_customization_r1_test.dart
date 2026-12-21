@@ -16,6 +16,7 @@ import 'package:m3_catvod/theme/dynamic_accent.dart';
 import 'package:m3_catvod/theme/theme_style.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/theme/theme_center_view.dart';
+import 'package:m3_catvod/ui/widgets/emoji_catalog.dart';
 import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:material_ui/material_ui.dart' show DynamicSchemeVariant;
@@ -457,6 +458,21 @@ void main() {
       expect(
         resolveAppearanceColoring(emoji).seed.toARGB32(),
         kEmojiPrimaries[0].argb,
+      );
+
+      // R1.1：选择器使用完整目录（71 项）的下标，第 17 项之后也必须生效。
+      final int strawberryIndex = kEmojiPrimaryOptions.indexWhere(
+        (EmojiPrimaryOption option) => option.emoji == '🍓',
+      );
+      expect(strawberryIndex, greaterThan(kEmojiPrimaries.length - 1));
+      final AppearanceSettings strawberry = base.copyWith(
+        useEmojiAsPrimaryColor: true,
+        selectedEmojiIndex: strawberryIndex,
+        primaryColor: 0xFF111111,
+      );
+      expect(
+        resolveAppearanceColoring(strawberry).seed.toARGB32(),
+        kEmojiPrimaryOptions[strawberryIndex].argb,
       );
 
       final AppearanceSettings bg = base.copyWith(

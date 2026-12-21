@@ -41,10 +41,11 @@
 ### 2.3 Emoji 主色
 
 - `kEmojiPrimaryOptions` 中每项 `EmojiPrimaryOption(emoji, argb, category)`；`EmojiPrimaryCategory` 分组（fruit / food / nature / animal / symbol）。
-- `showEmojiPrimaryPicker` 返回 `int?`（ARGB），null = 取消；选中后：
+- `showEmojiPrimaryPicker(BuildContext context, {required int selectedIndex})` 返回 `Future<int?>`：选中项在 `kEmojiPrimaryOptions` 里的下标，null = 取消；选中后：
   - 主题中心「使用 Emoji 作为主色」行显示当前 Emoji；
   - `resolveAppearanceScheme` 种子优先级：emoji > 背景取色 > 图片取色 > tuple > primaryColor > 强调色 > 默认；
   - 关闭 Emoji 开关回退到配色方案（`itb_customization_r1_test` 断言）。
+- 2026-12-21 修复：`lib/theme/appearance_scheme.dart` 的 `resolveAppearanceColoring` 原按 `kEmojiPrimaries`（16 项）查下标，导致选择第 17 项之后（如 🍓）静默不生效；现改按 `kEmojiPrimaryOptions`（71 项）下标取 `argb`，`itb_customization_r1_test` 补 🍓 用例。
 
 ### 2.4 CapsuleSegmented（胶囊统一）
 

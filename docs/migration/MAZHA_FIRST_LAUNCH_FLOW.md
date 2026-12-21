@@ -140,3 +140,12 @@ try {
 - 空输入/无效订阅留页且不污染订阅列表：**PASS**
 - 老用户（已存 urls / 已有 config sites / 本地站源）不重走引导：**PASS**
 - 真机走查（全新安装清除数据后的首次启动）：见 `docs/evidence/r1_1/device_acceptance.txt`
+
+## 10. 参考来源审计（sameerasw）与真机补充（2026-12-21 晚）
+
+- **参考对象核对**：抓取 `https://github.com/sameerasw?tab=repositories`（经 `r.jina.ai`）得到公开仓库清单（essentials、Overcast、Balance、essentials-configs、MeDrop、Daily 等约 30 个），未发现名为「Get Started / 开始使用」的独立仓库或页面；抓取 `https://sameerasw.com` 亦未检出独立「开始使用」入口（仅有更新日志式文案）。结论：本页按用户描述与 MAZHA 既有订阅流程实现，不复刻某个具体页面；审计结论为「未检索到可引用的独立参考资源」，如实记录，不计为功能缺口。来源：`https://github.com/sameerasw`、`https://sameerasw.com`。
+- **真机补充**（Fold6 内屏 1856×2160 px = 707.0×822.9 dp，420dpi）：
+  - `20_returning_user_relaunch.png`：老用户（已有订阅）强制停止后重开 → 直接进主界面（无 `StartView`、dock 出现）。
+  - `28_empty_sources_back_to_start.png`：订阅管理删除全部订阅 → 返回后重新显示 `StartView`（无 dock）。
+  - `29_readd_after_empty_start.png`：在空源引导重新输入有效订阅 → 约 20s 后再次进入主界面。
+- 口径：上述三项 **PASS**。

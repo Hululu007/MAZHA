@@ -3,6 +3,7 @@ import 'package:m3_catvod/theme/color_scheme.dart';
 import 'package:m3_catvod/theme/color_tuple.dart';
 import 'package:m3_catvod/theme/customization_tokens.dart';
 import 'package:m3_catvod/theme/theme_style.dart';
+import 'package:m3_catvod/ui/widgets/emoji_catalog.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 主题种子来源解析结果（seed + 可选六槽 tuple）。
@@ -23,9 +24,11 @@ AppearanceColoring resolveAppearanceColoring(
 }) {
   if (settings.useEmojiAsPrimaryColor) {
     final int? index = settings.selectedEmojiIndex;
-    if (index != null && index >= 0 && index < kEmojiPrimaries.length) {
+    // R1.1：选择器返回的是完整目录（kEmojiPrimaryOptions，71 项）的下标，
+    // 只查兼容的 kEmojiPrimaries（16 项）会让第 17 项之后的 emoji 静默失效。
+    if (index != null && index >= 0 && index < kEmojiPrimaryOptions.length) {
       return AppearanceColoring(
-        seed: Color(kEmojiPrimaries[index].argb),
+        seed: Color(kEmojiPrimaryOptions[index].argb),
       );
     }
   }

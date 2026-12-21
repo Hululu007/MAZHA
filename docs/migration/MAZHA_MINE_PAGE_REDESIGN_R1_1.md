@@ -205,6 +205,17 @@
 - 大卡整卡点击 → 订阅管理 `SubscriptionView`：**PASS**（`r1_1_mine_redesign_test` 断言 `find.byType(SubscriptionView)` + 真机 `12_subscription_view.png`）
 - 原有功能入口全部保留并保持既有导航（外观/网盘/直播/数据与同步/订阅源/语言/播放设置/站源运行时诊断/影视资料来源/关于 MAZHA/TMDB 诊断行）：**PASS**
 - 液态流动背景融入整页、遵循 reduce motion / TickerMode / 生命周期：**PASS**
-- 浅色/深色/AMOLED/动态色/Emoji 主色适配：**PASS**（组件测试 + 真机截图）
+- 浅色/深色/AMOLED/动态色/Emoji 主色适配：**PASS**（组件测试 + 真机截图；Emoji 种子按下标读取 `kEmojiPrimaryOptions` 的修复见 `MAZHA_R1_1_UI_REORGANIZATION.md`「交付补录 2」，真机 `25`–`27` 显示草莓粉主色生效）
 - 真机自查修复浮动 dock 遮挡（`DockTrailingInset`）：**PASS**（修复前后截图对照）
 - 参考图逐像素对比：**NOT TESTED**（原图像素级 diff 未做；结构、比例与色阶以组件测试与真机截图核对）
+
+## 6. 补充证据（2026-12-21 晚）
+
+- `docs/evidence/r1_1/20_returning_user_relaunch.png`：老用户冷重启直接进主界面（无首启引导）。
+- `21_theme_dynamic_color.png`：主题中心「系统动态取色」开启状态（Fold6 强调色与 Material You 同源，开关前后色调相近属预期）。
+- `22_emoji_picker.png`：Emoji 主色选择器（搜索 / 分类 / 网格）。
+- `23_theme_emoji_primary.png`、`24_theme_emoji_applied.png`：修复前选 🍓 后主色未变（下标 bug 现场，保留作对照）。
+- `25_emoji_after_fix_home.png`、`26_emoji_after_fix_home2.png`、`27_mine_emoji_theme.png`：修复重装后首页与 Mine 页主色变为草莓粉。
+- `28_empty_sources_back_to_start.png`：删除全部订阅后返回触发 StartView。
+- `29_readd_after_empty_start.png`：空源引导重新添加有效订阅后进入主界面。
+- `30_font_menu.png`、`31_text_size_slider.png`：字体弹出菜单与文字大小 AppSlider（100%→125%）。
