@@ -178,4 +178,10 @@
 
 - APK：`flutter build apk --release --build-number 2490 --dart-define=MAZHA_HLS_PROBE=true --no-pub`；产物 `build/app/outputs/flutter-apk/app-release.apk`，41,119,168 B，构建 2026-12-21 20:03:13，SHA-256 `B00C20CFB91AE245DCE113A6CD54D83564F2305419C4556F2BFF3908C091D388`；versionCode 2490 / versionName 0.1.0 / minSdk 24 / targetSdk 37。
 - Fold6 真机验收：见 `docs/evidence/r1_1/device_acceptance.txt`（内屏 1856×2160 px = 707.0×822.9 dp，device_state=3 OPENED；外屏 968×2376 px = 368.8×905.1 dp，device_state=0 CLOSED 经 DeviceStateManager 切换；内屏横屏 2160×1856 px = 822.9×707.0 dp；内屏 cutout top 82px≈31.2dp，外屏 top 88px≈33.5dp；截图 19 张 + 录屏 1 段；验收项 A–M 全部 PASS）。
-- 提交与推送：`<提交 SHA 回填见文末>`。
+- 提交与推送（2026-12-21）：
+  - 提交前 `verify_p9.ps1`：`files=27 same=24 diff=3`（DIFF：MainActivity.kt / ref_player_stage.dart / player_stage.dart，均为既有 P9 WIP）、`worktreeStatusLines=52`（= 23 P9 基线 + 29 R1.1 文件）、`aheadBehind=0 0`、`head=0fb2dc04ef6163f8e200240c493c948a459530dd`。
+  - 提交 `3c41480`（`3c414805b59ecb8b542825f1f867a6644f9f9145`）：`feat(ui): R1.1 主题中心单页化、Mine 页重设计与首次启动「开始使用」`（49 文件，+5147/-1939；逐文件 `git add --`，未用 `-A`/`.`）。
+  - 推送：`git push origin main` → `0fb2dc0..3c41480  main -> main`。
+  - 三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `3c414805b59ecb8b542825f1f867a6644f9f9145`。
+  - 推送后 `verify_p9.ps1`：`files=27 same=24 diff=3`、`worktreeStatusLines=23`（只剩 P9 WIP）、`aheadBehind 0 0`、`head=3c414805b59ecb8b542825f1f867a6644f9f9145`。
+  - 本段回填提交：`docs(r1.1): 回填 R1.1 交付补录与提交 SHA`（见 `git log --oneline -3`；回填后 HEAD 为该 docs 提交）。
