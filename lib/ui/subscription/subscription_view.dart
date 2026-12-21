@@ -114,7 +114,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     try {
       // 先落盘再让 provider 解析：解析逻辑只有一份，避免两套代码走岔。
       await ref.read(subscriptionListProvider.notifier).add(input);
-      await ref.read(activeSourceProvider.notifier).reloadCurrent();
+      // R1.1 修复：空订阅起手时 current 里还没有 URL，reloadCurrent() 会直接
+      // 空转；显式 switchTo(input) 才能解析刚加入的地址。
+      await ref.read(activeSourceProvider.notifier).switchTo(input);
       final parsed = await ref.read(parsedConfigProvider.future);
       if (!mounted) {
         return;

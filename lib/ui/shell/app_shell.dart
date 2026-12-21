@@ -7,23 +7,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
+import 'package:m3_catvod/providers/catvod_providers.dart';
+import 'package:m3_catvod/providers/single_file_sources.dart';
+import 'package:m3_catvod/providers/start_flow_providers.dart';
+import 'package:m3_catvod/providers/subscription_providers.dart';
 import 'package:m3_catvod/ui/animated_visibility.dart';
 import 'package:m3_catvod/ui/context.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/history/history_view.dart';
+import 'package:m3_catvod/ui/onboarding/start_view.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
 import 'package:m3_catvod/ui/home/home_view.dart';
 import 'package:m3_catvod/ui/discover/discover_view.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph.dart';
-import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/widgets/expressive_shapes.dart';
 import 'package:m3_catvod/ui/expressive/expressive_shape.dart';
 import 'package:m3_catvod/ui/inherited.dart';
 import 'package:m3_catvod/ui/mine/mine_view.dart';
 import 'package:m3_catvod/ui/navigation_dock.dart';
 import 'package:m3_catvod/ui/search/search_view.dart';
-import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/ui/shell/source_sheet.dart';
 import 'package:m3_catvod/ui/surface.dart';
 
@@ -176,6 +179,33 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
+    // R1.1 首次启动「开始使用」：没有任何订阅、也没有可用站点配置时先走引导。
+    // 老用户（已保存订阅地址或已有站点配置）直接进主界面；解析进行中
+    // （startFlow.busy）留在引导页，等校验出有效站点才放行。
+    final bool startBusy = ref.watch(
+      startFlowProvider.select((state) => state.busy),
+    );
+    final bool hasSubscriptionUrls = ref.watch(
+      subscriptionListProvider.select((state) => state.urls.isNotEmpty),
+    );
+    final subscriptionAsync = ref.watch(subscriptionProvider);
+    final bool hasConfigSites =
+        subscriptionAsync.value?.sites.isNotEmpty ?? false;
+    final bool hasLocalSites = ref.watch(
+      singleFileSitesProvider.select((sites) => sites.isNotEmpty),
+    );
+    if (startBusy) {
+      return const StartView();
+    }
+    if (!hasSubscriptionUrls && !hasConfigSites && !hasLocalSites) {
+      // 冷启动时订阅配置还在解析：先不显示引导页，等结果落定再判定，
+      // 避免老用户在首帧闪一下「开始使用」。
+      if (subscriptionAsync.isLoading) {
+        return const SizedBox.shrink();
+      }
+      return const StartView();
+    }
+
     final colorScheme = context.colorScheme;
     final index = ref.watch(shellProvider.select((state) => state.index));
 

@@ -71,6 +71,24 @@ const Map<String, Map<String, String>> kAppearanceR1Strings =
     'ko': '확장',
     'ru': 'Расширенный',
   },
+  'itb.iconShape': <String, String>{
+    'zh': '图标形状',
+    'en': 'Icon shape',
+    'es': 'Forma de icono',
+    'fr': 'Forme des icônes',
+    'ja': 'アイコンの形',
+    'ko': '아이콘 모양',
+    'ru': 'Форма значков',
+  },
+  'itb.iconShapeSubtitle': <String, String>{
+    'zh': '快捷入口与设置图标的容器形状',
+    'en': 'Container shape for shortcut tiles and setting icons',
+    'es': 'Forma del contenedor para accesos directos e iconos de ajustes',
+    'fr': 'Forme du conteneur des raccourcis et des icônes de réglages',
+    'ja': 'ショートカットと設定アイコンのコンテナ形状',
+    'ko': '바로가기 타일과 설정 아이콘의 컨테이너 모양',
+    'ru': 'Форма контейнера для плиток и значков настроек',
+  },
 };
 
 /// 按当前 [AppStrings.language] 取本阶段新增文案。

@@ -16,7 +16,6 @@ import 'package:m3_catvod/theme/dynamic_accent.dart';
 import 'package:m3_catvod/theme/theme_style.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/theme/theme_center_view.dart';
-import 'package:m3_catvod/ui/theme/theme_customization_view.dart';
 import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:material_ui/material_ui.dart' show DynamicSchemeVariant;
@@ -46,6 +45,9 @@ class _ThemeHost extends ConsumerWidget {
   }
 }
 
+String _hexOfInt(int argb) =>
+    '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
 double _relativeLuminance(mui.Color c) {
   double channel(double v) =>
       v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) * (v + 0.055) * (v + 0.055);
@@ -64,7 +66,7 @@ Future<void> _pumpCustomization(WidgetTester tester, ProviderContainer c) async 
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: c,
-      child: const _ThemeHost(child: ThemeCustomizationView()),
+      child: const _ThemeHost(child: ThemeCenterView()),
     ),
   );
   await tester.pump();
@@ -712,7 +714,7 @@ void main() {
     });
   });
 
-  group('自定义外观页（ThemeCustomizationView）', () {
+  group('外观中心单页（R1.1 单页化承载 R1 自定义能力）', () {
     setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
     testWidgets('全部功能区可交互并写入唯一状态源，主题库可保存', (tester) async {
@@ -728,23 +730,30 @@ void main() {
       await c.read(appearanceProvider.notifier).load();
       await _pumpCustomization(tester, c);
 
-      expect(find.byType(ThemeCustomizationView), findsOneWidget);
+      expect(find.byType(ThemeCenterView), findsOneWidget);
       expect(find.text('配色方案'), findsOneWidget);
 
-      final Finder expressive = find.byKey(const mui.ValueKey<String>('itb-color-style-expressive'));
-      await _scrollTo(tester, expressive);
-      await tester.tap(expressive);
-      await tester.pump(const Duration(milliseconds: 60));
+      // 配色方案：FlClash 风格弹出选择菜单（点击设置项 → 菜单 → 立即生效 → 自动关闭）
+      final Finder styleTile =
+          find.byKey(const mui.ValueKey<String>('itb-color-style-tile'));
+      await _scrollTo(tester, styleTile);
+      await tester.tap(styleTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('表现力').last);
+      await tester.pumpAndSettle();
       expect(c.read(appearanceProvider).colorStyle, ColorStyle.expressive);
 
-      final Finder tuple8 = find.byKey(const mui.ValueKey<String>('itb-tuple-default-8'));
-      await _scrollTo(tester, tuple8);
-      await tester.tap(tuple8);
+      // 配色元组：Simple Variants 横向选择器（直接点按即写入 colorTuple）
+      final Finder tuple1 = find.byKey(
+        mui.ValueKey<String>('color-swatch-${_hexOfInt(kDefaultColorTuples[1].primary)}'),
+      );
+      await _scrollTo(tester, tuple1);
+      await tester.tap(tuple1);
       await tester.pump(const Duration(milliseconds: 60));
-      expect(c.read(appearanceProvider).colorTuple, kDefaultColorTuples[8]);
+      expect(c.read(appearanceProvider).colorTuple, kDefaultColorTuples[1]);
 
       // 系统动态取色开关（同一 Row 里的 Switch）——按页面文档顺序下滑，不回滚
-      final Finder dynTitle = find.text('系统动态取色（Material You）');
+      final Finder dynTitle = find.text('系统动态取色');
       await _scrollTo(tester, dynTitle);
       final Finder dynRow = find.ancestor(of: dynTitle, matching: find.byType(mui.Row)).first;
       await tester.tap(find.descendant(of: dynRow, matching: find.byType(mui.Switch)));
@@ -777,13 +786,17 @@ void main() {
       final List<SavedAppTheme> saved = c.read(appearanceProvider).savedThemes;
       expect(saved.length, 1);
       expect(saved.first.name, '夜色');
+      await _scrollTo(
+        tester,
+        find.byKey(mui.ValueKey<String>('itb-saved-theme-${saved.first.id}')),
+      );
       expect(
         find.byKey(mui.ValueKey<String>('itb-saved-theme-${saved.first.id}')),
         findsOneWidget,
       );
     });
 
-    testWidgets('外观页的三段 AMOLED 与「自定义外观」入口', (tester) async {
+    testWidgets('外观中心直接承载 AMOLED 三档，不再有自定义外观二级页入口', (tester) async {
       tester.view.physicalSize = const mui.Size(420, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -803,14 +816,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
 
-      // 入口进入自定义页（入口在页面顶部，先于下方区块访问）
-      final Finder entry = find.text('打开自定义外观');
-      await _scrollTo(tester, entry);
-      await tester.tap(entry);
-      await tester.pumpAndSettle();
-      expect(find.byType(ThemeCustomizationView), findsOneWidget);
-      await tester.tap(find.byTooltip('返回'));
-      await tester.pumpAndSettle();
+      // 二级入口已取消
+      expect(find.text('打开自定义外观'), findsNothing);
+      expect(File('lib/ui/theme/theme_customization_view.dart').existsSync(), isFalse);
 
       // AMOLED 三档（限定在 AMOLED 分段控件内，避免命中液态玻璃的「关闭」）
       final Finder amoledSeg =
@@ -845,22 +853,29 @@ void main() {
       expect(app, contains('PosterPalette.monetSeed'));
     });
 
-    test('app_frame 接入背景层；Mine 接入主屏标题；外观页接入口', () {
+    test('app_frame 接入背景层；Mine 接入主屏标题；外观中心单页承载全部分组', () {
       final String frame = read('lib/app_frame.dart');
       expect(frame, contains('AppBackgroundLayer('));
       expect(frame, contains('appearance.appBackground'));
       final String mine = read('lib/ui/mine/mine_view.dart');
       expect(mine, contains('mainScreenTitle'));
       final String center = read('lib/ui/theme/theme_center_view.dart');
-      expect(center, contains('ThemeCustomizationView'));
-      expect(center, contains('setAmoledLevel'));
+      expect(center, isNot(contains('ThemeCustomizationView')));
+      expect(center, contains('ThemePaletteSection('));
+      expect(center, contains('ThemeColorSourcesSection('));
+      expect(center, contains('ThemeBackgroundSection('));
+      final String sections = read('lib/ui/theme/theme_center_sections.dart');
+      expect(sections, contains('setAmoledLevel'));
+      expect(sections, contains('showChoiceMenu<ColorStyle>'));
+      expect(sections, contains('AppColorSelectionRow('));
     });
 
-    test('自定义页覆盖全部 ImageToolbox 自定义能力', () {
-      final String view = read('lib/ui/theme/theme_customization_view.dart');
+    test('外观中心覆盖全部 ImageToolbox 自定义能力', () {
+      final String view = read('lib/ui/theme/theme_center_view.dart') +
+          read('lib/ui/theme/theme_center_sections.dart');
       for (final String token in <String>[
         'ColorBlindType',
-        'kEmojiPrimaries',
+        'kEmojiPrimaryOptions',
         'kDefaultColorTuples',
         'AppBackgroundSettings',
         'AppIconShape',

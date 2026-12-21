@@ -5,6 +5,7 @@ import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/typography.dart';
+import 'package:m3_catvod/ui/widgets/app_slider.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 页面转场（R4.3，BunPod 对齐）：只覆盖 Android，用 FadeForwards（与 BunPod
@@ -52,6 +53,7 @@ ThemeData buildAppTheme({
     actionIconTheme: _actionIconTheme,
     colorScheme: colorScheme,
     fontFamily: fontFamily,
+    sliderTheme: appSliderTheme(colorScheme),
     extensions: [
       if (brightness == Brightness.dark) ElevatedColorScheme(colorScheme.elevated),
     ],

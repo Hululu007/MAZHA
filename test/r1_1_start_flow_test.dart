@@ -1,0 +1,189 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:m3_catvod/catvod/catvod_models.dart';
+import 'package:m3_catvod/catvod/catvod_repository.dart';
+import 'package:m3_catvod/config/tvbox_config.dart';
+import 'package:m3_catvod/providers/app_providers.dart';
+import 'package:m3_catvod/providers/catvod_providers.dart';
+import 'package:m3_catvod/providers/subscription_providers.dart';
+import 'package:m3_catvod/theme/dynamic_accent.dart';
+import 'package:m3_catvod/theme/theme_style.dart';
+import 'package:m3_catvod/ui/navigation_dock.dart';
+import 'package:m3_catvod/ui/onboarding/start_view.dart';
+import 'package:m3_catvod/ui/shell/app_shell.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// R1.1 首次启动「开始使用」流程。
+///
+/// 门禁口径：没有任何订阅地址、没有可用站点配置、也没有本地单文件站源时
+/// 显示 [StartView]；老用户（已保存订阅或已有站点配置）直接进主界面。
+/// 引导页走真实流程：落盘 → switchTo 解析 → parsedConfigProvider 校验；
+/// 只有解析出至少一个站点才放行，失败留在页内并撤销刚添加的地址。
+class _GlassOffAppearance extends AppearanceNotifier {
+  @override
+  AppearanceSettings build() =>
+      const AppearanceSettings(liquidGlassMode: LiquidGlassMode.none);
+}
+
+const TvBoxSite _site = TvBoxSite(
+  key: 's1',
+  name: '示例源',
+  type: 3,
+  api: 's1',
+  searchable: 1,
+);
+const TvBoxConfig _config = TvBoxConfig(sites: <TvBoxSite>[_site]);
+
+class _FakeRepo extends CatVodRepository {
+  _FakeRepo({this.error});
+
+  final Object? error;
+  final List<String> parsedUrls = <String>[];
+
+  @override
+  Future<ParsedConfig> parse(String input) async {
+    parsedUrls.add(input);
+    if (error != null) {
+      throw error!;
+    }
+    return ParsedConfig(config: _config, sourceUrl: input, elapsedMs: 5);
+  }
+
+  @override
+  Future<int> applyConfig(TvBoxConfig config) async => config.sites.length;
+}
+
+List<Override> _baseOverrides(_FakeRepo repo) => <Override>[
+  appearanceProvider.overrideWith(_GlassOffAppearance.new),
+  systemAccentProvider.overrideWith((Ref ref) async => null),
+  catVodRepositoryProvider.overrideWithValue(repo),
+  homeContentProvider.overrideWith(
+    (Ref ref, String siteKey) async => const HomeContent(
+      categories: <VodCategory>[VodCategory(typeId: '1', typeName: '电影')],
+      list: <Vod>[],
+    ),
+  ),
+  categoryProvider.overrideWith(
+    (Ref ref, query) async => const CategoryContent(
+      page: 1,
+      pageCount: 1,
+      limit: 0,
+      total: 0,
+      list: <Vod>[],
+    ),
+  ),
+];
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  Future<ProviderContainer> pumpShell(
+    WidgetTester tester,
+    _FakeRepo repo, {
+    Map<String, Object> prefs = const <String, Object>{},
+    Size size = const Size(390, 1000),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(prefs);
+    final ProviderContainer container = ProviderContainer(
+      overrides: _baseOverrides(repo),
+    );
+    addTearDown(container.dispose);
+    await container.read(subscriptionListProvider.notifier).load();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: <Locale>[Locale('zh'), Locale('en')],
+          home: AppShell(),
+        ),
+      ),
+    );
+    for (int i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    return container;
+  }
+
+  testWidgets('全新用户（无订阅、无站点）先看到「开始使用」，不显示导航栏', (tester) async {
+    final _FakeRepo repo = _FakeRepo();
+    final ProviderContainer container = await pumpShell(tester, repo);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StartView), findsOneWidget);
+    expect(find.text('开始使用'), findsOneWidget);
+    expect(find.text('添加并开始'), findsOneWidget);
+    expect(find.byType(NavigationDock), findsNothing);
+    // 还没提交任何东西，不应触发解析。
+    expect(repo.parsedUrls, isEmpty);
+    expect(container.read(subscriptionListProvider).urls, isEmpty);
+  });
+
+  testWidgets('空输入点「添加并开始」给出提示，不触发解析', (tester) async {
+    final _FakeRepo repo = _FakeRepo();
+    await pumpShell(tester, repo);
+    await tester.tap(find.text('添加并开始'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('先填一个订阅地址'), findsOneWidget);
+    expect(find.byType(StartView), findsOneWidget);
+    expect(repo.parsedUrls, isEmpty);
+  });
+
+  testWidgets('无效订阅：留在引导页并提示，订阅地址被撤销', (tester) async {
+    final _FakeRepo repo = _FakeRepo(error: StateError('bad subscription'));
+    final ProviderContainer container = await pumpShell(tester, repo);
+    const String url = 'https://bad.test/tvbox.json';
+    await tester.enterText(find.byType(TextField), url);
+    await tester.tap(find.text('添加并开始'));
+    for (int i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StartView), findsOneWidget);
+    expect(find.byType(NavigationDock), findsNothing);
+    expect(repo.parsedUrls, contains(url));
+    expect(find.text('没有解析到可用内容，请检查订阅地址'), findsOneWidget);
+    expect(container.read(subscriptionListProvider).urls, isEmpty);
+  });
+
+  testWidgets('有效订阅：解析出站点后自动进入主界面，地址留在订阅列表', (tester) async {
+    final _FakeRepo repo = _FakeRepo();
+    final ProviderContainer container = await pumpShell(tester, repo);
+    const String url = 'https://good.test/tvbox.json';
+    await tester.enterText(find.byType(TextField), url);
+    await tester.tap(find.text('添加并开始'));
+    for (int i = 0; i < 16; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(repo.parsedUrls, contains(url));
+    expect(find.byType(StartView), findsNothing);
+    expect(find.byType(NavigationDock), findsOneWidget);
+    expect(container.read(subscriptionListProvider).urls, contains(url));
+    expect(container.read(activeSourceProvider).value?.ready, isTrue);
+    // AppShell 成功进入时切回首页 tab。
+    expect(container.read(shellProvider).index, kHomeTabIndex);
+  });
+
+  testWidgets('老用户（已保存订阅地址）直接进主界面，不显示引导页', (tester) async {
+    final _FakeRepo repo = _FakeRepo();
+    await pumpShell(
+      tester,
+      repo,
+      prefs: <String, Object>{
+        'subscription_urls': <String>['https://old.test/tvbox.json'],
+      },
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StartView), findsNothing);
+    expect(find.byType(NavigationDock), findsOneWidget);
+  });
+}

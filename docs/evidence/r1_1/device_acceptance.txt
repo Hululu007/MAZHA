@@ -1,0 +1,147 @@
+MAZHA-R1.1 真机验收记录（Mine 重设计 / 主题中心单页 / 首次启动「开始使用」）
+=====================================================================
+日期：2026-12-21
+设备：Samsung Galaxy Z Fold6（SM-W9025），Android 15（API 35），arm64-v8a，
+      serial=RFCX61NMQQM，密度 420dpi（2.625x）
+      内屏：1856×2160 px = 707.0×822.9 dp（展开态 device_state=3 OPENED）
+            cutout（udcCutout）top=82px≈31.2dp；initCutout=null
+      外屏：968×2376 px = 368.8×905.1 dp（折叠态 device_state=0 CLOSED，
+            系统 DeviceStateManager 切换，非人工物理合盖）
+            initCutout top=88px≈33.5dp
+      内屏横屏：2160×1856 px = 822.9×707.0 dp
+            （settings put system accelerometer_rotation 0 + user_rotation 1；
+             验收后已恢复 accelerometer_rotation 1 + user_rotation 0）
+APK：build-number 2490（release），大小 41,119,168 B，构建时间 2026-12-21 20:03:13
+      SHA-256 B00C20CFB91AE245DCE113A6CD54D83564F2305419C4556F2BFF3908C091D388
+      versionCode=2490 / versionName=0.1.0 / minSdk 24 / targetSdk 37
+构建：flutter build apk --release --build-number 2490 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+      （Gradle 约 201.5s，唯一 stderr 为 Kotlin Gradle Plugin 未来版本警告）
+      01–03 截图采自「DockTrailingInset 修复前」的首轮 2490 构建（同一 versionCode，
+      该轮产物已被最终构建覆盖，未单独记录哈希）；04–19 与录屏采自最终构建。
+安装：adb install -r → Success
+测试：flutter test --no-pub <12 个相关测试文件> → +164: All tests passed!
+      ├─ test/r1_1_mine_redesign_test.dart（8 例，新）
+      ├─ test/r1_1_start_flow_test.dart（5 例，新）
+      ├─ test/itb_customization_r1_test.dart（24 例）
+      ├─ test/p5_vod_explore_r4_2_test.dart / test/p5_vod_explore_r4_3_test.dart
+      ├─ test/p11_mine_hero_metrics_test.dart
+      ├─ test/l10n_coverage_test.dart
+      ├─ test/p9_page_migration_test.dart
+      ├─ test/p3_5_guard_self_test.dart
+      ├─ test/p3_shell_keepalive_test.dart / test/app_smoke_test.dart
+      └─ test/p9_1_typography_and_about_test.dart
+      全量 flutter test --no-pub 的 29 条 [E] 为既有环境问题：quickjs_c_bridge.dll 缺失
+      （p4_host_dsl 10 / p4_js_category_filters 2 / p4_js_http_replay 9 / p4_js_site_client 8）。
+静态分析：flutter analyze --no-pub lib → 385 issues（全部为存量 warning/info，无本次新增）
+      本次 R1.1 修改/新增文件定向 analyze → 仅 HEAD 既有
+      `warning - The value of the field '_glyphs' isn't used ... app_shell.dart:483:28`
+刷新率采样：adb shell dumpsys display 显示内屏默认 mode Id 1（1856×2160，peakRefreshRate
+      96Hz；另有 120Hz mode 0）；未单独做滚动帧率/掉帧采样。
+主题：验收前段浅色（默认彩虹方案）；随后在主题中心切到「深色 + AMOLED 标准」；
+      首次启动段为 `adb shell pm clear com.m3catvod` 清数据后的全新状态（默认浅色）。
+
+验收项与结果
+---------------------------------------------------------------------
+A Mine 页浅色（顶部渐变 hero / 深色大状态卡 / 双行信息卡 / 三快捷卡 / 运行概览）
+  PASS：06_mine_light_done.png（连通率 100% 已成）、05_mine_light_after_fix.png
+  （探测中显示「检测中」）。大状态卡显示「订阅源 2 / 连通率」，数字 64 号；
+  三张快捷卡（外观 / 网盘 / 直播）等宽等高；「当前点播源」= 片单｜<Fix夸父AI瓜子看球>
+  原样不截断；运行概览三列（1561 ms 解析耗时 / 2 条 订阅地址 / 已就绪 内核）。
+  （02_mine_light.png、03_mine_after_wait.png 为 DockTrailingInset 修复前版本，
+  可见卡片右端被浮动竖 dock 压住；修复后见 05/06。）
+
+B 大状态卡整卡 → 订阅管理
+  PASS：12_subscription_view.png（从 Mine 页点大卡进入「订阅源」页，
+  已保存的源 2 条：cdns.jsdelivr.net/gh/liu673cn/box@main/m.json 与
+  www.饭太硬.cc/tv（当前使用），底部有单文件站源区域）。
+
+C 主题中心单页化（Section 顺序、预览、配色方案、色组、模式、AMOLED、对比度）
+  PASS：07_theme_center.png（单页从上到下：实时预览 → 主题与配色卡
+  「配色方案 / 配色元组 / 主题模式 / 纯黑模式（AMOLED）/ 对比度」）。
+
+D FlClash 式配色方案弹出菜单
+  PASS：08_theme_palette_menu.png（锚定在「配色方案」行的弹出菜单：柔和色调、
+  中性、鲜明、表现力、彩虹✓、果昔、单色、高保真、内容）。
+
+E 深色 + AMOLED 标准主题中心与 Mine 页
+  PASS：09_theme_dark_amoled.png（主题模式胶囊选「深色」，AMOLED 胶囊选「标准」，
+  标题「深色 · 彩虹」）；10_mine_dark_amoled.png（Mine 深色 AMOLED：
+  hero 渐变保留、深色大卡、100% 连通率、三快捷卡、运行概览）；
+  11_mine_dark_scrolled.png（下滚后：运行概览 / 库分组「数据与同步」「订阅源」/
+  偏好分组「语言 / 播放设置 / 站源运行时诊断 / 影视资料来源 / 关于 MAZHA」）。
+
+F 内屏横屏
+  PASS：13_mine_landscape.png（2160×1856，Mine 页面重排为宽版布局：三快捷卡
+  横向铺满、运行概览三列并排、库/偏好入口全可见，无遮挡）。
+
+G 外屏（折叠态）
+  PASS：15_mine_outer_top.png（968×2376，顶部渐变 hero、深色大状态卡、
+  当前点播源/运行状态、三快捷卡、运行概览）；14_mine_outer.png（外屏下滚后
+  库/偏好入口 + 底部横向 dock）。
+
+H 液态流动背景录屏
+  PASS（录屏）：r11_mine_liquid.mp4（6s，screenrecord --size 928x1080
+  --bit-rate 4000000；同一设备 Mine 页静置，液态渐变在 hero/背景持续流动；
+  未逐帧分析，静态截图 + mp4 人工复核）。
+
+I 首次启动「开始使用」：全新安装（pm clear 清数据）
+  PASS：16_first_launch_start.png（StartView：渐变 hero「开始使用 / 添加一个可用的订阅源，
+  马上开始观影」+ 订阅地址输入卡 + 粘贴 + 「添加并开始」+ 隐私说明；无 dock、无主界面）。
+
+J 首次启动：空输入
+  PASS：17_first_launch_empty.png（点「添加并开始」→ 红字「先填一个订阅地址」，
+  留在引导页，不发起解析）。
+
+K 首次启动：无效订阅地址（https://invalid.invalid/none.json）
+  PASS：18_first_launch_invalid.png（等待后红字「没有解析到可用内容，请检查订阅地址」，
+  仍在引导页无 dock；订阅列表被 forgetSource 撤销，无残留）。
+
+L 首次启动：有效订阅地址（清数据后输入 jsdelivr 订阅地址）
+  PASS：19_first_launch_success.png（约 20s 后自动进入主界面，出现首页与
+  当前点播源「豆瓣｜热播」的首页内容；dock 出现，StartView 消失）。
+  说明：该轮输入的是 https://cdn.jsdelivr.net/gh/liu673cn/box@main/m.json，
+  解析出的首个站源为「豆瓣｜热播」——已验证「有效订阅 → 进入主界面」放行逻辑。
+
+M Dock 避让修复（DockTrailingInset）
+  PASS：对照 02/03（修复前，卡片右端被竖 dock 遮挡）与 05/06（修复后，信息卡值、
+  第三张快捷卡、运行概览三列均完整可见）；新增 lib/ui/widgets/dock_trailing_inset.dart，
+  仅在 Mine 页三处右侧贴边内容包一层，gutter=0 时原样返回。
+
+限制与说明（如实记录）
+  1. 外屏为 DeviceStateManager（cmd device_state state 0/3）切换，非人工物理合盖。
+  2. 重启/切屏时 uiautomator dump 偶发返回隐藏 WebView 噪声节点，本轮以 adb
+     screencap 截图为准，未以 dump 节点坐标断言点击结果。
+  3. 真机输入框需要先点 (900,780) 聚焦并弹出输入法，input text 才生效；
+     `input keyevent 4` 收键盘后再点 (925,1122) 提交。
+  4. 连通率为真实 HTTP GET（Dio，6s 超时）探测两条订阅地址；首次截图
+     （05）抓拍时仍在「检测中」，8s 后（06）完成显示 100%。探针较慢/被墙时
+     停留在「未检测」，不默认 100%（单测覆盖）。
+  5. 液态背景录屏未做逐帧分析；静态截图只能验证配色与布局，不能替代动效验收。
+  6. 首次启动成功截图中当前点播源与清数据前不同（此前为「片单｜<Fix夸父AI瓜子看球>」），
+     原因是清数据后重新添加订阅，站源为解析链给出的首个可用站点，属预期。
+  7. 本记录中的「浅色 / 深色 / AMOLED」截图在主题中心通过 UI 切换；
+     AMOLED 仅验收「标准」档（扩展档由单测覆盖，未在真机单独截图）。
+  8. 横屏仅验收 Mine 页；首页/分类/搜索在横屏下的回归属既有验收范围之外。
+
+证据文件清单（docs/evidence/r1_1/）
+  01_launch.png                修复前构建：启动后首页（浅色）
+  02_mine_light.png            修复前构建：Mine 页（Dock 遮挡问题现场）
+  03_mine_after_wait.png       修复前构建：Mine 页等待后（连通率 100%）
+  04_after_fix_launch.png      最终构建：首页浅色
+  05_mine_light_after_fix.png  最终构建：Mine 浅色（「检测中」）
+  06_mine_light_done.png       最终构建：Mine 浅色（100%）
+  07_theme_center.png          最终构建：主题中心单页
+  08_theme_palette_menu.png    最终构建：配色方案弹出菜单
+  09_theme_dark_amoled.png     最终构建：深色 + AMOLED 标准（主题中心）
+  10_mine_dark_amoled.png      最终构建：Mine 深色 AMOLED
+  11_mine_dark_scrolled.png    最终构建：Mine 深色下滚（库/偏好入口）
+  12_subscription_view.png     最终构建：订阅管理页
+  13_mine_landscape.png        最终构建：内屏横屏 Mine
+  14_mine_outer.png            最终构建：外屏下滚
+  15_mine_outer_top.png        最终构建：外屏顶部
+  16_first_launch_start.png    最终构建：首启引导页（清数据后）
+  17_first_launch_empty.png    最终构建：空输入提示
+  18_first_launch_invalid.png  最终构建：无效订阅提示
+  19_first_launch_success.png  最终构建：有效订阅 → 进入主界面
+  r11_mine_liquid.mp4          最终构建：Mine 液态背景 6s 录屏
+=====================================================================

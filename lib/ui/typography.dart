@@ -52,6 +52,16 @@ enum AppTextStyle {
     );
   }
 
+  /// Theme-assembly-time slot style (no `BuildContext` yet, e.g. `SliderThemeData`
+  /// built inside `buildAppTheme`). Sizes/weights still come from this table;
+  /// the font family is filled in by the theme's `textTheme` at build time.
+  TextStyle spec({bool emphasized = false}) => TextStyle(
+    fontSize: size,
+    height: leading / size,
+    fontWeight: emphasized ? emphasizedWeight : weight,
+    letterSpacing: 0,
+  );
+
   // Typography.blackCupertino draws these slots with SF Pro Display and the
   // rest with SF Pro Text, which Apple switches between at 20 pt.
   TextStyle? _slotOf(TextTheme theme) => switch (this) {
