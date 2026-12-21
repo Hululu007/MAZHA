@@ -117,8 +117,8 @@ void main() {
       final String xml = _read('$_res/mipmap-anydpi-v26/$name');
       expect(xml, contains('<adaptive-icon'));
       expect(xml, contains('<background android:drawable="@color/ic_launcher_background" />'));
-      expect(xml, contains('<foreground android:drawable="@drawable/ic_launcher_foreground" />'));
-      expect(xml, contains('<monochrome android:drawable="@drawable/ic_launcher_monochrome" />'));
+      expect(xml, contains('<foreground android:drawable="@drawable/crop_21_9_24" />'));
+      expect(xml, contains('<monochrome android:drawable="@drawable/crop_21_9_24" />'));
       expect(xml, contains('</adaptive-icon>'));
     }
     // 旧版 Android（< 26）不认识 <adaptive-icon>，不能放在无版本限定的目录里。
@@ -135,33 +135,32 @@ void main() {
     expect(m!.group(1)!.toUpperCase(), '#FF007AFF');
   });
 
-  test('前景与单色层均为 108dp 纯色矢量，单色层无位图/渐变/背景，几何完全一致', () {
-    final String fg = _read('$_res/drawable/ic_launcher_foreground.xml');
-    final String mono = _read('$_res/drawable/ic_launcher_monochrome.xml');
-    for (final String xml in <String>[fg, mono]) {
-      expect(xml, contains('<vector'));
-      expect(xml, contains('android:width="108dp"'));
-      expect(xml, contains('android:height="108dp"'));
-      expect(xml, contains('android:viewportWidth="108"'));
-      expect(xml, contains('android:viewportHeight="108"'));
-      expect('<path'.allMatches(xml).length, 1);
-      expect(xml, contains('android:fillColor="#FFFFFFFF"'));
-      expect(xml, isNot(contains('<bitmap')));
-      expect(xml, isNot(contains('android:src')));
-      expect(xml.toLowerCase(), isNot(contains('.png')));
-      expect(xml, isNot(contains('<gradient')));
-      expect(xml, isNot(contains('<solid')));
-      expect(xml, isNot(contains('@color/')));
-    }
-    final String fgData = _pathData(fg);
-    final String monoData = _pathData(mono);
-    expect(fgData, isNotEmpty);
-    expect(monoData, fgData);
-    expect(monoData, startsWith('M 33.28 41.99'));
+  test('crop_21_9_24 为 108dp 纯色单 path 矢量，无位图/渐变/背景，安全区与居中正确', () {
+    final String xml = _read('$_res/drawable/crop_21_9_24.xml');
+    // 旧 weekend 前景/单色文件已移除（避免孤儿资源）。
+    expect(File('$_res/drawable/ic_launcher_foreground.xml').existsSync(), isFalse);
+    expect(File('$_res/drawable/ic_launcher_monochrome.xml').existsSync(), isFalse);
+    expect(xml, contains('<vector'));
+    expect(xml, contains('android:width="108dp"'));
+    expect(xml, contains('android:height="108dp"'));
+    expect(xml, contains('android:viewportWidth="108"'));
+    expect(xml, contains('android:viewportHeight="108"'));
+    expect('<path'.allMatches(xml).length, 1);
+    expect(xml, contains('android:fillColor="#FFFFFFFF"'));
+    expect(xml, isNot(contains('<bitmap')));
+    expect(xml, isNot(contains('android:src')));
+    expect(xml.toLowerCase(), isNot(contains('.png')));
+    expect(xml, isNot(contains('<gradient')));
+    expect(xml, isNot(contains('<solid')));
+    expect(xml, isNot(contains('@color/')));
+    final String data = _pathData(xml);
+    expect(data, isNotEmpty);
+    // Material Symbols Rounded crop_21_9 (FILL=1,wght=700,GRAD=200,opsz=24) 归一化后的起点。
+    expect(data, startsWith('M 33.03 70.64'));
     // 只允许绝对命令（防止 x/y 解析歧义）。
-    expect(RegExp(r'[a-z]').hasMatch(monoData), isFalse);
+    expect(RegExp(r'[a-z]').hasMatch(data), isFalse);
 
-    final List<math.Point<double>> pts = _samplePath(monoData);
+    final List<math.Point<double>> pts = _samplePath(data);
     expect(pts, isNotEmpty);
     double maxR = 0;
     double minX = 108, maxX = 0, minY = 108, maxY = 0;
@@ -174,7 +173,7 @@ void main() {
       maxY = math.max(maxY, p.y);
     }
     // Material adaptive icon 安全区为直径 66dp 的圆（半径 33dp）：
-    // 图形必须完整落在圆内，否则圆形/圆角遮罩会裁掉沙发边角。
+    // 图形必须完整落在圆内，否则圆形/圆角遮罩会裁掉 crop 框边角。
     expect(maxR, lessThanOrEqualTo(33.0), reason: '字形墨迹超出 66dp 安全圆（maxR=$maxR）');
     expect(maxR, greaterThan(29.0), reason: '字形过小，未占满安全区（maxR=$maxR）');
     // 居中检查（包围盒中心接近 54,54）。
