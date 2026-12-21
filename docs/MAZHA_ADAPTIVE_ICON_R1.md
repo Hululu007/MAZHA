@@ -3,8 +3,14 @@
 日期：2026-12-21
 范围：仅 Android 启动图标资源 + Manifest + 资源守卫测试 + 文档/证据；未触碰播放器、首页、导航或其他业务模块。
 
-设计基准（已确定）：Google Material Symbols **Rounded** `weekend`，**FILL=1 / WGHT=700 / GRAD=200 / OPSZ=24**。
+设计基准：Google Material Symbols **Rounded**，**FILL=1 / WGHT=700 / GRAD=200 / OPSZ=24**。
 保留完整图形轮廓，圆润厚实现代，不加字母、不加播放三角、不换其它图形。
+
+> **R1 v2（用户指定，2026-12-21）**：字形由 v1 的 `weekend` 改为 **`crop_21_9`**（参数不变：FILL=1 / wght=700 / GRAD=200 / opsz=24，
+> Google Fonts 链接：Material Symbols Rounded:crop_21_9:FILL@1;wght@700;GRAD@200;opsz@24）。
+> 新矢量 `drawable/crop_21_9_24.xml` 同时作为 adaptive-icon 的 `foreground` 与 `monochrome` 层（用户要求的
+> `android:src="@drawable/crop_21_9_24"` 名称）；旧 `drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml` 删除；
+> legacy PNG（方形/圆形 × 5 密度）用新字形重生成。下文 A–J 为 v1 记录（数值/提交为 v1 档案），**v2 差异与重新验收见 §K**。
 
 ---
 
@@ -160,4 +166,47 @@ Launcher `com.sec.android.app.launcher`（One UI Home）；调色板页 `com.sam
 - 非 squircle 遮罩形状（圆/圆角/水滴）无设备入口实测；以 66dp 安全圆 + 单测约束保证。
 - `ic_launcher_foreground.xml`（彩色前景）可进一步改为渐变品牌底或多层；本次按已确定设计保持 #007AFF 纯底。
 - 真机验收过程中改动了设备壁纸（深→浅）与调色板（青）且保留"主题图标 ON"；未恢复原壁纸。
-- 图标源脚本位于工作区外 `C:\pt\icon_r1\`（`extract_glyph.py` / `compute_fit.py` / `gen_assets.py`），未入库；矢量 path 已固化在 `ic_launcher_*.xml` 中。
+- 图标源脚本位于工作区外 `C:\pt\icon_r1\`（`extract_glyph.py` / `compute_fit.py` / `gen_assets.py`；v2 新增 `gen_crop_assets.py`），未入库；矢量 path 已固化在 `ic_launcher_*.xml` / `crop_21_9_24.xml` 中。
+
+---
+
+## K. R1 v2 变更记录（crop_21_9）— PASS
+
+用户指定字形：Google Material Symbols **Rounded** `crop_21_9`，**FILL=1 / wght=700 / GRAD=200 / opsz=24**
+（Google Fonts 链接参数 `icon.style=Rounded&selected=Material+Symbols+Rounded:crop_21_9:FILL@1;wght@700;GRAD@200;opsz@24`）。
+
+- 字形来源与归一化（`C:\pt\icon_r1\gen_crop_assets.py`，fontTools instancer，实例参数同上）：
+  `crop_21_9` 实例 bounds = (34, 234, 926, 726)，尺寸 892×492 font units，advance 960，最大径向 465.5795；
+  `scale = (33 − 1.5) / 465.5795 = 0.06765762…` → 字形 60.35dp × 33.29dp，居中于 108×108 画布 (54,54)，
+  最大墨迹半径 **31.5dp ≤ 33dp** 安全圆；pathData 759 字符，起点 `M 33.03 70.64`，全绝对命令。
+- 资源变更：
+  - 新增 `android/app/src/main/res/drawable/crop_21_9_24.xml`（108dp / viewport 108，单 `<path android:fillColor="#FFFFFFFF">`，透明底，无 bitmap/渐变）；
+  - 删除 `drawable/ic_launcher_foreground.xml`、`drawable/ic_launcher_monochrome.xml`（v1 weekend 字形）；
+  - `mipmap-anydpi-v26/ic_launcher.xml` 与 `ic_launcher_round.xml`：`<background @color/ic_launcher_background>`（#FF007AFF 不变）、
+    `<foreground @drawable/crop_21_9_24>`、`<monochrome @drawable/crop_21_9_24>`（同一矢量同时作彩色前景与主题单色层，
+    对应 "android:src=@drawable/crop_21_9_24" 的资源名要求；启动图标在 Android 上是 adaptive-icon，不用 ImageView）；
+  - legacy PNG（`mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` 与 `ic_launcher_round.png`，48/72/96/144/192 px）
+    以 Edge 无头渲染新字形 1024px → PIL LANCZOS 重生成（squircle `rx=24/108` 与圆形）。
+- 守卫测试（`test/r1_adaptive_icon_test.dart`，5 条全过）：adaptive XML 期望 foreground/monochrome = `@drawable/crop_21_9_24`；
+  矢量测试改读 `crop_21_9_24.xml`（断言旧两文件不存在、单 path 白色、108dp、无 bitmap/渐变/@color、path 起点 `M 33.03 70.64`、
+  无小写命令、maxR ≤33 且 >29、包围盒中心 (54,54)±0.75）。`flutter analyze --no-pub test/r1_adaptive_icon_test.dart` → No issues found。
+- 构建：`flutter build apk --release --build-number 2487 --dart-define=MAZHA_HLS_PROBE=true --no-pub` → 成功（Gradle 304.1 s）；
+  APK **40,766,440 字节**，SHA-256 **`108DD8E86DE053E51F9E7B8E85F24E6DD3990B5C1737B3913ED630AF259409E6`**，
+  构建 2026-12-21 09:19:18；`versionCode 2487 / versionName 0.1.0 / minSdk 24 / targetSdk 37`。
+- APK 结构（aapt2 37.0.0，证据 `v2_aapt2_*.txt`）：badging `application-icon-640:'res/BW.xml'`；
+  xmltree `res/BW.xml`：background `@0x7f060063`、foreground `@0x7f08007b`、monochrome `@0x7f08007b`（两者同资源）；
+  资源表含 `drawable/crop_21_9_24` 与两个 mipmap 的 5 密度 PNG + anydpi-v26。
+- 安装：`adb install -r` → Success；`dumpsys package com.m3catvod` → `versionCode=2487`。
+- 真机（Fold6 RFCX61NMQQM / SM-W9025，Android 15 API 35，1856×2160，420dpi）：
+  1. 调色板页“将调色板应用至应用程序图标” OFF → 应用 → 图标底色采样 **(0,122,255) = #007AFF**，白 crop_21_9 横条完整无裁切
+     → `v2_launcher_color_crop.png` / `v2_launcher_color_full.png`；
+  2. 重新 ON → 应用 → 主题图标底色 **(68,156,173)** 青、白 crop_21_9 横条（One UI squircle 遮罩，无裁断）
+     → `v2_launcher_themed_crop.png` / `v2_launcher_themed_full.png`；
+  3. 调色板开关 dump 见 `v2_ui_palette_themed_on.xml`（两 Switch 均 checked=true）。
+- 证据：`docs/evidence/adaptive_icon_r1/` 新增 10 个 `v2_*` 文件（2 张 432px 设计预览、4 张真机截图（2 全屏 + 2 裁剪）、
+  1 个 UI dump、3 个 aapt2 摘录）；`device_acceptance.txt` 追加 v2 段；`sha256_index.txt` 重新生成（35 条文件散列）。
+- v2 提交（显式 add，不触碰 P9/并发 WIP）：
+  1. `4a97f20` `feat(android): launcher icon glyph crop_21_9 (Material Symbols Rounded)` — 资源 15 文件（1 新 + 2 删 + 2 XML 改 + 10 PNG 改）；
+  2. `8a20bc0` `test(icon): guard crop_21_9_24 adaptive icon vector and cleanup` — `test/r1_adaptive_icon_test.dart`；
+  3. 本文档 + 证据提交见 §L。
+- v2 限制：已真机验证的只有当前主题（青、ON）与普通色（#007AFF、OFF）两种状态；其它调色板/壁纸组合沿用 v1 机制（同一 monochrome 层）不再重测；API 24/25 仍无实机。

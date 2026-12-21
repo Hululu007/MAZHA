@@ -73,3 +73,31 @@ APK: build/app/outputs/flutter-apk/app-release.apk
   adb shell input keyevent 3                  # HOME
   adb shell input swipe 1600 1200 250 1200 250  # 桌面翻页（找到第 4 页 M3CatVod）
   adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png x.png
+
+====================================================================
+[R1 v2 — 2026-12-21 09:xx 字形改为 Material Symbols Rounded crop_21_9]
+用户指定（Google Fonts）：Material Symbols Rounded crop_21_9，FILL=1;wght=700;GRAD=200;opsz@24。
+- 资源：drawable/crop_21_9_24.xml（108dp 单 path 白色矢量，maxR 31.5dp，起点 M 33.03 70.64）
+  同时作为 adaptive-icon 的 foreground 与 monochrome；旧 drawable/ic_launcher_foreground.xml、
+  ic_launcher_monochrome.xml 已删除；mipmap-anydpi-v26 两个 XML 已改；legacy PNG 10 个已重生成。
+- 构建：flutter build apk --release --build-number 2487，APK 40,766,440 B，
+  SHA-256 108DD8E86DE053E51F9E7B8E85F24E6DD3990B5C1737B3913ED630AF259409E6，
+  versionCode 2487 / versionName 0.1.0 / minSdk 24 / targetSdk 37，构建 2026-12-21 09:19。
+- 安装：adb install -r → Success；dumpsys package → versionCode=2487。
+- aapt2：res/BW.xml 的 foreground 与 monochrome 均为 @0x7f08007b（同一 drawable）。
+- 真机验证（Fold6 RFCX61NMQQM / SM-W9025，Android 15 API35，1856×2160，420dpi）：
+  * 调色板页“将调色板应用至应用程序图标” OFF → 应用 → 桌面图标底色采样 (0,122,255) = #007AFF，
+    白 crop_21_9 横条无裁切 → v2_launcher_color_crop.png / v2_launcher_color_full.png。
+  * 重新 ON → 应用 → 主题图标底色采样 (68,156,173) 青，白 crop_21_9 横条 → v2_launcher_themed_crop.png /
+    v2_launcher_themed_full.png。
+  * 设备当前状态：主题图标 ON，调色板=青，壁纸=浅色渐变（沿用 v1 变更）。
+- 单测：test/r1_adaptive_icon_test.dart 5 条全过（含新 path 起点 / 安全区 / 居中 / 旧文件已删断言）；
+  analyze test → No issues found。
+
+[复现（v2 关键 adb）]
+  adb shell am start -a android.settings.SETTINGS
+  adb shell input tap 1393 1157     # 壁纸和风格页 → 调色板
+  adb shell input tap 600 1362      # 切换“将调色板应用至应用程序图标”
+  adb shell input tap 928 1980      # 应用
+  adb shell input keyevent 3        # HOME
+  adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png x.png
