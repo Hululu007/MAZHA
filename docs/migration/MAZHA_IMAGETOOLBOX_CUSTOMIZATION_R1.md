@@ -182,4 +182,5 @@ MAZHA 保留原有页面结构、导航与业务功能；新增 ImageToolbox「�
 - 证据增补：`docs/evidence/itb_customization_r1/` 由 32 图增至 39 图 + 1 录屏（`itb_theme_switch.mp4`），新增弹窗（itb_48）、透明度 80%（itb_33）、外屏/横屏、AMOLED 应用恢复（itb_39）、Image Monet 复测（itb_43/50/61/62/65）等；`device_acceptance.txt` 增补「后续补录」段。
 - 测试：`flutter test --no-pub test/itb_customization_r1_test.dart` 24 通过；`flutter analyze --no-pub lib/common/poster_palette.dart test/itb_customization_r1_test.dart` 仅既有 duplicate_import 提示。
 - APK 批次 4：`DBCC9AD034D34F8DC3DF4EA5BD482C5F1CEEA3509C6C2C60F65F69E123DD5737`（41,036,240 B，13:06:59）已安装真机（Fold6，RFCX61NMQQM）。
-- 后续补录提交：`（待填）`；推送后三方 SHA 与 verify_p9 复核（files=27 same=24 diff=3、worktreeStatusLines=23）。
+- 后续补录提交：`958185b3c8d36a86620d243ef85f43022bc4e47b`（`fix(theme): publish cached poster palette as Image Monet seed; R1 evidence supplement`，已推送 `b113bf1..958185b main -> main`）；推送后三方 SHA = `958185b3c8d36a86620d243ef85f43022bc4e47b`，`git status --short` 23 行（P9 WIP），verify_p9: files=27 same=24 diff=3、worktreeStatusLines=23、aheadBehind=0 0。
+- 本报告对上述占位行的更新以一条 docs 提交推送至 main（HEAD 以推送后 `git rev-parse HEAD` 为准）。
