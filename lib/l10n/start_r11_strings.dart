@@ -5,8 +5,8 @@ import 'package:m3_catvod/l10n/app_strings.dart';
 /// 新增独立表而不是改 `kSurfaceStrings`（P9 受保护）；引导页的文案全部走
 /// [startR11String]，源码里不出现单引号中文字面量。解析顺序：
 /// 当前语言 → 英语 → 中文，缺行原样返回 key。
-const Map<String, Map<String, String>> kStartR11Strings =
-    <String, Map<String, String>>{
+const Map<String, Map<String, String>>
+kStartR11Strings = <String, Map<String, String>>{
   'startR11.title': <String, String>{
     'zh': '开始使用',
     'en': 'Get started',
@@ -105,6 +105,70 @@ const Map<String, Map<String, String>> kStartR11Strings =
     'ja': '購読URLはこの端末にのみ保存されます',
     'ko': '구독 URL은 이 기기에만 저장됩니다',
     'ru': 'URL подписки хранится только на этом устройстве',
+  },
+  'startR11.welcomeTitle': <String, String>{
+    'zh': '欢迎使用 MAZHA',
+    'en': 'Welcome to MAZHA',
+    'es': 'Te damos la bienvenida a MAZHA',
+    'fr': 'Bienvenue dans MAZHA',
+    'ja': 'MAZHA へようこそ',
+    'ko': 'MAZHA에 오신 것을 환영합니다',
+    'ru': 'Добро пожаловать в MAZHA',
+  },
+  'startR11.welcomeSubtitle': <String, String>{
+    'zh': '添加订阅源，开始你的观影之旅',
+    'en': 'Add a subscription source to start watching',
+    'es': 'Añade una fuente de suscripción para empezar a ver',
+    'fr': 'Ajoutez une source d’abonnement pour commencer à regarder',
+    'ja': '購読ソースを追加して視聴を始めましょう',
+    'ko': '구독 소스를 추가하고 시청을 시작하세요',
+    'ru': 'Добавьте источник подписки, чтобы начать просмотр',
+  },
+  'startR11.startAction': <String, String>{
+    'zh': '开始使用',
+    'en': 'Get started',
+    'es': 'Empezar',
+    'fr': 'Commencer',
+    'ja': 'はじめる',
+    'ko': '시작하기',
+    'ru': 'Начать',
+  },
+  'startR11.addTitle': <String, String>{
+    'zh': '添加订阅源',
+    'en': 'Add a source',
+    'es': 'Añadir una fuente',
+    'fr': 'Ajouter une source',
+    'ja': '購読ソースを追加',
+    'ko': '구독 소스 추가',
+    'ru': 'Добавить источник',
+  },
+  'startR11.addSubtitle': <String, String>{
+    'zh': '粘贴或输入订阅地址，MAZHA 会校验后自动保存',
+    'en': 'Paste or enter a subscription URL — MAZHA verifies and saves it',
+    'es':
+        'Pega o escribe una URL de suscripción; MAZHA la verifica y la guarda',
+    'fr': 'Collez ou saisissez une URL d’abonnement — MAZHA la vérifie et l’enregistre',
+    'ja': '購読URLを貼り付けるか入力してください。MAZHA が確認して保存します',
+    'ko': '구독 URL을 붙여넣거나 입력하세요. MAZHA가 확인 후 저장합니다',
+    'ru': 'Вставьте или введите URL подписки — MAZHA проверит и сохранит его',
+  },
+  'startR11.back': <String, String>{
+    'zh': '返回',
+    'en': 'Back',
+    'es': 'Atrás',
+    'fr': 'Retour',
+    'ja': '戻る',
+    'ko': '뒤로',
+    'ru': 'Назад',
+  },
+  'startR11.retry': <String, String>{
+    'zh': '重试',
+    'en': 'Try again',
+    'es': 'Reintentar',
+    'fr': 'Réessayer',
+    'ja': '再試行',
+    'ko': '다시 시도',
+    'ru': 'Повторить',
   },
 };
 

@@ -593,16 +593,21 @@ void main() {
       }
       expect(tester.takeException(), isNull);
 
-      // 1) 主视觉数量来自真实订阅源列表（5 个），不是写死。
+      // 1) 概览卡主数字是订阅源连通率（测试环境下探测函数返回 null → 未完成 →
+      // 显示破折号而不是伪造 100%）；总数 / 未检测数量来自真实 5 个订阅源。
       final Finder bigNumber = find.byWidgetPredicate(
-        (Widget w) => w is Text && w.data == '5' && w.style?.fontSize == 64,
+        (Widget w) => w is Text && w.data == '\u2014' && w.style?.fontSize == 88,
       );
       expect(bigNumber, findsOneWidget);
-      expect(find.text('订阅源'), findsWidgets);
-      expect(find.text('运行中'), findsOneWidget);
+      expect(find.text('订阅源概览'), findsOneWidget);
+      expect(find.text('未检测'), findsOneWidget);
+      expect(find.text('订阅源总数'), findsOneWidget);
+      expect(find.text('正常连通'), findsOneWidget);
+      expect(find.text('异常不可用'), findsOneWidget);
+      expect(find.text('尚未检测'), findsOneWidget);
       expect(find.text('当前点播源'), findsOneWidget);
       expect(find.text('示例源'), findsOneWidget);
-      // 大状态面板本身不是可点击的切换入口。
+      // 大状态卡是整卡可点进订阅管理的 InkWell，而不是 MotionPressable 快捷入口。
       expect(
         find.ancestor(of: bigNumber, matching: find.byType(MotionPressable)),
         findsNothing,

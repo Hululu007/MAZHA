@@ -235,7 +235,10 @@ class _AppShellState extends ConsumerState<AppShell>
                 // R4.2：搜索页与点播源首页一样，顶部大圆角容器背景从屏幕最
                 // 顶端（状态栏后方）开始绘制，页面自己按 MediaQuery.padding
                 // 的 top 让位；这里只保留左右安全区并传给页面，不吃 top。
-                : i == 3
+                // R1.1-FIX：我的页顶部液态 hero 同样铺到状态栏后（页面内
+                // _MineHero 用 paddingOf(context).top 让位），这里不能吃 top，
+                // 否则状态栏区域露出页面底色形成一条色带。
+                : i == 3 || i == 4
                 ? SafeArea(top: false, bottom: false, child: _pages[i])
                 : SafeArea(bottom: false, child: _pages[i]),
           ),

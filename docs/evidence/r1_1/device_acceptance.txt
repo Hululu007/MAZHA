@@ -186,3 +186,81 @@ S 字体弹出菜单与文字大小 Slider
   3. 30/31 为同一最终构建（含 emoji 修复）在 Fold6 内屏实测。
   4. 临时文件（_theme_scrolled.png / _tmp_*.png / _ui.xml）已删除，未纳入提交。
 =====================================================================
+
+MAZHA-R1.1-FINAL-CORRECTION 真机验收（续）
+=====================================================================
+日期：2026-12-21 23:58 ~ 2026-12-22 00:19
+APK：build-number 2490（release），41,146,004 B，构建时间 2026-12-21 23:57:23
+      SHA-256 8C363EA5FC1533FE83E9C5D18FC0AF73B3369EB523B2F7D1F55C6EFB8EAA2DCC
+      versionCode=2490 / versionName=0.1.0 / minSdk 24 / targetSdk 37
+构建：flutter build apk --release --build-number 2490 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+      （Gradle assembleRelease 309.1s，exit 0；stderr 仅 KGP 未来版本警告）
+安装：adb install -r → Success（覆盖安装保留原数据：Emoji 主题 + 1 个订阅源）
+测试：flutter test --no-pub <11 个相关测试文件> → +98: All tests passed!
+      （r1_1_mine_redesign 11 例、r1_1_start_flow 6 例、p11 2 例、p5_vod_explore_r4_2/r4_3、
+        l10n_coverage、p9_page_migration、p3_5_guard_self_test、p3_shell_keepalive、app_smoke、
+        itb_customization_r1）
+      全量 flutter test --no-pub → +2704 ~9 -29；29 条失败均为既有 quickjs_c_bridge.dll 缺失
+静态分析：flutter analyze --no-pub <12 个改动文件> → 1 issue：既有 warning
+      lib/ui/shell/app_shell.dart:486:28 unused_field '_glyphs'
+
+A 老用户升级
+  PASS：40_final_upgrade_launch.png —— 覆盖安装 2490 后冷启，直接进入主界面，无首次启动页；
+  原 Emoji 主题（粉）与订阅源保留。
+
+B Mine 新大状态卡（浅色·Emoji 主题）
+  PASS：41_final_mine_light.png —— 订阅源概览 / 优秀 / 100 % / 连通率；2×2：订阅源总数 1、
+  正常连通 1、异常不可用 0、尚未检测 0；四行细密点阵进度条 + 末端胶囊标记；底部并入
+  当前点播源、解析耗时 2856 ms、内核 已就绪。顶栏无白色/色带，hero 渐变铺到状态栏。
+  PASS：42_final_mine_light_scrolled.png —— 三快捷卡（外观/网盘/直播）、库、偏好入口保留。
+
+C 点阵进度真实数据
+  PASS：43_final_subscriptions_before_invalid.png（1 个有效源）→ 44_final_subscription_invalid_result.png
+  （添加 https://invalid.invalid/none.json → 没有解析到内容，已保存源 2 个）
+  → 45_final_mine_50pct.png：状态「一般」、50 %；订阅源总数 2（点阵全亮端点末尾）、
+  正常连通 1（半程端点）、异常不可用 1（半程端点）、尚未检测 0（端点 0 位）；
+  当前点播源「未选择站源」、解析耗时 82 ms、内核 未加载。
+  随后在订阅页删除该无效源 → 恢复 100 % / 优秀 / 正常连通 1（临时验证截图，未留档）。
+
+D 深色 / AMOLED / 横屏 / 外屏
+  PASS：46_final_mine_dark_amoled.png —— 深色 + AMOLED 标准，大卡深底高对比（主题色 tinted），
+  页面基底纯黑。
+  PASS：47_final_mine_liquid_amoled.mp4 —— 6s 录屏（928×1080），AMOLED 下液态背景静止（纯黑）。
+  PASS：48_final_mine_landscape_amoled.png —— 内屏横屏 2160×1856，深色 AMOLED。
+  PASS：49_final_mine_outer_amoled.png —— 外屏 968×2376（device_state 0），深色 AMOLED。
+
+E 系统栏沉浸（全局页面核对）
+  PASS：50_final_history_amoled.png —— 记录页纯黑背景铺到状态栏，无条带。
+  另人工查看 Search 页同无条带（未单独留档）。
+  像素采样（x=600）前后对比：
+    整改前 05_mine_light_after_fix.png：y=0 200/192/179、y=40 198/189/176、y=120 246/231/207（断层）
+    整改后 41_final_mine_light.png：y=0 222/78/93、y=40 222/80/95、y=120 223/85/101（连续）
+    46_final_mine_dark_amoled.png：y=0 80/55/56、y=40 79/54/55、y=120 78/54/54（连续）
+    51_final_onboarding_welcome.png：y=0 210/197/187、y=40 207/193/185、y=120 204/189/179（连续）
+    41 底部 y=2100/2159 = 255/119/148（快捷卡延伸到手势导航区，无独立底条）
+
+F 首次启动两屏（Google Setup Wizard 风格）
+  PASS：pm clear com.m3catvod 后启动 → 51_final_onboarding_welcome.png（「欢迎使用 MAZHA」+
+  「开始使用」，无 dock/Mine/影视内容）
+  PASS：52_final_onboarding_add.png（点开始使用 → 第 2 屏「添加订阅源」：返回按钮、步骤点、
+  订阅地址输入卡、粘贴、底部「添加并开始」+ 隐私行）
+  PASS：53_final_onboarding_invalid.png（无效地址 → 留在第 2 屏，错误文案 + 重试按钮）
+  PASS：54_final_onboarding_success.png（改为 jsDelivr m.json → 点重试 → 进入主界面「豆瓣｜热播」）
+  PASS：55_final_onboarding_flow.mp4（25s，欢迎→添加）、56_final_onboard_retry_success.mp4
+  （16s，错误态→改地址→重试→主界面）
+  说明：输入无效地址后曾因点击坐标偏差把残留 "on" 留在地址尾部，用 MOVE_END+多次 DEL 修正后
+  才录了 56；56 为修正文本后的干净录屏。
+
+G 重启 / 老用户 / 删光订阅源 / 设置保留
+  PASS：57_final_restart_direct_main.png —— force-stop 后冷启直接主界面。
+  PASS：58_final_restart_theme_preserved.png —— 主题中心切深色后重启仍深色（设置保留）。
+  PASS：59_final_delete_all_return_welcome.png —— 订阅页删除唯一订阅 → 返回欢迎屏（「开始使用」），
+  深色主题保留。
+  验收收尾：在欢迎屏重新添加 jsDelivr 订阅（成功进入主界面），设备停在主界面（深色主题）。
+
+H 边界与限制
+  1. LaunchTheme/NormalTheme 启动窗口背景未改动（浅色白/深色黑），非页面状态栏条带。
+  2. 录屏未逐帧分析；外屏切换为 DeviceStateManager（非物理合盖）。
+  3. 「检测中/未检测」两态由 widget 测试覆盖（真机探测过快未单独截图）。
+  4. 动态取色 / Image Monet 在 F1 大卡上的专项截图未采集；颜色全由 ColorScheme 派生。
+=====================================================================

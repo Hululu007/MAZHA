@@ -3,10 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:m3_catvod/ui/mine/mine_view.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 「我的」页 Hero 卡的三列统计：窄屏大字号时不能把数值截成省略号。
-///
-/// 真机 defect（2026-12-03，369dp 折叠外屏 × 2.0 字号）：三列挤一行，
-/// 「1485 ms」显示成「1485…」。修法：字号 ≥1.6 倍改成两行（2 + 1）。
+/// 「我的」页订阅源概览卡：窄屏 / 大字号下 2×2 指标网格与真实数据行不溢出、
+/// 不截断（R1.1-FINAL-CORRECTION：旧三列统计已并入概览卡底部 Wrap）。
 void main() {
   Future<void> pump(WidgetTester tester, {required Size size, double scale = 1}) async {
     await tester.binding.setSurfaceSize(size);
@@ -25,26 +23,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('369dp × 2.0 字号：三列统计改成两行，内核掉到下一行', (WidgetTester tester) async {
+  testWidgets('369dp × 2.0 字号：概览卡 2×2 指标与解析耗时/内核行均完整显示', (WidgetTester tester) async {
     await pump(tester, size: const Size(369, 1400), scale: 2.0);
 
-    final Finder urls = find.text('订阅地址');
-    final Finder kernel = find.text('内核');
-    expect(urls, findsOneWidget);
-    expect(kernel, findsOneWidget);
-    // 堆叠分支：内核那一列的顶部明显低于「订阅地址」（同一行时两者只差几像素）。
-    final double urlsTop = tester.getTopLeft(urls).dy;
-    final double kernelTop = tester.getTopLeft(kernel).dy;
-    expect(kernelTop - urlsTop, greaterThan(20));
+    for (final String label in <String>[
+      '订阅源总数',
+      '正常连通',
+      '异常不可用',
+      '尚未检测',
+      '解析耗时',
+      '内核',
+    ]) {
+      final Finder finder = find.text(label);
+      expect(finder, findsOneWidget, reason: label);
+      // 不越出屏幕右缘（大字号下仍留在卡片内）。
+      expect(tester.getRect(finder).right, lessThanOrEqualTo(369.5));
+    }
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
-  testWidgets('393dp × 1.0 字号：仍是一行三列', (WidgetTester tester) async {
+  testWidgets('393dp × 1.0 字号：2×2 指标两列同行、解析耗时与内核同一行', (WidgetTester tester) async {
     await pump(tester, size: const Size(393, 1400));
 
-    final double urlsTop = tester.getTopLeft(find.text('订阅地址')).dy;
+    final double totalTop = tester.getTopLeft(find.text('订阅源总数')).dy;
+    final double okTop = tester.getTopLeft(find.text('正常连通')).dy;
+    final double failedTop = tester.getTopLeft(find.text('异常不可用')).dy;
+    final double pendingTop = tester.getTopLeft(find.text('尚未检测')).dy;
+    expect((okTop - totalTop).abs(), lessThan(4));
+    expect((pendingTop - failedTop).abs(), lessThan(4));
+    expect(failedTop - totalTop, greaterThan(20));
+
+    final double costTop = tester.getTopLeft(find.text('解析耗时')).dy;
     final double kernelTop = tester.getTopLeft(find.text('内核')).dy;
-    expect((kernelTop - urlsTop).abs(), lessThan(12));
+    expect((kernelTop - costTop).abs(), lessThan(12));
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

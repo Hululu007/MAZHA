@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/inherited.dart';
 import 'package:m3_catvod/ui/mine/mine_view.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
+import 'package:m3_catvod/ui/widgets/dot_matrix_progress.dart';
 import 'package:m3_catvod/ui/widgets/liquid_backdrop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -131,6 +134,21 @@ void main() {
     });
   });
 
+  group('点阵进度（DotMatrixProgress）', () {
+    test('点距 / 终点下标：0 在最左、1 在最右、非法值钳制', () {
+      expect(DotMatrixPainter.countFor(60), 10);
+      expect(DotMatrixPainter.countFor(0), 0);
+      expect(DotMatrixPainter.countFor(-5), 0);
+      expect(DotMatrixPainter.markerIndexFor(10, 0), 0);
+      expect(DotMatrixPainter.markerIndexFor(10, 1), 9);
+      expect(DotMatrixPainter.markerIndexFor(10, 0.5), 5);
+      expect(DotMatrixPainter.markerIndexFor(10, 2), 9);
+      expect(DotMatrixPainter.markerIndexFor(10, -1), 0);
+      expect(DotMatrixPainter.markerIndexFor(10, double.nan), 0);
+      expect(DotMatrixPainter.countFor(1e6), 200);
+    });
+  });
+
   group('MineView R1.1 布局', () {
     Widget host(
       ProviderContainer container, {
@@ -193,12 +211,27 @@ void main() {
 
       expect(find.byType(LiquidBackdrop), findsOneWidget);
       final Finder bigNumber = find.byWidgetPredicate(
-        (Widget w) => w is Text && w.data == '2' && w.style?.fontSize == 64,
+        (Widget w) => w is Text && w.data == '50' && w.style?.fontSize == 88,
       );
       expect(bigNumber, findsOneWidget);
+      expect(find.text('订阅源概览'), findsOneWidget);
+      expect(find.text('一般'), findsOneWidget);
+      expect(find.text('%'), findsOneWidget);
       expect(find.text('连通率'), findsOneWidget);
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('50%'), findsNothing);
       expect(find.text('未检测'), findsNothing);
+      // 2×2 真实数据指标 + 各自点阵进度条。
+      expect(find.text('订阅源总数'), findsOneWidget);
+      expect(find.text('正常连通'), findsOneWidget);
+      expect(find.text('异常不可用'), findsOneWidget);
+      expect(find.text('尚未检测'), findsOneWidget);
+      expect(find.byType(DotMatrixProgress), findsNWidgets(4));
+      // 当前点播源与解析耗时/内核状态整合进同一张大卡，不再有独立卡片。
+      expect(find.text('当前点播源'), findsOneWidget);
+      expect(find.text('示例源'), findsOneWidget);
+      expect(find.text('解析耗时'), findsOneWidget);
+      expect(find.text('内核'), findsOneWidget);
+      expect(find.text('已就绪'), findsOneWidget);
       // 大数字在整卡 InkWell 内（不再是不可点的纯展示面板）。
       expect(
         find.ancestor(of: bigNumber, matching: find.byType(InkWell)),
@@ -231,8 +264,22 @@ void main() {
       }
       expect(tester.takeException(), isNull);
       expect(find.text('未检测'), findsOneWidget);
-      expect(find.text('100%'), findsNothing);
-      expect(find.text('0%'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w is Text && w.data == '\u2014' && w.style?.fontSize == 88,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w is Text &&
+              w.style?.fontSize == 88 &&
+              (w.data == '100' || w.data == '0'),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('全部不连通显示 0%', (tester) async {
@@ -256,8 +303,67 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(tester.takeException(), isNull);
-      expect(find.text('0%'), findsOneWidget);
-      expect(find.text('100%'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w is Text && w.data == '0' && w.style?.fontSize == 88,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('不可用'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) => w is Text && w.data == '100' && w.style?.fontSize == 88,
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('探测中显示「检测中」，3 源 2 通 1 断显示 67% 与「一般」', (tester) async {
+      tester.view.physicalSize = const Size(390, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'subscription_urls': <String>[
+          'https://a.test/tvbox.json',
+          'https://b.test/tvbox.json',
+          'https://c.test/tvbox.json',
+        ],
+      });
+      final Completer<ConnectivityProbeResult?> gate =
+          Completer<ConnectivityProbeResult?>();
+      final ProviderContainer container = makeContainer((String url) async {
+        if (url.contains('c.test')) {
+          return gate.future;
+        }
+        return _okResult();
+      });
+      addTearDown(container.dispose);
+      await container.read(subscriptionListProvider.notifier).load();
+
+      await tester.pumpWidget(host(container));
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.text('检测中'), findsOneWidget);
+
+      gate.complete(_failResult());
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.text('检测中'), findsNothing);
+      expect(find.text('一般'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w is Text && w.data == '67' && w.style?.fontSize == 88,
+        ),
+        findsOneWidget,
+      );
+      // 点阵进度条数量恒为 4（四个指标各一条）。
+      expect(find.byType(DotMatrixProgress), findsNWidgets(4));
     });
 
     testWidgets('浅色 / 深色 / AMOLED 主题都能渲染，三张快捷卡仍是 secondaryContainer', (
@@ -313,7 +419,7 @@ void main() {
       }
     });
 
-    testWidgets('竖挂浮条占位时，信息卡值 / 第三张快捷卡 / 概览卡让开浮条', (tester) async {
+    testWidgets('竖挂浮条占位时，大状态卡数据 / 第三张快捷卡让开浮条', (tester) async {
       tester.view.physicalSize = const Size(640, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -333,10 +439,14 @@ void main() {
       }
       expect(tester.takeException(), isNull);
 
-      // 页面外层 Padding 16 + 卡片内边距 16 + 浮条 96。
-      final Rect status = tester.getRect(find.text('运行中'));
-      expect(status.right, lessThanOrEqualTo(640 - gutter - 16 - 16 + 0.5));
+      // Hero 内边距 18 + 大卡内边距 22 + 浮条 96。
+      const double cardRight = 640 - 18 - 22 - gutter + 0.5;
+      final Rect source = tester.getRect(find.text('示例源'));
+      expect(source.right, lessThanOrEqualTo(cardRight));
+      final Rect kernel = tester.getRect(find.text('已就绪'));
+      expect(kernel.right, lessThanOrEqualTo(cardRight));
 
+      // 快捷区外层 Padding 16 + 浮条 96。
       final Rect liveCard = tester.getRect(
         find
             .ancestor(
@@ -346,9 +456,6 @@ void main() {
             .first,
       );
       expect(liveCard.right, lessThanOrEqualTo(640 - 16 - gutter + 0.5));
-
-      final Rect kernel = tester.getRect(find.text('已就绪'));
-      expect(kernel.right, lessThanOrEqualTo(640 - gutter - 16 - 18 + 0.5));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();

@@ -39,7 +39,7 @@ const TvBoxConfig _config = TvBoxConfig(sites: <TvBoxSite>[_site]);
 class _FakeRepo extends CatVodRepository {
   _FakeRepo({this.error});
 
-  final Object? error;
+  Object? error;
   final List<String> parsedUrls = <String>[];
 
   @override
@@ -114,26 +114,41 @@ void main() {
     return container;
   }
 
-  testWidgets('全新用户（无订阅、无站点）先看到「开始使用」，不显示导航栏', (tester) async {
+  Future<void> goToAddStep(WidgetTester tester) async {
+    expect(find.text('欢迎使用 MAZHA'), findsOneWidget);
+    await tester.tap(find.text('开始使用'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('添加订阅源'), findsOneWidget);
+  }
+
+  testWidgets('全新用户先看到欢迎屏「开始使用」，不显示导航栏', (tester) async {
     final _FakeRepo repo = _FakeRepo();
     final ProviderContainer container = await pumpShell(tester, repo);
     expect(tester.takeException(), isNull);
     expect(find.byType(StartView), findsOneWidget);
+    expect(find.text('欢迎使用 MAZHA'), findsOneWidget);
     expect(find.text('开始使用'), findsOneWidget);
-    expect(find.text('添加并开始'), findsOneWidget);
+    expect(find.text('添加并开始'), findsNothing);
     expect(find.byType(NavigationDock), findsNothing);
     // 还没提交任何东西，不应触发解析。
     expect(repo.parsedUrls, isEmpty);
     expect(container.read(subscriptionListProvider).urls, isEmpty);
+
+    await goToAddStep(tester);
+    expect(find.text('添加并开始'), findsOneWidget);
+    expect(find.byType(NavigationDock), findsNothing);
   });
 
   testWidgets('空输入点「添加并开始」给出提示，不触发解析', (tester) async {
     final _FakeRepo repo = _FakeRepo();
     await pumpShell(tester, repo);
+    await goToAddStep(tester);
     await tester.tap(find.text('添加并开始'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('先填一个订阅地址'), findsOneWidget);
     expect(find.byType(StartView), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
     expect(repo.parsedUrls, isEmpty);
   });
 
@@ -141,6 +156,7 @@ void main() {
     final _FakeRepo repo = _FakeRepo(error: StateError('bad subscription'));
     final ProviderContainer container = await pumpShell(tester, repo);
     const String url = 'https://bad.test/tvbox.json';
+    await goToAddStep(tester);
     await tester.enterText(find.byType(TextField), url);
     await tester.tap(find.text('添加并开始'));
     for (int i = 0; i < 12; i++) {
@@ -151,13 +167,40 @@ void main() {
     expect(find.byType(NavigationDock), findsNothing);
     expect(repo.parsedUrls, contains(url));
     expect(find.text('没有解析到可用内容，请检查订阅地址'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.text('添加订阅源'), findsOneWidget);
     expect(container.read(subscriptionListProvider).urls, isEmpty);
+  });
+
+  testWidgets('无效后点重试解析成功 → 进入主界面', (tester) async {
+    final _FakeRepo repo = _FakeRepo(error: StateError('bad subscription'));
+    final ProviderContainer container = await pumpShell(tester, repo);
+    const String url = 'https://retry.test/tvbox.json';
+    await goToAddStep(tester);
+    await tester.enterText(find.byType(TextField), url);
+    await tester.tap(find.text('添加并开始'));
+    for (int i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('没有解析到可用内容，请检查订阅地址'), findsOneWidget);
+    // 修正后端后点「重试」。
+    repo.error = null;
+    await tester.tap(find.text('重试'));
+    for (int i = 0; i < 16; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(repo.parsedUrls.where((String u) => u == url).length, 2);
+    expect(find.byType(StartView), findsNothing);
+    expect(find.byType(NavigationDock), findsOneWidget);
+    expect(container.read(subscriptionListProvider).urls, contains(url));
   });
 
   testWidgets('有效订阅：解析出站点后自动进入主界面，地址留在订阅列表', (tester) async {
     final _FakeRepo repo = _FakeRepo();
     final ProviderContainer container = await pumpShell(tester, repo);
     const String url = 'https://good.test/tvbox.json';
+    await goToAddStep(tester);
     await tester.enterText(find.byType(TextField), url);
     await tester.tap(find.text('添加并开始'));
     for (int i = 0; i < 16; i++) {

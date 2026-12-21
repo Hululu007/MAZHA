@@ -5,9 +5,13 @@ import 'package:m3_catvod/l10n/app_language.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/l10n/detail_strings.dart';
 import 'package:m3_catvod/l10n/discover_strings.dart';
+import 'package:m3_catvod/l10n/mine_r11_strings.dart';
+import 'package:m3_catvod/l10n/mine_r42_strings.dart';
+import 'package:m3_catvod/l10n/mine_r43_strings.dart';
 import 'package:m3_catvod/l10n/more_strings.dart';
 import 'package:m3_catvod/l10n/pan_strings.dart';
 import 'package:m3_catvod/l10n/search_strings.dart';
+import 'package:m3_catvod/l10n/start_r11_strings.dart';
 import 'package:m3_catvod/l10n/surface_strings.dart';
 
 /// 文案表按领域拆成了六张（surface / detail / discover / search / more / pan），
@@ -21,6 +25,10 @@ Map<String, Map<String, String>> _allTables() {
     ...kSearchStrings,
     ...kMoreStrings,
     ...kPanStrings,
+    ...kMineR11Strings,
+    ...kMineR42Strings,
+    ...kMineR43Strings,
+    ...kStartR11Strings,
   };
 }
 
@@ -35,6 +43,9 @@ const List<String> _pages = <String>[
 final RegExp _cjk = RegExp(r'[\u4e00-\u9fff]');
 final RegExp _singleQuoted = RegExp(r"'([^'\n]*)'");
 final RegExp _keyCall = RegExp(r"idf?\('([^']+)'");
+final RegExp _helperKeyCall = RegExp(
+  r"(?:mineR11String|mineR42String|mineR43String|startR11String)\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,\s*'([^']+)'",
+);
 
 void main() {
   test('三页用到的 key 在七种语言下都齐全且非空', () {
@@ -42,6 +53,9 @@ void main() {
     for (final String path in _pages) {
       final String source = File(path).readAsStringSync();
       used.addAll(_keyCall.allMatches(source).map((Match m) => m.group(1)!));
+      used.addAll(
+        _helperKeyCall.allMatches(source).map((Match m) => m.group(1)!),
+      );
     }
     expect(used.length, greaterThan(60), reason: '三页 key 数偏少：${used.length}');
     final List<String> problems = <String>[];

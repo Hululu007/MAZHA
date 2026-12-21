@@ -43,18 +43,18 @@ import 'package:m3_catvod/ui/theme/theme_center_view.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/widgets/choice_menu.dart';
 import 'package:m3_catvod/ui/widgets/dock_trailing_inset.dart';
+import 'package:m3_catvod/ui/widgets/dot_matrix_progress.dart';
 import 'package:m3_catvod/ui/widgets/liquid_backdrop.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// R1.1「我的」页：按参考图的整体重设计。
 ///
-/// 版式（自上而下）：
+/// 版式（自上而下，R1.1-FIX 后）：
 /// 1. 顶部液态渐变 hero：外观入口 / 品牌胶囊 → 问候 + 自定义标题 / 搜索入口 →
-///    内嵌深色大状态卡（真实订阅源数量 + 真实连通率，整卡点击进订阅源管理）。
-/// 2. 双行信息卡：当前点播源（原样展示站源名）与运行状态。
-/// 3. 三张等宽等高快捷卡：外观 / 网盘 / 直播（真实功能，不变）。
-/// 4. 运行概览大卡：解析耗时 / 订阅地址 / 内核三项真实指标（大字号时两行）。
-/// 5. 库与偏好分组：保留原有全部功能入口（数据与同步、订阅源、语言、播放设置、
+///    订阅源概览大状态卡（真实连通率大数字 + 状态分级 + 2×2 订阅源统计与
+///    点阵进度条 + 当前点播源 / 解析耗时 / 内核状态整合行，整卡点击进订阅源管理）。
+/// 2. 三张等宽等高快捷卡：外观 / 网盘 / 直播（真实功能，不变）。
+/// 3. 库与偏好分组：保留原有全部功能入口（数据与同步、订阅源、语言、播放设置、
 ///    站源运行时诊断、影视资料来源、关于 MAZHA）。
 ///
 /// 整页底层是 [LiquidBackdrop]（主题色派生光斑缓慢漂移），浅/深/AMOLED/动态色/
@@ -63,9 +63,9 @@ import 'package:material_ui/material_ui.dart';
 class MineView extends ConsumerStatefulWidget {
   const MineView({super.key});
 
-  /// 与 `app_shell.dart` 的 `kSearchTabIndex` 一致；这里不反向 import shell，
-  /// 避免 app_shell ↔ mine_view 的循环依赖。
-  static const int searchTabIndex = 2;
+  /// `app_shell.dart` 的 `_pages` 顺序里 SearchView 的下标（Home 0 / Discover 1 /
+  /// History 2 / Search 3 / Mine 4）；这里不反向 import shell，避免循环依赖。
+  static const int searchTabIndex = 3;
 
   @override
   ConsumerState<MineView> createState() => _MineViewState();
@@ -159,9 +159,6 @@ class _MineViewState extends ConsumerState<MineView> {
         ? rawSiteName
         : mineR42String(s, 'mine.noSource');
     final bool ready = sites > 0;
-    final String statusLabel = ready
-        ? s.id('mine.running')
-        : s.id('mine.pendingReady');
     // ImageToolbox `mainScreenTitle`：用户自定义的页面标题（空则用默认「我的」）。
     final String? customTitle = ref.watch(appearanceProvider).mainScreenTitle;
 
@@ -170,16 +167,71 @@ class _MineViewState extends ConsumerState<MineView> {
       urls,
       connectivity,
     );
-    final String connectivityText;
-    if (summary.total == 0) {
-      connectivityText = '\u2014';
-    } else if (summary.complete) {
-      connectivityText = '${summary.percent}%';
-    } else if (connectivity.probing.isNotEmpty) {
-      connectivityText = mineR11String(s, 'mineR11.checking');
+    // 大状态卡右上角的「真实状态」：只有全部探测完成才出百分比分级；
+    // 探测进行中显示检测中；没有任何结果时显示未检测 —— 不使用占位/虚构值。
+    final String statusText;
+    if (summary.complete) {
+      final int p = summary.percent ?? 0;
+      final String key = p >= 90
+          ? 'mineR11.gradeExcellent'
+          : p >= 70
+          ? 'mineR11.gradeGood'
+          : p >= 50
+          ? 'mineR11.gradeFair'
+          : p > 0
+          ? 'mineR11.gradePoor'
+          : 'mineR11.gradeUnavailable';
+      statusText = mineR11String(s, key);
+    } else if (summary.total > 0 && connectivity.probing.isNotEmpty) {
+      statusText = mineR11String(s, 'mineR11.checking');
     } else {
-      connectivityText = mineR11String(s, 'mineR11.untested');
+      statusText = mineR11String(s, 'mineR11.untested');
     }
+    // 大号数字只放真实连通率数值（未完成时用破折号占位），% 由组件单独排版。
+    final String percentText = summary.percent == null
+        ? '\u2014'
+        : '${summary.percent}';
+    final String sourceUnit = mineR11String(s, 'mineR11.sourceUnit');
+    // 点阵进度比例 = 该项数量 / 订阅源总数；总数为 0 时不点亮任何点。
+    double fractionOf(int value) =>
+        summary.total > 0 ? value / summary.total : 0;
+    final _OverviewData overview = _OverviewData(
+      title: mineR11String(s, 'mineR11.sourcesOverview'),
+      status: statusText,
+      percentText: percentText,
+      percentUnit: '%',
+      connectivityLabel: mineR11String(s, 'mineR11.connectivity'),
+      unit: sourceUnit,
+      metrics: <_SourceMetricData>[
+        _SourceMetricData(
+          label: mineR11String(s, 'mineR11.totalSources'),
+          value: '${summary.total}',
+          fraction: summary.total > 0 ? 1 : 0,
+        ),
+        _SourceMetricData(
+          label: mineR11String(s, 'mineR11.okSources'),
+          value: '${summary.ok}',
+          fraction: fractionOf(summary.ok),
+        ),
+        _SourceMetricData(
+          label: mineR11String(s, 'mineR11.failedSources'),
+          value: '${summary.failed}',
+          fraction: fractionOf(summary.failed),
+        ),
+        _SourceMetricData(
+          label: mineR11String(s, 'mineR11.untestedSources'),
+          value: '${summary.pending}',
+          fraction: fractionOf(summary.pending),
+        ),
+      ],
+      // 原「当前点播源」「运行概览」两张卡的真实数据并入本卡，不重复展示。
+      sourceLabel: mineR42String(s, 'mine.currentSource'),
+      sourceName: siteName,
+      costLabel: s.id('mine.parseTime'),
+      cost: cost,
+      kernelLabel: s.id('mine.kernel'),
+      kernelValue: s.id(ready ? 'mine.statusReady' : 'mine.statusNotLoaded'),
+    );
     return MazhaSystemOverlayRegion(
       surface: SurfaceLevel.page.colorOf(cs),
       child: Stack(
@@ -204,10 +256,7 @@ class _MineViewState extends ConsumerState<MineView> {
                 onSearch: () => ref
                     .read(shellProvider.notifier)
                     .select(MineView.searchTabIndex),
-                subscriptionsLabel: mineR43String(s, 'mine.subscriptions'),
-                subscriptionCount: urlCount,
-                connectivityLabel: mineR11String(s, 'mineR11.connectivity'),
-                connectivityValue: connectivityText,
+                overview: overview,
                 onOpenSubscriptions: () =>
                     unawaited(openSubscriptionPage(context)),
               ),
@@ -216,14 +265,6 @@ class _MineViewState extends ConsumerState<MineView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    _InfoCard(
-                      sourceLabel: mineR42String(s, 'mine.currentSource'),
-                      sourceName: siteName,
-                      statusLabel: mineR11String(s, 'mineR11.status'),
-                      statusValue: statusLabel,
-                      ready: ready,
-                    ),
-                    const SizedBox(height: 14),
                     _QuickEntries(
                       appearanceLabel: s.id('mine.appearance'),
                       netdiskLabel: mineR42String(s, 'mine.netdisk'),
@@ -253,20 +294,6 @@ class _MineViewState extends ConsumerState<MineView> {
                           ),
                         );
                       },
-                    ),
-                    const SizedBox(height: 14),
-                    _MetricsCard(
-                      title: mineR11String(s, 'mineR11.overview'),
-                      cost: cost,
-                      costLabel: s.id('mine.parseTime'),
-                      urlsText: s.idf('mine.itemsCount', <String, String>{
-                        'count': '$urlCount',
-                      }),
-                      urlsLabel: s.id('mine.subscriptionUrl'),
-                      kernel: s.id(
-                        ready ? 'mine.statusReady' : 'mine.statusNotLoaded',
-                      ),
-                      kernelLabel: s.id('mine.kernel'),
                     ),
                     const SizedBox(height: 22),
                     _SectionLabel(s.id('mine.library')),
@@ -433,7 +460,7 @@ class _MineViewState extends ConsumerState<MineView> {
   }
 }
 
-/// 顶部液态渐变 hero：外观入口 / 品牌胶囊、问候 + 标题 / 搜索入口、深色大状态卡。
+/// 顶部液态渐变 hero：外观入口 / 品牌胶囊、问候 + 标题 / 搜索入口、订阅源概览大状态卡。
 class _MineHero extends StatelessWidget {
   const _MineHero({
     required this.welcomeLabel,
@@ -442,10 +469,7 @@ class _MineHero extends StatelessWidget {
     required this.searchLabel,
     required this.onAppearance,
     required this.onSearch,
-    required this.subscriptionsLabel,
-    required this.subscriptionCount,
-    required this.connectivityLabel,
-    required this.connectivityValue,
+    required this.overview,
     required this.onOpenSubscriptions,
   });
 
@@ -455,10 +479,7 @@ class _MineHero extends StatelessWidget {
   final String searchLabel;
   final VoidCallback onAppearance;
   final VoidCallback onSearch;
-  final String subscriptionsLabel;
-  final int subscriptionCount;
-  final String connectivityLabel;
-  final String connectivityValue;
+  final _OverviewData overview;
   final VoidCallback onOpenSubscriptions;
 
   @override
@@ -557,13 +578,7 @@ class _MineHero extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              _HeroStatusCard(
-                label: subscriptionsLabel,
-                count: subscriptionCount,
-                connectivityLabel: connectivityLabel,
-                connectivityValue: connectivityValue,
-                onTap: onOpenSubscriptions,
-              ),
+              _SourceOverviewCard(data: overview, onTap: onOpenSubscriptions),
             ],
           ),
         ),
@@ -607,23 +622,18 @@ class _BrandPill extends StatelessWidget {
   }
 }
 
-/// 内嵌在渐变区底部的深色大状态卡：真实订阅源数量 + 真实连通率。
+/// 订阅源概览大状态卡（FINAL-CORRECTION）。
 ///
-/// 整卡可点 → 订阅源管理；刻意不用 Material 按钮（避免被页面守卫拦下），
-/// 用 Material + InkWell。
-class _HeroStatusCard extends StatelessWidget {
-  const _HeroStatusCard({
-    required this.label,
-    required this.count,
-    required this.connectivityLabel,
-    required this.connectivityValue,
-    required this.onTap,
-  });
+/// 结构按紫蓝参考图：顶行左标题 / 右真实状态；中部极大真实连通率数字（`%`
+/// 独立小字）；下方 2×2 指标（订阅源总数 / 正常连通 / 异常不可用 / 尚未检测）
+/// 各带一条点阵进度条；底部一行整合原「当前点播源」与「运行概览」的真实数据。
+/// 所有颜色均来自 ColorScheme：浅色用 inverseSurface 深底，深色用
+/// surfaceContainerHigh 再混入主题色，AMOLED / 动态色 / Emoji 主色 /
+/// Image Monet 自动适配。
+class _SourceOverviewCard extends StatelessWidget {
+  const _SourceOverviewCard({required this.data, required this.onTap});
 
-  final String label;
-  final int count;
-  final String connectivityLabel;
-  final String connectivityValue;
+  final _OverviewData data;
   final VoidCallback onTap;
 
   @override
@@ -632,69 +642,206 @@ class _HeroStatusCard extends StatelessWidget {
     final bool dark = cs.brightness == Brightness.dark;
     final Color background = dark ? cs.surfaceContainerHigh : cs.inverseSurface;
     final Color foreground = dark ? cs.onSurface : cs.onInverseSurface;
+    final Color tintA = Color.lerp(background, cs.primary, dark ? 0.18 : 0.10)!;
+    final Color tintB = Color.lerp(
+      background,
+      cs.tertiary,
+      dark ? 0.12 : 0.08,
+    )!;
+    final Color active = foreground.withValues(alpha: 0.92);
+    final Color inactive = foreground.withValues(alpha: 0.20);
+    final Color marker = foreground.withValues(alpha: 0.96);
+    final Color quiet = foreground.withValues(alpha: 0.64);
+    final Color hairline = foreground.withValues(alpha: 0.14);
+
+    Widget cell(_SourceMetricData m) => _OverviewMetric(
+      data: m,
+      unit: data.unit,
+      foreground: foreground,
+      activeColor: active,
+      inactiveColor: inactive,
+      markerColor: marker,
+    );
+
     return Material(
       color: background,
       borderRadius: AppRadius.all(ExpressiveTokens.cornerXxl),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 18, 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: foreground.withValues(alpha: 0.72)),
-                    ),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '$count',
-                        style: AppTextStyle.largeTitle
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              fontSize: 64,
-                              height: 1.0,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -2.4,
-                              color: foreground,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[tintA, background, tintB],
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+            child: DockTrailingInset(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          data.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.headline
+                              .of(context)
+                              .copyWith(
+                                color: foreground.withValues(alpha: 0.92),
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        data.status,
+                        maxLines: 1,
+                        style: AppTextStyle.headline
+                            .of(context, emphasized: true)
+                            .copyWith(color: foreground),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          data.percentText,
+                          style: AppTextStyle.display
+                              .of(context, emphasized: true)
+                              .copyWith(
+                                fontSize: 88,
+                                height: 1.0,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -3,
+                                color: foreground,
+                              ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          data.percentUnit,
+                          style: AppTextStyle.title2
+                              .of(context)
+                              .copyWith(
+                                color: foreground.withValues(alpha: 0.86),
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
-                    connectivityLabel,
+                    data.connectivityLabel,
                     style: AppTextStyle.footnote
                         .of(context)
-                        .copyWith(color: foreground.withValues(alpha: 0.72)),
+                        .copyWith(color: quiet),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    connectivityValue,
-                    style: AppTextStyle.title2
-                        .of(context, emphasized: true)
-                        .copyWith(color: foreground),
+                  const SizedBox(height: 20),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(child: cell(data.metrics[0])),
+                      const SizedBox(width: 20),
+                      Expanded(child: cell(data.metrics[1])),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(child: cell(data.metrics[2])),
+                      const SizedBox(width: 20),
+                      Expanded(child: cell(data.metrics[3])),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Divider(height: 1, thickness: 1, color: hairline),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        data.sourceLabel,
+                        style: AppTextStyle.caption2
+                            .of(context)
+                            .copyWith(color: quiet),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          data.sourceName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: AppTextStyle.footnote
+                              .of(context, emphasized: true)
+                              .copyWith(
+                                color: foreground.withValues(alpha: 0.95),
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 4,
+                    children: <Widget>[
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            data.costLabel,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(color: quiet),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            data.cost,
+                            style: AppTextStyle.caption2
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  color: foreground.withValues(alpha: 0.90),
+                                ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            data.kernelLabel,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(color: quiet),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            data.kernelValue,
+                            style: AppTextStyle.caption2
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  color: foreground.withValues(alpha: 0.90),
+                                ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -702,107 +849,123 @@ class _HeroStatusCard extends StatelessWidget {
   }
 }
 
-/// 双行信息卡：当前点播源（原样站源名）+ 运行状态。
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({
-    required this.sourceLabel,
-    required this.sourceName,
-    required this.statusLabel,
-    required this.statusValue,
-    required this.ready,
+/// 2×2 指标格：标签 / 数量 + 单位 / 点阵进度条。
+class _OverviewMetric extends StatelessWidget {
+  const _OverviewMetric({
+    required this.data,
+    required this.unit,
+    required this.foreground,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.markerColor,
   });
 
-  final String sourceLabel;
-  final String sourceName;
-  final String statusLabel;
-  final String statusValue;
-  final bool ready;
+  final _SourceMetricData data;
+  final String unit;
+  final Color foreground;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color markerColor;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final Color line = cs.outlineVariant.withValues(alpha: 0.45);
-    final Color dot = ready ? const Color(0xFF4ADE80) : cs.outline;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: SurfaceLevel.card.colorOf(cs),
-        borderRadius: AppRadius.all(ExpressiveTokens.cornerXl),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: DockTrailingInset(
-          child: Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          data.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyle.footnote
+              .of(context)
+              .copyWith(color: foreground.withValues(alpha: 0.72)),
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              _InfoRow(
-                label: sourceLabel,
-                trailing: Text(
-                  sourceName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
-                ),
+              Text(
+                data.value,
+                style: AppTextStyle.title2
+                    .of(context, emphasized: true)
+                    .copyWith(color: foreground),
               ),
-              Divider(height: 1, thickness: 1, color: line),
-              _InfoRow(
-                label: statusLabel,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: dot,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const SizedBox(width: 8, height: 8),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      statusValue,
-                      style: AppTextStyle.footnote
-                          .of(context, emphasized: true)
-                          .copyWith(color: cs.onSurface),
-                    ),
-                  ],
-                ),
+              const SizedBox(width: 4),
+              Text(
+                unit,
+                style: AppTextStyle.footnote
+                    .of(context)
+                    .copyWith(color: foreground.withValues(alpha: 0.55)),
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 10),
+        DotMatrixProgress(
+          fraction: data.fraction,
+          activeColor: activeColor,
+          inactiveColor: inactiveColor,
+          markerColor: markerColor,
+        ),
+      ],
     );
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.trailing});
+/// 单个订阅源统计指标的数据载体。
+class _SourceMetricData {
+  const _SourceMetricData({
+    required this.label,
+    required this.value,
+    required this.fraction,
+  });
 
   final String label;
-  final Widget trailing;
+  final String value;
 
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        children: <Widget>[
-          Text(
-            label,
-            style: AppTextStyle.footnote
-                .of(context)
-                .copyWith(color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(alignment: Alignment.centerRight, child: trailing),
-          ),
-        ],
-      ),
-    );
-  }
+  /// 该项 / 订阅源总数，供点阵进度条使用（0..1）。
+  final double fraction;
+}
+
+/// 订阅源概览大状态卡所需的全部真实数据。
+class _OverviewData {
+  const _OverviewData({
+    required this.title,
+    required this.status,
+    required this.percentText,
+    required this.percentUnit,
+    required this.connectivityLabel,
+    required this.unit,
+    required this.metrics,
+    required this.sourceLabel,
+    required this.sourceName,
+    required this.costLabel,
+    required this.cost,
+    required this.kernelLabel,
+    required this.kernelValue,
+  });
+
+  final String title;
+  final String status;
+  final String percentText;
+  final String percentUnit;
+  final String connectivityLabel;
+  final String unit;
+
+  /// 2×2：总数 / 正常连通 / 异常不可用 / 尚未检测。
+  final List<_SourceMetricData> metrics;
+  final String sourceLabel;
+  final String sourceName;
+  final String costLabel;
+  final String cost;
+  final String kernelLabel;
+  final String kernelValue;
 }
 
 /// 三张等宽等高快捷卡：外观 / 网盘 / 直播。
@@ -925,135 +1088,6 @@ class _QuickCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 运行概览大卡：解析耗时 / 订阅地址 / 内核 三项真实指标。
-class _MetricsCard extends StatelessWidget {
-  const _MetricsCard({
-    required this.title,
-    required this.cost,
-    required this.costLabel,
-    required this.urlsText,
-    required this.urlsLabel,
-    required this.kernel,
-    required this.kernelLabel,
-  });
-
-  final String title;
-  final String cost;
-  final String costLabel;
-  final String urlsText;
-  final String urlsLabel;
-  final String kernel;
-  final String kernelLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final bool stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.6;
-    final Widget costMetric = _Metric(
-      value: cost,
-      label: costLabel,
-      foreground: cs.onSurface,
-    );
-    final Widget urlsMetric = _Metric(
-      value: urlsText,
-      label: urlsLabel,
-      foreground: cs.onSurface,
-    );
-    final Widget kernelMetric = _Metric(
-      value: kernel,
-      label: kernelLabel,
-      foreground: cs.onSurface,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: SurfaceLevel.card.colorOf(cs),
-        borderRadius: AppRadius.all(ExpressiveTokens.cornerXxl),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        child: DockTrailingInset(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                title,
-                style: AppTextStyle.headline.of(context, emphasized: true),
-              ),
-              const SizedBox(height: 16),
-              if (stacked) ...<Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: costMetric),
-                    const SizedBox(width: 12),
-                    Expanded(child: urlsMetric),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: kernelMetric),
-                    const SizedBox(width: 12),
-                    const Expanded(child: SizedBox.shrink()),
-                  ],
-                ),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: costMetric),
-                    const SizedBox(width: 12),
-                    Expanded(child: urlsMetric),
-                    const SizedBox(width: 12),
-                    Expanded(child: kernelMetric),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({
-    required this.value,
-    required this.label,
-    required this.foreground,
-  });
-
-  final String value;
-  final String label;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyle.subheadline
-              .of(context, emphasized: true)
-              .copyWith(color: foreground),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTextStyle.caption2
-              .of(context)
-              .copyWith(color: foreground.withValues(alpha: 0.70)),
-        ),
-      ],
     );
   }
 }
