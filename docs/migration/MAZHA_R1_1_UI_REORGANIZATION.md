@@ -209,3 +209,11 @@
 - `30_font_menu.png`：字体选择弹出菜单。
 - `31_text_size_slider.png`：文字大小 `AppSlider`（拖动后 100%→125%）。
 - 说明：动态取色在 Fold6 上默认强调色与系统 Material You 调色板同源（`systemAccentProvider` 读 `DynamicColorPlugin`），开关前后色调相近属预期，截图证明开关状态与主题中心渲染；临时文件（`_theme_scrolled.png` / `_tmp_*.png` / `_ui.xml`）已删除。
+
+### 提交与推送（2026-12-21 晚）
+- 提交 `0a641a2`（`0a641a2cbd2233bbe008cd457959037bdd6609ef`）：`fix(theme): 修复 Emoji 主色仅前 16 项生效并补齐 R1.1 真机证据`（19 文件，+109/-4；逐文件 `git add --`，未用 `-A`/`.`；P9 23 行未动）。
+- 提交前 `verify_p9.ps1`：`files=27 same=24 diff=3`（DIFF：MainActivity.kt / ref_player_stage.dart / player_stage.dart，均为既有 P9 WIP）、`worktreeStatusLines=42`、`aheadBehind=0 0`、`head=3e370e6745e022667683048617721c3227af3289`。
+- 推送：`git push origin main` → `3e370e6..0a641a2  main -> main`。
+- 三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `0a641a2cbd2233bbe008cd457959037bdd6609ef`。
+- 推送后 `verify_p9.ps1`：`files=27 same=24 diff=3`、`worktreeStatusLines=23`（只剩 P9 WIP）、`aheadBehind 0 0`、`head=0a641a2cbd2233bbe008cd457959037bdd6609ef`。
+- 本段回填提交：`docs(r1.1): 回填 Emoji 主色修复提交 SHA`（见 `git log --oneline -3`；回填后 HEAD 为该 docs 提交）。
