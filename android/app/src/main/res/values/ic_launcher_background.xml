@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MAZHA launcher icon background: default brand primary color (kDefaultPrimaryColor 0xFF007AFF). -->
+    <color name="ic_launcher_background">#FF007AFF</color>
+</resources>
