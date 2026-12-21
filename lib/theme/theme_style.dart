@@ -4,27 +4,65 @@ import 'package:material_ui/material_ui.dart' show DynamicSchemeVariant;
 /// 主题相关的枚举与调色板，1:1 对应 FlClash `lib/enum/enum.dart` +
 /// `lib/common/color.dart` + `lib/common/constant.dart`：
 ///
-/// - `ColorStyle { vivid, tinted, soft, monochrome }`，各自映射到
-///   material_color_utilities 的 `Variant`（vivid/tinted→content、
-///   soft→tonalSpot、monochrome→monochrome）
+/// - `ColorStyle`（原 MAZHA 4 种 → R1 迁移扩展为 ImageToolbox `PaletteStyle`
+///   的 9 种配色方案）：tonalSpot / neutral / vibrant / expressive / rainbow /
+///   fruitSalad / monochrome / fidelity / content，各自映射到
+///   material_color_utilities 的 `Variant`
 /// - `LiquidGlassMode { none, standard, ultra }`
 /// - `TabAnimation { slide, fade }`
 /// - 导航栏 `floating`（自定义 dock）/ `docked`（Material NavigationBar）
+/// - `AppIconShape`（图标/入口容器形状，ImageToolbox `IconShape`/`ShapeType`）
+///
+/// 旧枚举值（vivid / tinted / soft / monochrome）以静态别名保留，旧存档里
+/// 的字符串在 `AppearanceSettings.fromJson` 中映射：vivid/tinted→content、
+/// soft→tonalSpot、monochrome→monochrome。
 enum ColorStyle {
-  vivid('鲜明'),
-  tinted('柔和着色'),
-  soft('低饱和'),
-  monochrome('单色');
+  tonalSpot('柔和色调', DynamicSchemeVariant.tonalSpot),
+  neutral('中性', DynamicSchemeVariant.neutral),
+  vibrant('鲜明', DynamicSchemeVariant.vibrant),
+  expressive('表现力', DynamicSchemeVariant.expressive),
+  rainbow('彩虹', DynamicSchemeVariant.rainbow),
+  fruitSalad('果昔', DynamicSchemeVariant.fruitSalad),
+  monochrome('单色', DynamicSchemeVariant.monochrome),
+  fidelity('高保真', DynamicSchemeVariant.fidelity),
+  content('内容', DynamicSchemeVariant.content);
 
-  const ColorStyle(this.label);
+  const ColorStyle(this.label, this.variant);
 
   final String label;
+  final DynamicSchemeVariant variant;
 
-  DynamicSchemeVariant get variant => switch (this) {
-    ColorStyle.vivid || ColorStyle.tinted => DynamicSchemeVariant.content,
-    ColorStyle.soft => DynamicSchemeVariant.tonalSpot,
-    ColorStyle.monochrome => DynamicSchemeVariant.monochrome,
+  /// 旧版 `ColorStyle.vivid`（= content）。
+  static const ColorStyle vivid = ColorStyle.content;
+
+  /// 旧版 `ColorStyle.tinted`（= content）。
+  static const ColorStyle tinted = ColorStyle.content;
+
+  /// 旧版 `ColorStyle.soft`（= tonalSpot）。
+  static const ColorStyle soft = ColorStyle.tonalSpot;
+
+  /// 旧存档值 → 新枚举（vivid/tinted→content、soft→tonalSpot）。
+  static ColorStyle fromLegacyName(String? name) => switch (name) {
+    'vivid' || 'tinted' => ColorStyle.content,
+    'soft' => ColorStyle.tonalSpot,
+    _ => ColorStyle.values.firstWhere(
+      (ColorStyle value) => value.name == name,
+      orElse: () => ColorStyle.content,
+    ),
   };
+}
+
+/// 图标/入口容器形状（ImageToolbox `IconShape` + `ShapeType` 的常用子集）。
+enum AppIconShape {
+  squircle('超椭圆'),
+  rounded('圆角'),
+  cut('切角'),
+  circle('圆形'),
+  pill('胶囊');
+
+  const AppIconShape(this.label);
+
+  final String label;
 }
 
 enum LiquidGlassMode {

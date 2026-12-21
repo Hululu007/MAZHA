@@ -1,10 +1,11 @@
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
+import 'package:m3_catvod/theme/appearance_scheme.dart';
 import 'package:m3_catvod/theme/color_scheme.dart';
 import 'package:m3_catvod/theme/dynamic_accent.dart';
-import 'package:m3_catvod/theme/theme_style.dart';
 import 'package:m3_catvod/ui/liquid_glass.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/typography.dart';
@@ -22,21 +23,49 @@ class ThemeLivePreview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppearanceSettings settings = ref.watch(appearanceProvider);
     final Color? accent = ref.watch(systemAccentProvider).value;
-    final Color seed = settings.primaryColor == null
-        ? (accent ?? colorOfInt(kDefaultPrimaryColor))
-        : colorOfInt(settings.effectivePrimaryColor);
+    final AppearanceColoring coloring = resolveAppearanceColoring(
+      settings,
+      accent: accent,
+    );
+    final Color seed = coloring.seed;
+    final bool useDynamic = settings.dynamicColors;
 
-    final ColorScheme light = resolveColorScheme(
-      brightness: Brightness.light,
-      seed: seed,
-      style: settings.colorStyle,
+    return DynamicColorBuilder(
+      builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+        final ColorScheme light = resolveColorScheme(
+          brightness: Brightness.light,
+          seed: seed,
+          style: settings.colorStyle,
+          tuple: useDynamic ? null : coloring.tuple,
+          contrastLevel: settings.contrastLevel,
+          invertColors: settings.invertColors,
+          colorBlindType: settings.colorBlindType,
+          dynamicBase: useDynamic ? lightDynamic : null,
+        );
+        final ColorScheme dark = resolveColorScheme(
+          brightness: Brightness.dark,
+          seed: seed,
+          style: settings.colorStyle,
+          pureBlack: settings.pureBlack,
+          tuple: useDynamic ? null : coloring.tuple,
+          contrastLevel: settings.contrastLevel,
+          invertColors: settings.invertColors,
+          colorBlindType: settings.colorBlindType,
+          dynamicBase: useDynamic ? darkDynamic : null,
+          amoledExtended: settings.amoledExtended,
+        );
+
+        return _buildPreview(context, settings, light, dark);
+      },
     );
-    final ColorScheme dark = resolveColorScheme(
-      brightness: Brightness.dark,
-      seed: seed,
-      style: settings.colorStyle,
-      pureBlack: settings.pureBlack,
-    );
+  }
+
+  Widget _buildPreview(
+    BuildContext context,
+    AppearanceSettings settings,
+    ColorScheme light,
+    ColorScheme dark,
+  ) {
 
     final bool split = settings.themeMode == ThemeMode.system;
     final ColorScheme active =
@@ -64,7 +93,9 @@ class ThemeLivePreview extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         SizedBox(
-          height: 196,
+          // 208：垂直 dock（3×22+2×6）+ 三张卡片最小 8 需要 202，
+          // 196 会在系统主题（左右分屏）下溢出 6px。
+          height: 208,
           child: ClipRRect(
             borderRadius: AppRadius.all(24),
             child: split

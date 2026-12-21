@@ -1,17 +1,16 @@
 import 'dart:async';
-import 'package:flutter/widgets.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:m3_catvod/catvod/quark_pan.dart';
+import 'package:m3_catvod/common/poster_palette.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/app_frame.dart';
 import 'package:m3_catvod/config/subscription.dart';
-import 'package:m3_catvod/l10n/app_language.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/l10n/ui_localizations.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/theme/app_theme.dart';
-import 'package:m3_catvod/theme/color_scheme.dart';
+import 'package:m3_catvod/theme/appearance_scheme.dart';
 import 'package:m3_catvod/theme/dynamic_accent.dart';
-import 'package:m3_catvod/theme/theme_style.dart';
 import 'package:m3_catvod/ui/keyboard_inset_hold.dart';
 import 'package:m3_catvod/ui/scroll_behavior.dart';
 import 'package:m3_catvod/ui/pan/quark_web_host.dart';
@@ -23,8 +22,9 @@ import 'package:material_ui/material_ui.dart';
 /// MaterialApp（M3 Expressive 主题 + 跨主题淡入）→ AppFrame（ViewScope /
 /// MeasureScope / LiquidGlass 宿主）→ AppShell（底部栏 + 玻璃态侧边栏）。
 ///
-/// 主题的所有开关都来自 `appearanceProvider`（即「工具 · 主题」页）：
-/// 模式 / 主色 / 配色风格 / 纯黑 / 玻璃质量 / 字体 / 字阶，改一项整站重算。
+/// 主题的所有开关都来自 `appearanceProvider`（唯一状态源）：
+/// 模式 / 主色 / 9 种配色方案 / 六槽 tuple / 对比度 / 反色 / 色盲 /
+/// 动态色 / AMOLED（标准·扩展）/ 背景 / 边框 / 阴影 / 字体，改一项整站重算。
 class M3CatVodApp extends ConsumerWidget {
   const M3CatVodApp({super.key});
 
@@ -36,60 +36,73 @@ class M3CatVodApp extends ConsumerWidget {
     final locale = appearance.locale;
     // 系统强调色（Material You）优先；用户明确选了主色就用用户的。
     final accent = ref.watch(systemAccentProvider).value;
-    final seed = appearance.primaryColor == null
-        ? (accent ?? colorOfInt(kDefaultPrimaryColor))
-        : colorOfInt(appearance.effectivePrimaryColor);
+    final customization = customizationTokensOf(appearance);
 
-    final lightScheme = resolveColorScheme(
-      brightness: Brightness.light,
-      seed: seed,
-      style: appearance.colorStyle,
-      pureBlack: false,
-    );
-    final darkScheme = resolveColorScheme(
-      brightness: Brightness.dark,
-      seed: seed,
-      style: appearance.colorStyle,
-      pureBlack: appearance.pureBlack,
-    );
+    return DynamicColorBuilder(
+      builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+        return ValueListenableBuilder<Color?>(
+          valueListenable: PosterPalette.monetSeed,
+          builder: (BuildContext context, Color? imageSeed, Widget? _) {
+            final ColorScheme lightScheme = resolveAppearanceScheme(
+              appearance,
+              brightness: Brightness.light,
+              accent: accent,
+              imageSeed: imageSeed,
+              dynamicBase: lightDynamic,
+            );
+            final ColorScheme darkScheme = resolveAppearanceScheme(
+              appearance,
+              brightness: Brightness.dark,
+              accent: accent,
+              imageSeed: imageSeed,
+              dynamicBase: darkDynamic,
+            );
 
-    return MaterialApp(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      navigatorKey: appNavigatorKey,
-      onNavigationNotification: (_) => true,
-      localizationsDelegates: const [
-        AppStrings.delegate,
-        M3UiLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
-      supportedLocales: AppStrings.supportedLocales,
-      locale: locale,
-      scrollBehavior: const BaseScrollBehavior(),
-      themeMode: appearance.themeMode,
-      theme: buildAppTheme(
-        colorScheme: lightScheme,
-        brightness: Brightness.light,
-        fontFamily: appearance.fontFamily,
-      ),
-      darkTheme: buildAppTheme(
-        colorScheme: darkScheme,
-        brightness: Brightness.dark,
-        fontFamily: appearance.fontFamily,
-      ),
-      themeAnimationStyle: AnimationStyle.noAnimation,
-      builder: (context, child) => ThemeCrossFade(
-        child: AppFrame(
-          child: Stack(
-            children: <Widget>[
-              if (child != null) child,
-              // 常驻的夸克网页内核（1×1 不可见），云盘接口靠它带会话。
-              const Positioned(left: 0, top: 0, child: QuarkWebHost()),
-            ],
-          ),
-        ),
-      ),
-      home: const KeyboardInsetHold(child: AppShell()),
+            return MaterialApp(
+              title: appName,
+              debugShowCheckedModeBanner: false,
+              navigatorKey: appNavigatorKey,
+              onNavigationNotification: (_) => true,
+              localizationsDelegates: const [
+                AppStrings.delegate,
+                M3UiLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppStrings.supportedLocales,
+              locale: locale,
+              scrollBehavior: const BaseScrollBehavior(),
+              themeMode: appearance.themeMode,
+              theme: buildAppTheme(
+                colorScheme: lightScheme,
+                brightness: Brightness.light,
+                fontFamily: appearance.fontFamily,
+                customization: customization,
+                appBackgroundEnabled: appearance.appBackground.enabled,
+              ),
+              darkTheme: buildAppTheme(
+                colorScheme: darkScheme,
+                brightness: Brightness.dark,
+                fontFamily: appearance.fontFamily,
+                customization: customization,
+                appBackgroundEnabled: appearance.appBackground.enabled,
+              ),
+              themeAnimationStyle: AnimationStyle.noAnimation,
+              builder: (context, child) => ThemeCrossFade(
+                child: AppFrame(
+                  child: Stack(
+                    children: <Widget>[
+                      ?child,
+                      // 常驻的夸克网页内核（1×1 不可见），云盘接口靠它带会话。
+                      const Positioned(left: 0, top: 0, child: QuarkWebHost()),
+                    ],
+                  ),
+                ),
+              ),
+              home: const KeyboardInsetHold(child: AppShell()),
+            );
+          },
+        );
+      },
     );
   }
 }

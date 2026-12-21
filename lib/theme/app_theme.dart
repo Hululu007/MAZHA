@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:m3_catvod/theme/customization_tokens.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/shape.dart';
@@ -41,8 +42,11 @@ ThemeData buildAppTheme({
   required ColorScheme colorScheme,
   required Brightness brightness,
   String? fontFamily,
+  MazhaCustomizationTokens customization =
+      MazhaCustomizationTokens.defaults,
+  bool appBackgroundEnabled = false,
 }) {
-  return ThemeData(
+  ThemeData theme = ThemeData(
     useMaterial3: true,
     pageTransitionsTheme: _pageTransitionsThemeOf(colorScheme),
     actionIconTheme: _actionIconTheme,
@@ -51,7 +55,14 @@ ThemeData buildAppTheme({
     extensions: [
       if (brightness == Brightness.dark) ElevatedColorScheme(colorScheme.elevated),
     ],
-  ).withAppShapes.withAppSurfaces.withAppTypography;
+  ).withAppShapes.withAppSurfaces.withAppTypography.withAppCustomization(
+    customization,
+  );
+  if (appBackgroundEnabled) {
+    // 应用背景层画在 AppFrame 的 Stack 底层；页面 Scaffold 需透出背景。
+    theme = theme.copyWith(scaffoldBackgroundColor: Colors.transparent);
+  }
+  return theme;
 }
 
 /// 平台兜底字体：中文优先思源/系统黑体，避免 JetBrainsMono 之类等宽字体

@@ -14,6 +14,7 @@ import 'package:m3_catvod/metadata/tmdb_net_probe.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
+import 'package:m3_catvod/theme/customization_tokens.dart';
 import 'package:m3_catvod/ui/about/about_view.dart';
 import 'package:m3_catvod/ui/context.dart';
 import 'package:m3_catvod/ui/data/data_hub_entry.dart';
@@ -116,6 +117,8 @@ class MineView extends ConsumerWidget {
         : mineR42String(s, 'mine.noSource');
     final bool ready = sites > 0;
     final String statusLabel = s.id(ready ? 'mine.running' : 'mine.pendingReady');
+    // ImageToolbox `mainScreenTitle`：用户自定义的页面标题（空则用默认「我的」）。
+    final String? customTitle = ref.watch(appearanceProvider).mainScreenTitle;
 
     return MazhaSystemOverlayRegion(
       surface: SurfaceLevel.page.colorOf(cs),
@@ -125,7 +128,7 @@ class MineView extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4),
             child: Text(
-              s.id('nav.mine'),
+              customTitle ?? s.id('nav.mine'),
               style: AppTextStyle.pageTitle.of(context, emphasized: true),
             ),
           ),
@@ -808,7 +811,8 @@ class _QuickCard extends StatelessWidget {
                 DecoratedBox(
                   decoration: ShapeDecoration(
                     color: cs.onSecondaryContainer.withValues(alpha: 0.14),
-                    shape: ExpressiveShape.squircle(ExpressiveTokens.cornerMd),
+                    // 图标容器形状跟随「自定义外观 → 图标形状」Token（默认超椭圆）。
+                    shape: iconContainerShapeOf(context, radius: 14),
                   ),
                   child: SizedBox(
                     width: 40,

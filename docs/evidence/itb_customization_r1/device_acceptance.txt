@@ -1,0 +1,55 @@
+MAZHA-ITB-CUSTOMIZATION-MIGRATION-R1 — Fold6 真机验收记录
+============================================================
+
+设备：Samsung Galaxy Z Fold6（SM-W9025，序列号 RFCX61NMQQM），Android 15，420 dpi（2.625），
+屏幕：内屏 1856×2160 px（707.0×822.9 dp），外屏 968×2376 px（368.8×905.1 dp）。
+打包：Release APK，applicationId com.m3catvod，versionCode 2490。
+
+APK 批次（同一份代码 + 两次真机验收中即时修正）：
+1) 829D2B12D216F2A1932FBFA7639CFBF11EFEB6B3F39CA49501B353B2F08D125A（12:05:31）— 首轮验收（截图 01–15 中部分）
+2) CA792837BC83401BFBE16ABBECE2BE6A64151821F41837555445409196BC43A2（12:18:37）— 修正应用背景被不透明 Scaffold 遮挡（截图 13–28）
+3) 3F5B45608A32173D29B9698D7940EF7893572F0EF7715350217CAAB120E3436D（12:28:10）— 最终版：背景透明度改为 ITB withAppBackground 缓动口径（截图 29–39）
+
+安装：adb install -r（Success），`dumpsys package com.m3catvod` → versionCode=2490 / minSdk=24 / targetSdk=37
+启动：adb shell monkey -p com.m3catvod -c android.intent.category.LAUNCHER 1
+
+验收路径与截图（docs/evidence/itb_customization_r1/）：
+- 01_home：首页（浅色、液态玻璃 dock）；02_mine_light：我的页（浅色、快捷卡）
+- 03_theme_center_top：外观中心顶部 = 主题实时预览 + 「自定义外观」入口 + 外观模式 + 纯黑模式三档（关闭/标准/扩展）
+- 04_customize_top：自定义外观页顶部 = 9 种配色方案 chips + 16 个默认配色元组 + 添加按钮
+- 05_style_rainbow：选中「彩虹」配色方案
+- 06_colorblind_deuteran：色盲模拟（绿色弱）；07_invert：反色主题；08_emoji_primary：Emoji 主色（🔥）
+- 13_icon_shape_circle：图标形状选中「圆形」；15_mine_circle：我的页快捷卡图标容器变为圆形
+- 17_dark_theme：深色模式；18_amoled_standard：纯黑标准档；19_amoled_extended：纯黑扩展档
+- 20_home_amoled_extended：AMOLED 扩展档下的「我的」页（背景已启用，transparency=0.05）
+- 21_custom_bottom：自定义页底部（边框与阴影 6 开关、主屏标题输入框、主题库）
+- 23_mine_title：主屏标题覆盖为 MAZHA 后「我的」页标题生效
+- 24_bottom_before_save → 25_theme_saved：主题库保存名为 NightMode 的外观快照
+- 25b/26/27：关闭 AMOLED → 应用 NightMode 主题（纯黑扩展档恢复，见 39）
+- 29_final_home：最终 APK 安装后冷启动，持久化设置恢复（深色 + AMOLED 扩展 + 背景 + 标题 MAZHA）
+- 30_dynamic_colors_on：系统动态取色（Material You）开启后的主题（取壁纸主色）
+- 31_transparency_80_setting → 32/33：背景透明度 80% 时的外观页与「我的」页（文字仍可读）
+- 34_outer_screen：外屏（cmd device_state state 0，968×2376）；35_landscape_mine / 36_landscape_theme_center / 37_landscape_custom：内屏横屏（2160×1856）
+- 38_contrast_06：对比度档位 0.60；39_theme_center_after_apply_amoled：应用主题后回到外观中心，纯黑档位显示「扩展」被选中
+
+通过项（PASS）：
+- 9 种配色方案切换、16 默认配色元组选择、对比度滑条（0.60）、反色主题、色盲模拟 8 档、Emoji 主色（🔥）、
+  AMOLED 标准/扩展两档（且扩展档下与背景透明叠加可见渐变）、图标形状（我的页快捷卡容器变圆形）、
+  主屏标题覆盖（MAZHA）、主题库保存与应用（应用恢复 AMOLED 扩展档）、冷启动持久化、
+  系统动态取色开启、应用背景（76 渐变预设 / 场景 / 角度 / 透明度 / 模糊 / 背景取色入口）、
+  内屏 + 外屏（折叠态 0）+ 内屏横屏（user_rotation=1, accelerometer_rotation=0）。
+- 布局：外观页与自定义页在内屏 707.0×822.9 dp、外屏 368.8×905.1 dp、内屏横屏 822.9×707.0 dp 均可滚动操作，
+  无 RenderFlex 溢出（自定义页宽屏下 chips 自动换行）。
+
+部分通过 / 说明（PARTIAL / 备注）：
+- 图片取色（Image Monet）仅做代码接线（PosterPalette.monetSeed ← 海报主色提取成功时更新；app.dart 监听并作为种子）；
+  真机未做「海报加载后主色变化」的截图证据 → 本次真机为 NOT TESTED（自动化测试覆盖种子优先级）。
+- 开关阴影 / 滑块阴影：以自定义 Token 记录（M3 的 Switch/Slider 没有 elevation 参数，页面上已注明「以自定义 Token 记录，供后续组件消费」）。
+- 应用背景 + 纯黑扩展档共存时，表面族 alpha 透出背景渐变，纯黑被背景叠加（属两者语义叠加，截图 31–33 可见）；
+  如需纯黑请关闭应用背景或降低透明度。
+- 外屏「我的」页底部悬浮 dock 与列表最后一行有重叠（既有布局问题，与本轮主题迁移无关）。
+- 应用背景在旧版（CA79 之前）存在被 Scaffold 不透明表面遮挡的问题；最终版已修复（3F5B 截图 31–33 可见渐变）。
+
+状态采集：
+- 每次截图前 `adb shell screencap -p /sdcard/x.png` + `adb pull`；UI 节点来自 `adb shell uiautomator dump`。
+- 外屏切换：`adb shell cmd device_state state 0`（折叠态=0）/ `state 3`（展开态）；旋转：`settings put system user_rotation 1/0`。

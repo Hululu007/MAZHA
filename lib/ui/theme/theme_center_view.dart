@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
+import 'package:m3_catvod/l10n/appearance_r1_strings.dart';
 import 'package:m3_catvod/theme/theme_style.dart';
 import 'package:m3_catvod/ui/context.dart';
 import 'package:m3_catvod/ui/widgets/glass.dart';
@@ -9,6 +10,7 @@ import 'package:m3_catvod/ui/widgets/connected_button_group.dart';
 import 'package:m3_catvod/ui/widgets/segmented_capsule.dart';
 import 'package:m3_catvod/ui/theme/color_editor_dialog.dart';
 import 'package:m3_catvod/ui/theme/liquid_glass_picker.dart';
+import 'package:m3_catvod/ui/theme/theme_customization_view.dart';
 import 'package:m3_catvod/ui/theme/theme_preview.dart';
 import 'package:m3_catvod/ui/settings/diag_section.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
@@ -34,6 +36,7 @@ class ThemeCenterView extends ConsumerWidget {
     final settings = ref.watch(appearanceProvider);
     final notifier = ref.read(appearanceProvider.notifier);
     final colorScheme = context.colorScheme;
+    final s = AppStrings.of(context);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -69,6 +72,25 @@ class ThemeCenterView extends ConsumerWidget {
                 children: [
                   const ThemeLivePreview(),
                   const SizedBox(height: 16),
+                  // ── 自定义外观（ImageToolbox Customization 迁移入口）──────────
+                  _Section(
+                    title: appearanceR1String(s, 'itbCustomization.sectionTitle'),
+                    glyph: AppGlyphs.palette,
+                    subtitle: appearanceR1String(s, 'itbCustomization.sectionSubtitle'),
+                    child: ExpressiveButton(
+                      label: appearanceR1String(s, 'itbCustomization.open'),
+                      icon: const GlyphIcon(AppGlyphs.settings),
+                      expand: true,
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ThemeCustomizationView(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   // ── 主题模式 ───────────────────────────────────────────────
                   _Section(
                     title: AppStrings.of(context).id('appearance.appearanceMode'),
@@ -103,19 +125,21 @@ class ThemeCenterView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // ── 纯黑模式 ───────────────────────────────────────────────
+                  // ── 纯黑模式（AMOLED：关 / 标准 / 扩展）──────────────────────
                   _Section(
                     title: AppStrings.of(context).id('appearance.pureBlack'),
                     glyph: AppGlyphs.pureBlack,
-                    subtitle: AppStrings.of(context).id('appearance.darkSurface'),
-                    child: CapsuleSegmented<bool>(
-                      values: const <bool>[false, true],
+                    subtitle: appearanceR1String(s, 'amoled.subtitle'),
+                    child: CapsuleSegmented<int>(
+                      key: const ValueKey<String>('amoled-level-segmented'),
+                      values: const <int>[0, 1, 2],
                       labels: <String>[
-                        AppStrings.of(context).id('appearance.standard'),
-                        AppStrings.of(context).id('appearance.darkSurface'),
+                        appearanceR1String(s, 'amoled.off'),
+                        appearanceR1String(s, 'amoled.standard'),
+                        appearanceR1String(s, 'amoled.extended'),
                       ],
-                      selected: settings.pureBlack,
-                      onChanged: notifier.setPureBlack,
+                      selected: settings.amoledLevel,
+                      onChanged: notifier.setAmoledLevel,
                     ),
                   ),
                   const SizedBox(height: 16),

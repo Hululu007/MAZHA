@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/ui_state_providers.dart';
+import 'package:m3_catvod/theme/app_background.dart';
 import 'package:m3_catvod/ui/liquid_glass.dart';
 import 'package:m3_catvod/ui/system_overlay.dart';
 import 'package:m3_catvod/ui/measure.dart';
@@ -65,7 +66,10 @@ class AppFrame extends ConsumerWidget {
                       : LiquidGlassQuality.standard,
                   child: LiquidGlassHost(
                     enabled: appearance.glassEnabled && !transitioning,
-                    child: child,
+                    child: AppBackgroundLayer(
+                      settings: appearance.appBackground,
+                      child: child,
+                    ),
                   ),
                 ),
               ),

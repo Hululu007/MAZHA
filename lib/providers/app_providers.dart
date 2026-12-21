@@ -1,10 +1,11 @@
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:m3_catvod/l10n/app_language.dart';
+import 'package:m3_catvod/theme/app_background.dart';
+import 'package:m3_catvod/theme/color_tuple.dart';
 import 'package:m3_catvod/theme/theme_style.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,6 +56,28 @@ class AppearanceSettings {
     this.navHidden = const <String>[],
     this.discoverOrder = kDiscoverModuleIds,
     this.discoverHidden = const <String>[],
+    // ---- ImageToolbox「自定义（Customization）」迁移字段 ----
+    this.dynamicColors = false,
+    this.allowImageMonet = false,
+    this.useEmojiAsPrimaryColor = false,
+    this.selectedEmojiIndex,
+    this.colorTuple,
+    this.colorTuples = const <ColorTuple>[],
+    this.contrastLevel = 0.0,
+    this.invertColors = false,
+    this.colorBlindType,
+    this.amoledExtended = false,
+    this.iconShape = AppIconShape.squircle,
+    this.mainScreenTitle,
+    this.borderWidth = 0.0,
+    this.shadowContainer = true,
+    this.shadowAppBar = true,
+    this.shadowButton = true,
+    this.shadowFab = true,
+    this.shadowSwitch = true,
+    this.shadowSlider = true,
+    this.appBackground = const AppBackgroundSettings(),
+    this.savedThemes = const <SavedAppTheme>[],
   });
 
   final ThemeMode themeMode;
@@ -100,6 +123,63 @@ class AppearanceSettings {
   final List<String> discoverOrder;
   final List<String> discoverHidden;
 
+  // ---- ImageToolbox「自定义（Customization）」迁移字段 ----
+
+  /// 系统动态取色（Material You）。
+  final bool dynamicColors;
+
+  /// 允许从海报/图片取主色（ImageToolbox `allowChangeColorByImage`）。
+  final bool allowImageMonet;
+
+  /// 用 emoji 颜色作为主色（ImageToolbox `useEmojiAsPrimaryColor`）。
+  final bool useEmojiAsPrimaryColor;
+
+  /// 选中的 emoji 下标（[kEmojiPrimaries]）。
+  final int? selectedEmojiIndex;
+
+  /// 当前六槽颜色元组；null = 用 primaryColor / 默认。
+  final ColorTuple? colorTuple;
+
+  /// 用户自定义的颜色元组（默认 16 个见 [kDefaultColorTuples]）。
+  final List<ColorTuple> colorTuples;
+
+  /// 对比度档位 -1..1（ImageToolbox `themeContrastLevel`）。
+  final double contrastLevel;
+
+  /// 反色（ImageToolbox `isInvertThemeColors`）。
+  final bool invertColors;
+
+  /// 色盲模拟（ImageToolbox `colorBlindType`，null = 关闭）。
+  final ColorBlindType? colorBlindType;
+
+  /// AMOLED 扩展模式（标准纯黑之外再把全部 surface 压黑）。
+  final bool amoledExtended;
+
+  /// 图标/入口容器形状。
+  final AppIconShape iconShape;
+
+  /// 主屏标题覆盖（空 = 用默认文案）。
+  final String? mainScreenTitle;
+
+  /// 容器/卡片描边宽度 0..1.5dp。
+  final double borderWidth;
+
+  final bool shadowContainer;
+  final bool shadowAppBar;
+  final bool shadowButton;
+  final bool shadowFab;
+  final bool shadowSwitch;
+  final bool shadowSlider;
+
+  /// 应用背景（渐变 / 场景）。
+  final AppBackgroundSettings appBackground;
+
+  /// 保存的主题（外观快照，ImageToolbox `SavedThemes`）。
+  final List<SavedAppTheme> savedThemes;
+
+  /// AMOLED 档位：0 关 / 1 标准 / 2 扩展（供三档选择器使用）。
+  int get amoledLevel => !pureBlack ? 0 : (amoledExtended ? 2 : 1);
+
   Locale? get locale => AppLanguage.fromCode(localeCode)?.locale;
 
   /// 解析后的界面语言（system 时回落到简体中文）。
@@ -139,6 +219,27 @@ class AppearanceSettings {
     List<String>? navHidden,
     List<String>? discoverOrder,
     List<String>? discoverHidden,
+    bool? dynamicColors,
+    bool? allowImageMonet,
+    bool? useEmojiAsPrimaryColor,
+    Object? selectedEmojiIndex = _unset,
+    Object? colorTuple = _unset,
+    List<ColorTuple>? colorTuples,
+    double? contrastLevel,
+    bool? invertColors,
+    Object? colorBlindType = _unset,
+    bool? amoledExtended,
+    AppIconShape? iconShape,
+    Object? mainScreenTitle = _unset,
+    double? borderWidth,
+    bool? shadowContainer,
+    bool? shadowAppBar,
+    bool? shadowButton,
+    bool? shadowFab,
+    bool? shadowSwitch,
+    bool? shadowSlider,
+    AppBackgroundSettings? appBackground,
+    List<SavedAppTheme>? savedThemes,
   }) {
     return AppearanceSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -165,6 +266,36 @@ class AppearanceSettings {
       navHidden: navHidden ?? this.navHidden,
       discoverOrder: discoverOrder ?? this.discoverOrder,
       discoverHidden: discoverHidden ?? this.discoverHidden,
+      dynamicColors: dynamicColors ?? this.dynamicColors,
+      allowImageMonet: allowImageMonet ?? this.allowImageMonet,
+      useEmojiAsPrimaryColor:
+          useEmojiAsPrimaryColor ?? this.useEmojiAsPrimaryColor,
+      selectedEmojiIndex: selectedEmojiIndex == _unset
+          ? this.selectedEmojiIndex
+          : selectedEmojiIndex as int?,
+      colorTuple: colorTuple == _unset
+          ? this.colorTuple
+          : colorTuple as ColorTuple?,
+      colorTuples: colorTuples ?? this.colorTuples,
+      contrastLevel: contrastLevel ?? this.contrastLevel,
+      invertColors: invertColors ?? this.invertColors,
+      colorBlindType: colorBlindType == _unset
+          ? this.colorBlindType
+          : colorBlindType as ColorBlindType?,
+      amoledExtended: amoledExtended ?? this.amoledExtended,
+      iconShape: iconShape ?? this.iconShape,
+      mainScreenTitle: mainScreenTitle == _unset
+          ? this.mainScreenTitle
+          : mainScreenTitle as String?,
+      borderWidth: borderWidth ?? this.borderWidth,
+      shadowContainer: shadowContainer ?? this.shadowContainer,
+      shadowAppBar: shadowAppBar ?? this.shadowAppBar,
+      shadowButton: shadowButton ?? this.shadowButton,
+      shadowFab: shadowFab ?? this.shadowFab,
+      shadowSwitch: shadowSwitch ?? this.shadowSwitch,
+      shadowSlider: shadowSlider ?? this.shadowSlider,
+      appBackground: appBackground ?? this.appBackground,
+      savedThemes: savedThemes ?? this.savedThemes,
     );
   }
 
@@ -189,6 +320,28 @@ class AppearanceSettings {
       'discoverOrder': discoverOrder,
       'discoverHidden': discoverHidden,
     'navHidden': navHidden,
+    'dynamicColors': dynamicColors,
+    'allowImageMonet': allowImageMonet,
+    'useEmojiAsPrimaryColor': useEmojiAsPrimaryColor,
+    'selectedEmojiIndex': selectedEmojiIndex,
+    'colorTuple': colorTuple?.toJson(),
+    'colorTuples': colorTuples.map((ColorTuple t) => t.toJson()).toList(),
+    'contrastLevel': contrastLevel,
+    'invertColors': invertColors,
+    'colorBlindType': colorBlindType?.name,
+    'amoledExtended': amoledExtended,
+    'iconShape': iconShape.name,
+    'mainScreenTitle': mainScreenTitle,
+    'borderWidth': borderWidth,
+    'shadowContainer': shadowContainer,
+    'shadowAppBar': shadowAppBar,
+    'shadowButton': shadowButton,
+    'shadowFab': shadowFab,
+    'shadowSwitch': shadowSwitch,
+    'shadowSlider': shadowSlider,
+    'appBackground': appBackground.toJson(),
+    'savedThemes':
+        savedThemes.map((SavedAppTheme t) => t.toJson()).toList(),
   };
 
   factory AppearanceSettings.fromJson(Map<String, Object?> json) {
@@ -205,13 +358,27 @@ class AppearanceSettings {
         ?.whereType<num>()
         .map((value) => value.toInt())
         .toList();
+    final List<ColorTuple> customTuples = (json['colorTuples'] as List?)
+            ?.map(ColorTuple.fromJson)
+            .whereType<ColorTuple>()
+            .toList() ??
+        const <ColorTuple>[];
+    final List<SavedAppTheme> themes = (json['savedThemes'] as List?)
+            ?.map(SavedAppTheme.fromJson)
+            .whereType<SavedAppTheme>()
+            .toList() ??
+        const <SavedAppTheme>[];
+    final Map<String, Object?> backgroundJson =
+        json['appBackground'] is Map
+        ? (json['appBackground'] as Map).cast<String, Object?>()
+        : const <String, Object?>{};
     return AppearanceSettings(
       themeMode: pick(ThemeMode.values, json['themeMode'], ThemeMode.system),
       primaryColor: (json['primaryColor'] as num?)?.toInt(),
       primaryColors: (colors == null || colors.isEmpty)
           ? kDefaultPrimaryColors
           : colors,
-      colorStyle: pick(ColorStyle.values, json['colorStyle'], ColorStyle.vivid),
+      colorStyle: ColorStyle.fromLegacyName(json['colorStyle'] as String?),
       pureBlack: json['pureBlack'] as bool? ?? false,
       liquidGlassMode: pick(
         LiquidGlassMode.values,
@@ -247,6 +414,75 @@ class AppearanceSettings {
             kNavItemIds.contains,
           ).toList() ??
           const <String>[],
+      dynamicColors: json['dynamicColors'] as bool? ?? false,
+      allowImageMonet: json['allowImageMonet'] as bool? ?? false,
+      useEmojiAsPrimaryColor:
+          json['useEmojiAsPrimaryColor'] as bool? ?? false,
+      selectedEmojiIndex: (json['selectedEmojiIndex'] as num?)?.toInt(),
+      colorTuple: ColorTuple.fromJson(json['colorTuple']),
+      colorTuples: customTuples,
+      contrastLevel:
+          ((json['contrastLevel'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
+      invertColors: json['invertColors'] as bool? ?? false,
+      colorBlindType:
+          colorBlindTypeFromName(json['colorBlindType'] as String?),
+      amoledExtended: json['amoledExtended'] as bool? ?? false,
+      iconShape: pick(
+        AppIconShape.values,
+        json['iconShape'],
+        AppIconShape.squircle,
+      ),
+      mainScreenTitle: json['mainScreenTitle'] as String?,
+      borderWidth:
+          ((json['borderWidth'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.5),
+      shadowContainer: json['shadowContainer'] as bool? ?? true,
+      shadowAppBar: json['shadowAppBar'] as bool? ?? true,
+      shadowButton: json['shadowButton'] as bool? ?? true,
+      shadowFab: json['shadowFab'] as bool? ?? true,
+      shadowSwitch: json['shadowSwitch'] as bool? ?? true,
+      shadowSlider: json['shadowSlider'] as bool? ?? true,
+      appBackground: backgroundJson.isEmpty
+          ? const AppBackgroundSettings()
+          : AppBackgroundSettings.fromJson(backgroundJson),
+      savedThemes: themes,
+    );
+  }
+}
+
+/// 保存的主题（外观快照）—— 对应 ImageToolbox `AppTheme`（id + name + 外观）。
+class SavedAppTheme {
+  const SavedAppTheme({
+    required this.id,
+    required this.name,
+    required this.settings,
+  });
+
+  final String id;
+  final String name;
+
+  /// [AppearanceSettings.toJson] 的快照（不含 savedThemes）。
+  final Map<String, Object?> settings;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'name': name,
+    'settings': settings,
+  };
+
+  static SavedAppTheme? fromJson(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final String? id = raw['id'] as String?;
+    final String? name = raw['name'] as String?;
+    final Object? settings = raw['settings'];
+    if (id == null || name == null || settings is! Map) {
+      return null;
+    }
+    return SavedAppTheme(
+      id: id,
+      name: name,
+      settings: settings.cast<String, Object?>(),
     );
   }
 }
@@ -366,6 +602,125 @@ class AppearanceNotifier extends Notifier<AppearanceSettings> {
       _save(state.copyWith(colorStyle: style));
 
   void setPureBlack(bool value) => _save(state.copyWith(pureBlack: value));
+
+  /// AMOLED 三档：0 关 / 1 标准 / 2 扩展。
+  void setAmoledLevel(int level) => _save(
+    state.copyWith(pureBlack: level >= 1, amoledExtended: level >= 2),
+  );
+
+  void setDynamicColors(bool value) =>
+      _save(state.copyWith(dynamicColors: value));
+
+  void setAllowImageMonet(bool value) =>
+      _save(state.copyWith(allowImageMonet: value));
+
+  void setUseEmojiAsPrimaryColor(bool value) => _save(
+    state.copyWith(useEmojiAsPrimaryColor: value),
+  );
+
+  void setSelectedEmojiIndex(int? index) =>
+      _save(state.copyWith(selectedEmojiIndex: index));
+
+  void setColorTuple(ColorTuple? tuple) =>
+      _save(state.copyWith(colorTuple: tuple));
+
+  void addColorTuple(ColorTuple tuple) => _save(
+    state.copyWith(colorTuples: [...state.colorTuples, tuple], colorTuple: tuple),
+  );
+
+  void removeColorTuple(ColorTuple tuple) {
+    final List<ColorTuple> next = state.colorTuples
+        .where((ColorTuple item) => item != tuple)
+        .toList();
+    _save(
+      state.copyWith(
+        colorTuples: next,
+        colorTuple: state.colorTuple == tuple ? null : state.colorTuple,
+      ),
+    );
+  }
+
+  void setContrastLevel(double value) =>
+      _save(state.copyWith(contrastLevel: value.clamp(-1.0, 1.0)));
+
+  void setInvertColors(bool value) =>
+      _save(state.copyWith(invertColors: value));
+
+  void setColorBlindType(ColorBlindType? type) =>
+      _save(state.copyWith(colorBlindType: type));
+
+  void setIconShape(AppIconShape shape) =>
+      _save(state.copyWith(iconShape: shape));
+
+  void setMainScreenTitle(String? value) {
+    final String? trimmed = value?.trim();
+    _save(
+      state.copyWith(
+        mainScreenTitle: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+      ),
+    );
+  }
+
+  void setBorderWidth(double value) =>
+      _save(state.copyWith(borderWidth: value.clamp(0.0, 1.5)));
+
+  void setShadowContainer(bool value) =>
+      _save(state.copyWith(shadowContainer: value));
+
+  void setShadowAppBar(bool value) =>
+      _save(state.copyWith(shadowAppBar: value));
+
+  void setShadowButton(bool value) =>
+      _save(state.copyWith(shadowButton: value));
+
+  void setShadowFab(bool value) => _save(state.copyWith(shadowFab: value));
+
+  void setShadowSwitch(bool value) =>
+      _save(state.copyWith(shadowSwitch: value));
+
+  void setShadowSlider(bool value) =>
+      _save(state.copyWith(shadowSlider: value));
+
+  void setAppBackground(AppBackgroundSettings background) =>
+      _save(state.copyWith(appBackground: background));
+
+  /// 保存当前外观为命名主题（ImageToolbox `SavedThemes`）。
+  void saveAppTheme(String name) {
+    final String trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    final SavedAppTheme theme = SavedAppTheme(
+      id: 't${DateTime.now().microsecondsSinceEpoch}',
+      name: trimmed,
+      settings: state.copyWith(savedThemes: const <SavedAppTheme>[]).toJson(),
+    );
+    _save(state.copyWith(savedThemes: [...state.savedThemes, theme]));
+  }
+
+  void applyAppTheme(String id) {
+    SavedAppTheme? theme;
+    for (final SavedAppTheme item in state.savedThemes) {
+      if (item.id == id) {
+        theme = item;
+      }
+    }
+    if (theme == null) {
+      return;
+    }
+    _save(
+      AppearanceSettings.fromJson(theme.settings)
+          .copyWith(savedThemes: state.savedThemes),
+    );
+  }
+
+  void deleteAppTheme(String id) => _save(
+    state.copyWith(
+      savedThemes: state.savedThemes
+          .where((SavedAppTheme theme) => theme.id != id)
+          .toList(),
+    ),
+  );
 
   void setLiquidGlassMode(LiquidGlassMode mode) =>
       _save(state.copyWith(liquidGlassMode: mode));

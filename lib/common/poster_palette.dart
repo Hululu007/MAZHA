@@ -38,6 +38,10 @@ class PosterPalette {
   /// 进程内缓存：同一张海报只算一次。
   static final Map<String, Color?> _cache = {};
 
+  /// 最近一次从海报提取到的主色（ImageToolbox `allowChangeColorByImage` 的
+  /// image monet 种子）；`app.dart` 监听它作为主题种子。
+  static final ValueNotifier<Color?> monetSeed = ValueNotifier<Color?>(null);
+
   /// 磁盘缓存：url → #RRGGBB，冷启动直接命中，详情页不再等取色。
   static const _prefsKey = 'poster_palette_v1';
   static bool _restored = false;
@@ -126,6 +130,9 @@ class PosterPalette {
     try {
       final color = await _extract(url);
       _cache[url] = color;
+      if (color != null) {
+        monetSeed.value = color;
+      }
       return color;
     } on Object {
       _cache[url] = null;
