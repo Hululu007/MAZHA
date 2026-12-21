@@ -331,7 +331,18 @@ P9 工作区 23 行保持原样（10 M + 13 ??），未暂存、未提交。
 
 ## 7. 提交与远端同步
 
-（见本文件末尾「提交补录」——提交成功后回填 SHA 与三方核对结果。）
+- 实现 + 证据提交：`baed132af9e2daf383ec65ec62cafc8ec878886c`
+  - 标题：`fix(ui): R1.1 最终整改——Mine 大状态卡、液态背景、沉浸式系统栏与两屏首次启动`
+  - 34 个文件（12 改 + 新 `lib/ui/widgets/dot_matrix_progress.dart` + 本记录 + 20 个证据文件 + `device_acceptance.txt` 追加）
+  - 仓库：https://github.com/zuopie2024/MAZHA.git，分支 `main`
+  - `git push origin main` → `f536ada..baed132  main -> main`
+  - 三方 SHA 一致（`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main`）=
+    `baed132af9e2daf383ec65ec62cafc8ec878886c`
+- P9 保护核对（`C:\pt\p4_3\verify_p9.ps1`）：
+  - `files=27 same=24 diff=3`（DIFF：`MainActivity.kt` / `ref_player_stage.dart` / `player_stage.dart`，均为 P9 WIP 原有改动）
+  - `worktreeStatusLines=23`（只余 P9 的 10 M + 13 ??，未暂存未提交）
+  - `aheadBehind=0 0`
+- 补录提交：回填本节 SHA 后追加提交 `docs(r1.1): 回填 FINAL-CORRECTION 提交与验收 SHA`（见最终回复）。
 
 ---
 
