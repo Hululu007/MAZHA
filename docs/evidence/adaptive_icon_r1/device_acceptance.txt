@@ -1,0 +1,75 @@
+MAZHA-ADAPTIVE-ICON-R1 真机验收记录
+日期: 2026-12-21（截图状态栏时间 08:37–08:48）
+设备: RFCX61NMQQM / SM-W9025（Samsung Galaxy Z Fold6），Android 15（SDK 35），1856x2160，420dpi
+Launcher: com.sec.android.app.launcher（One UI Home）
+调色板设置: com.samsung.android.app.dressroom（WallpaperSettingActivity / ColorThemeSettingActivity）
+APK: build/app/outputs/flutter-apk/app-release.apk
+  versionCode 2486 / versionName 0.1.0 / minSdk 24 / targetSdk 37
+  大小 40,780,592 字节，SHA-256 F17B76676F0A6B7DF8BC19918E1A13F34699C87B5F1F2F03411A6D893DF32F03
+  构建时间 2026-12-21 08:35:41
+安装: adb install -r → Success；dumpsys package com.m3catvod → versionCode=2486
+
+[APK 结构证据 aapt2 37.0.0]
+- aapt2 dump badging（aapt2_dump_badging.txt）: application-icon-160/240/320/480/640/65534 → res/BW.xml；
+  package name='com.m3catvod' versionCode='2486' versionName='0.1.0'
+- manifest（aapt2_dump_manifest_xml.txt）: android:icon=@0x7f0e0000、android:roundIcon=@0x7f0e0001
+- res/BW.xml（aapt2_dump_adaptive_icon_xml.txt）: adaptive-icon { background=@0x7f060063; foreground=@0x7f080089; monochrome=@0x7f08008a }
+- resources（aapt2_icon_resources_excerpt.txt）: mipmap/ic_launcher 与 mipmap/ic_launcher_round 各含
+  mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi PNG + anydpi-v26 XML
+
+[真机步骤与结果]
+1) 08:40 打开桌面第 4 页（M3CatVod 图标所在页）。设备原先已开启：调色板 + “将调色板应用至应用程序图标”。
+   截图 launcher_themed_lavender_first_look.png（及 crop launcher_themed_lavender_crop.png）
+   → 图标呈 白色沙发 + 淡紫底 (122,140,216)：launcher 用调色板对 monochrome 层上色的结果。
+2) 08:42 关闭“将调色板应用至应用程序图标”：
+   设置 → 壁纸和风格 → 调色板 → 点该行文字（Switch 节点 clickable=false，点行可切换）→ “应用”。
+   回桌面截图 launcher_color_icon_full.png（crop: launcher_color_icon_crop.png）
+   → 图标 = 品牌蓝 #007AFF (0,122,255) 底 + 白色沙发（彩色 adaptive 图标），
+     launcher 施加 squircle 遮罩，沙发完整无裁切。
+3) 08:43 重新打开“将调色板应用至应用程序图标” → 应用 → 回桌面：图标恢复淡紫 (122,140,216) 主题着色
+   （launcher_themed_lavender_full.png / crop launcher_themed_lavender_crop.png）。
+4) 08:44 更换壁纸：设置 → 壁纸和风格 → 更换壁纸 → 精选第一张 → “完成”。
+   桌面壁纸由深灰旋涡变为浅色渐变（launcher_after_wallpaper_change.png）。
+   此时未重选调色板，图标色仍为淡紫 (122,140,216) —— 壁纸变化本身不会立刻改图标色，
+   需在调色板页选择颜色并应用（三星行为）。
+5) 08:45 进入调色板（settings_palette_after_wallpaper.png）：壁纸颜色组的派生色已更新。
+   点选“壁纸颜色”第 2 个（灰）→ 应用 → 回桌面第 4 页：
+   图标底色 (142,144,159) 灰紫（launcher_themed_grey_full.png / crop launcher_themed_grey_crop.png）。
+6) 08:47 调色板点“基本颜色”第 1 个（青）→ 应用 → 回桌面第 4 页：
+   图标底色 (68,156,173) 青色（launcher_themed_teal_full.png / crop launcher_themed_teal_crop.png）。
+7) 08:48 再次进入调色板（settings_palette_teal_applied.png）：
+   调色板 ON、“将调色板应用至应用程序图标”ON，壁纸颜色第 1 个选中，预览为青色；
+   图标保持青色 (68,156,173)。
+
+[颜色采样]（原图像素；图标节点 bounds 约 x273..479 / y235..481，取图标底色点 (330,300)、(420,300)、(300,360)）
+- 彩色图标（主题图标关闭）：(0,122,255) = #FF007AFF
+- 主题图标初始（壁纸颜色#1）：(122,140,216)
+- 主题图标（壁纸颜色#2 灰）：(142,144,159)
+- 主题图标（换壁纸后 基本颜色#1 青）：(68,156,173)
+
+[遮罩 / 裁切]
+- Samsung One UI Home 使用 squircle 遮罩；裁剪图显示沙发四周均在遮罩内（约 6–8 原图像素边距），无缺口、无裁断。
+- 矢量安全区：test/r1_adaptive_icon_test.dart 对 path 采样验证 maxR ≤ 33dp（66dp 安全圆）且 > 29dp，
+  居中 (54,54) ±0.75dp。
+- 圆形/圆角/水滴等其它遮罩形状：本机 Launcher 无形状切换入口（默认 squircle）→ 其它遮罩形状 NOT TESTED；
+  以 66dp 安全圆约束保证不裁切。
+
+[兼容性]
+- minSdk 24；adaptive-icon XML 仅位于 mipmap-anydpi-v26；API 24/25 将回退 legacy 彩色 PNG
+  （5 密度 × 方形/圆形均已打包，见 aapt2_icon_resources_excerpt.txt）。
+- 无 API 24/25 设备 → 低版本真机运行 NOT TESTED（静态资源 / 打包验证 PASS）。
+- 本机 Android 15（API 35）真机：普通彩色图标 + 主题图标 + 调色/换壁纸后颜色变化 均 PASS。
+
+[设备状态变更（测试引起）]
+- 壁纸：默认深色旋涡 → 浅色渐变（精选第一张，08:44 更换）。
+- 调色板：改为 壁纸颜色/青（并应用），“将调色板应用至应用程序图标”保持 ON。
+- 未恢复原壁纸/调色板；应用可正常启动：
+  am start -n com.m3catvod/.MainActivity → topResumedActivity=com.m3catvod/.MainActivity，pid 8107。
+
+[复现命令（adb）]
+  adb install -r build/app/outputs/flutter-apk/app-release.apk
+  adb shell cmd package resolve-activity --brief com.m3catvod
+  adb shell uiautomator dump /sdcard/ui.xml; adb pull /sdcard/ui.xml ui.xml
+  adb shell input keyevent 3                  # HOME
+  adb shell input swipe 1600 1200 250 1200 250  # 桌面翻页（找到第 4 页 M3CatVod）
+  adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png x.png

@@ -1,0 +1,153 @@
+# MAZHA-ADAPTIVE-ICON-R1 — Android 动态取色应用图标改造
+
+日期：2026-12-21
+范围：仅 Android 启动图标资源 + Manifest + 资源守卫测试 + 文档/证据；未触碰播放器、首页、导航或其他业务模块。
+
+设计基准（已确定）：Google Material Symbols **Rounded** `weekend`，**FILL=1 / WGHT=700 / GRAD=200 / OPSZ=24**。
+保留完整图形轮廓，圆润厚实现代，不加字母、不加播放三角、不换其它图形。
+
+---
+
+## A. 开工基线与保护情况 — PASS
+
+- 仓库：`https://github.com/zuopie2024/MAZHA.git`，分支 `main`。
+- 开工 `HEAD = origin/main = 300f74243b7521b25c2aa9a3ab9a116b38daacb1`（R4.3 收尾提交）。
+- 开工 `git status --short` 共 23 行 **既有未提交 WIP（P9 / 并发改动）**：
+  `android/app/build.gradle.kts`、`MainActivity.kt`、`docs/p9/P9_1_VISUAL_AUDIT.md`、`lib/l10n/surface_strings.dart`、
+  `about_view.dart`、`navigation_dock.dart`、`ref_player_stage.dart`、`scrub_preview.dart`、`player_stage.dart`、
+  `test/p9_1_scrub_preview_test.dart`（M）；`ScrubPlayerBridge.kt`、`docs/evidence/p91/*`、`docs/reference/`、
+  `docs/roadmap/*`、`test/p9_1_*.dart`（??）。
+- 本任务**未修改、未暂存、未提交**上述任何 P9/并发文件；只写入了图标相关文件、新增测试与文档/证据。
+- P9 清单保护核对：`C:\pt\p4\p9_manifest_before.txt`（27 条）在提交前后按 `sha256` 复核，工作区 P9 修改保持原样。
+
+## B. 原有图标资源审计 — PASS
+
+- `android/app/src/main/res/` 原只有默认 Flutter 模板图标：`mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`
+  （48/72/96/144/192 px，调色板 PNG，Flutter 蓝色 F logo）。
+- **没有** `mipmap-anydpi-v26/`（无 Adaptive Icon XML）、**没有** `ic_launcher_round.png`、
+  **没有** 图标矢量 drawable（drawable 仅 `launch_background.xml`）。
+- `android/app/src/main/AndroidManifest.xml` 的 `<application>` **没有 `android:icon` / `android:roundIcon`**
+  （合并清单也只有 `android:label="M3CatVod"`）→ 设备只能使用系统默认/模板图标。
+- 构建配置：`android/app/build.gradle.kts` — **无 productFlavors**；`applicationId com.m3catvod`，
+  `minSdk 24`、`targetSdk 37`、`compileSdk 37`、`buildTools 37.0.0`；buildTypes：debug（`applicationIdSuffix ".dev"`，不混淆）、
+  release（minify + shrinkResources，debug 签名）。
+- 品牌色：`lib/theme/theme_style.dart:59 const kDefaultPrimaryColor = 0xFF007AFF;` → 图标背景取 `#007AFF`
+  （未新增颜色/形状/字阶/间距/时长 token；图标几何为品牌资产，不是 UI 裸值）。
+
+## C. 新增和修改文件清单 — PASS
+
+新增（资源）：
+- `android/app/src/main/res/values/ic_launcher_background.xml`
+- `android/app/src/main/res/drawable/ic_launcher_foreground.xml`
+- `android/app/src/main/res/drawable/ic_launcher_monochrome.xml`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml`
+- `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_round.png`（48/72/96/144/192 px）
+
+修改（资源）：
+- `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`（默认 Flutter logo → MAZHA 沙发彩色图标）
+- `android/app/src/main/AndroidManifest.xml`（`<application>` 增加 `android:icon="@mipmap/ic_launcher"`、
+  `android:roundIcon="@mipmap/ic_launcher_round"`）
+
+新增（测试）：
+- `test/r1_adaptive_icon_test.dart`（5 组资源守卫，全部通过）
+
+新增（文档 / 证据）：
+- `docs/MAZHA_ADAPTIVE_ICON_R1.md`（本文）
+- `docs/evidence/adaptive_icon_r1/`（26 文件：真机截图、裁剪特写、`device_acceptance.txt`、`sha256_index.txt`、aapt2 结构摘录）
+
+## D. Adaptive Icon 实现 — PASS
+
+- 图形来源：`MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf`（Google Material Symbols，Apache-2.0），
+  用 `fonttools.varLib.instancer` 取实例 **FILL=1 / wght=700 / GRAD=200 / opsz=24**，取 `weekend` 字形轮廓
+  （该实例 bounds = (-3,111,964,849)，advance 960）。
+- 归一化：按轮廓相对包围盒中心的最大径向 544.97 font units 缩放；`scale = (33 − 1.5) / 544.97 = 0.057801…`，
+  字形宽 55.89dp、高 42.66dp，居中于 108×108dp 画布 `(54,54)`。
+  最大墨迹半径 **31.5dp < 33dp**（Material adaptive 图标 66dp 安全圆），保证圆形 / squircle 遮罩不裁切。
+- `drawable/ic_launcher_foreground.xml`：`<vector>` 108dp / viewport 108，单 `<path android:fillColor="#FFFFFFFF" android:pathData="M 33.28 41.99 … Z"/>`。
+  透明背景，未内嵌任何位图。
+- `values/ic_launcher_background.xml`：`<color name="ic_launcher_background">#FF007AFF</color>`（= `kDefaultPrimaryColor`）。
+- `mipmap-anydpi-v26/ic_launcher.xml` 与 `ic_launcher_round.xml`：
+  `<adaptive-icon>` → `<background @color/ic_launcher_background>`、`<foreground @drawable/ic_launcher_foreground>`、
+  `<monochrome @drawable/ic_launcher_monochrome>`。
+- 旧版 Android（< API 26）：保留彩色 PNG——`mipmap-*/ic_launcher.png`（5 密度，squircle 圆角方形 `rx=24/108`）与
+  `mipmap-*/ic_launcher_round.png`（5 密度，圆形）；由 Edge 无头渲染 1024px SVG → PIL LANCZOS 下采样到 48/72/96/144/192 px。
+- `AndroidManifest.xml`：`android:icon="@mipmap/ic_launcher"`、`android:roundIcon="@mipmap/ic_launcher_round"`。
+
+## E. Themed Icon 实现 — PASS
+
+- `drawable/ic_launcher_monochrome.xml`：与前景**完全同几何**的单 `<path>` 矢量（白色 `#FFFFFFFF`），透明背景；
+  **无** `<bitmap>`、**无** `android:src`、**无** `.png` 引用、**无** `<gradient>`、**无** `<solid>`、**无** `@color` 背景。
+- Adaptive Icon XML 中通过 `<monochrome android:drawable="@drawable/ic_launcher_monochrome" />` 声明
+  （Android 13+ 的 Themed App Icon 入口）。
+- 单色层是"alpha 形状"，由 Launcher 用系统 Monet / 调色板着色，**不是**固定黑色 PNG 假动态取色。
+- 守卫测试验证：单 `<path>`、fillColor 仅白、无 bitmap/gradient/solid/@color、无小写命令、与前景 pathData 逐字符一致、
+  采样最大半径 ≤33dp 且 >29dp、包围盒中心 (54,54)±0.75dp。
+
+## F. 动态取色真机验证 — PASS
+
+设备：`RFCX61NMQQM / SM-W9025`（Galaxy Z Fold6），Android 15（SDK 35），1856×2160，420dpi；
+Launcher `com.sec.android.app.launcher`（One UI Home）；调色板页 `com.samsung.android.app.dressroom`。
+
+| 步骤 | 操作 | 图标底色（原图像素采样） | 截图 |
+|---|---|---|---|
+| 1 | 初始状态（调色板 ON + “将调色板应用至应用程序图标” ON） | 淡紫 **(122,140,216)** 白沙发（主题图标） | `launcher_themed_lavender_first_look.png` / `launcher_themed_lavender_crop.png` |
+| 2 | 关闭“将调色板应用至应用程序图标”+ 应用 | 品牌蓝 **(0,122,255) = #007AFF** 白沙发（彩色 adaptive） | `launcher_color_icon_full.png` / `launcher_color_icon_crop.png` |
+| 3 | 重新开启 + 应用 | 淡紫 **(122,140,216)** | `launcher_themed_lavender_full.png` |
+| 4 | 更换壁纸（精选第一张 → 完成） | 未重选调色板前仍为淡紫 (122,140,216)；桌面壁纸由深灰旋涡变浅色渐变；调色板页派生色列表随之更新 | `launcher_after_wallpaper_change.png`、`settings_palette_after_wallpaper.png` |
+| 5 | 调色板选“壁纸颜色”第 2 个（灰）→ 应用 | 灰紫 **(142,144,159)** | `launcher_themed_grey_full.png` / `launcher_themed_grey_crop.png` |
+| 6 | 调色板选“基本颜色”第 1 个（青）→ 应用 | 青 **(68,156,173)** | `launcher_themed_teal_full.png` / `launcher_themed_teal_crop.png` |
+| 7 | 复看调色板页（两开关 ON，壁纸颜色#1 选中，预览为青） | (68,156,173) | `settings_palette_teal_applied.png` |
+
+结论：普通彩色图标（#007AFF）与主题图标（系统调色板着色）都已真机显示；同一 APK 在**同一图标**上至少出现
+**4 种不同底色**（#007AFF / 122,140,216 / 142,144,159 / 68,156,173），且这些颜色随系统调色板与换壁纸后的派生色变化
+→ 动态取色链路真实生效（非固定图标）。
+
+说明/观察：
+- 三星 Behavior：**换壁纸后不会自动重新应用**图标色，需在"调色板"页选择颜色并点"应用"；表 4→5→6 即此流程。
+- 手动点 Switch 无法切换（uiautomator 显示 `clickable=false`），点整行文字可切换；这是三星设置 UI 行为，与图标无关。
+
+## G. Android 兼容性验证 — PARTIAL
+
+- API 35 真机（本机）：彩色 adaptive 图标（#007AFF）**PASS**；主题图标（monochrome + 调色板）**PASS**；
+  换壁纸/换调色板颜色变化 **PASS**。
+- API 24–25（< Android 8）：`mipmap-anydpi-v26/` 只在 v26+ 生效；旧系统回退到打包的彩色 PNG（5 密度方形 + 圆形），
+  **静态资源与 APK 打包验证 PASS**（`aapt2_icon_resources_excerpt.txt` 可见每资源 5 个 PNG + anydpi-v26 XML）。
+  无 API 24/25 实机 → **低版本真机运行 NOT TESTED**。
+- 遮罩/裁切：One UI Home 使用 squircle 遮罩；裁剪特写显示沙发完整（约 6–8 原图像素边距），无缺口/裁断 → **PASS**。
+  其它遮罩形状（圆/圆角/水滴）本机无切换入口 → **NOT TESTED**；由 66dp 安全圆约束（maxR 31.5dp）+ 单测保证。
+- 应用启动冒烟：安装后 `am start com.m3catvod/.MainActivity` → 顶层 Activity = `com.m3catvod/.MainActivity`，pid 8107。
+
+## H. 构建、安装及截图证据 — PASS
+
+- 构建命令：`flutter build apk --release --build-number 2486 --dart-define=MAZHA_HLS_PROBE=true --no-pub`
+  （Flutter `D:\dev\flutter\bin\flutter.bat`），成功输出 `build\app\outputs\flutter-apk\app-release.apk`。
+- APK：**40,780,592 字节**，SHA-256 **`F17B76676F0A6B7DF8BC19918E1A13F34699C87B5F1F2F03411A6D893DF32F03`**，
+  构建时间 2026-12-21 08:35:41；`versionCode 2486 / versionName 0.1.0 / minSdk 24 / targetSdk 37`。
+- 安装：`adb install -r` → `Success`；`dumpsys package com.m3catvod` → `versionCode=2486`。
+- APK 内检查（aapt2 37.0.0，证据见 `docs/evidence/adaptive_icon_r1/aapt2_*.txt`）：
+  - `dump badging`：`application-icon-160/240/320/480/640` → `res/BW.xml`；`application: icon='res/BW.xml'`。
+  - manifest：`android:icon=@0x7f0e0000`、`android:roundIcon=@0x7f0e0001`。
+  - `res/BW.xml`：`adaptive-icon` 含 background `@0x7f060063`、foreground `@0x7f080089`、monochrome `@0x7f08008a`。
+  - 资源表：`mipmap/ic_launcher`、`mipmap/ic_launcher_round` 各含 mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi PNG + anydpi-v26 XML。
+- 资源守卫测试：`flutter test --no-pub test/r1_adaptive_icon_test.dart` → **+5 All tests passed**。
+- 静态分析：`flutter analyze --no-pub lib test/r1_adaptive_icon_test.dart` → **0 error**（397 issues = 97 warning + 300 info，均为既有项，与 R4.3 基线一致；新测试 0 issue）。
+- 证据目录：`docs/evidence/adaptive_icon_r1/`（26 文件，含 `device_acceptance.txt`、`sha256_index.txt`）；
+  截图均为真机 1856×2160 原始 `screencap`（状态栏时间 08:37–08:48），裁剪特写由原图等比放大 2×。
+
+## I. Git 提交及远端同步状态 — 提交后回填
+
+- 待提交清单（显式 add，不使用 `git add -A` / `git add .`）：
+  1. `feat(android): adaptive icon（weekend 单色矢量+彩色图标+manifest）` — Manifest、values/drawable/mipmap-anydpi-v26/mipmap-* 共 14 文件；
+  2. `test(icon): R1 adaptive/themed icon 资源守卫` — `test/r1_adaptive_icon_test.dart`；
+  3. `docs(icon): R1 报告与真机证据` — `docs/MAZHA_ADAPTIVE_ICON_R1.md` + `docs/evidence/adaptive_icon_r1/`；
+  4. 推送后三方核对并回填本段（HEAD = origin/main = ls-remote）。
+- 远端：`origin = https://github.com/zuopie2024/MAZHA.git`，`main`，不 force、不覆盖历史。
+
+## J. 遗留问题
+
+- API 24–25 真机回退表现未实机验证（PNG 资源与 v26 隔离已静态验证）。
+- 非 squircle 遮罩形状（圆/圆角/水滴）无设备入口实测；以 66dp 安全圆 + 单测约束保证。
+- `ic_launcher_foreground.xml`（彩色前景）可进一步改为渐变品牌底或多层；本次按已确定设计保持 #007AFF 纯底。
+- 真机验收过程中改动了设备壁纸（深→浅）与调色板（青）且保留"主题图标 ON"；未恢复原壁纸。
+- 图标源脚本位于工作区外 `C:\pt\icon_r1\`（`extract_glyph.py` / `compute_fit.py` / `gen_assets.py`），未入库；矢量 path 已固化在 `ic_launcher_*.xml` 中。

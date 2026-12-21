@@ -1,0 +1,16 @@
+﻿    resource 0x7f0e0000 mipmap/ic_launcher
+      (mdpi) (file) res/9w.png type=PNG
+      (hdpi) (file) res/yn.png type=PNG
+      (xhdpi) (file) res/FS.png type=PNG
+      (xxhdpi) (file) res/RJ.png type=PNG
+      (xxxhdpi) (file) res/o-.png type=PNG
+      (anydpi-v26) (file) res/BW.xml type=XML
+    resource 0x7f0e0001 mipmap/ic_launcher_round
+      (mdpi) (file) res/zR.png type=PNG
+      (hdpi) (file) res/8c.png type=PNG
+      (xhdpi) (file) res/wb.png type=PNG
+      (xxhdpi) (file) res/fO.png type=PNG
+      (xxxhdpi) (file) res/Gc.png type=PNG
+      (anydpi-v26) (file) res/0K.xml type=XML
+  type string id=10 entryCount=6
+    resource 0x7f100013 string/abc_searchview_description_clear
