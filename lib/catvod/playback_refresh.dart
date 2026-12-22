@@ -34,6 +34,8 @@ String playbackContentSignature(PlayerContent content) {
     'mime=${transport?.mimeHint ?? '-'}',
     'needsProxy=${transport?.needsProxy ?? '-'}',
     'proxyReason=${transport?.proxyReason ?? '-'}',
+    'proxyFallback=${transport?.proxyFallbackReason ?? '-'}',
+    'probeStatus=${transport?.probeStatusCode ?? '-'}',
     'transportUrl=${transport?.url ?? '-'}',
     'transportHeader=${transportHeaders.join('&')}',
   ].join('|');

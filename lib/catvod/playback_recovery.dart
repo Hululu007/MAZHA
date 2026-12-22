@@ -85,9 +85,40 @@ bool _hasAny(String lower, List<String> needles) {
   return false;
 }
 
+/// 从错误文本中提取**明确出现**的 HTTP 状态码。
+///
+/// 只认带状态语境的数字（`response code: 403`、`HTTP/1.1 503`、`status code 408`），
+/// 不把片名/集号里的数字（`第404集`）当成状态码。
+/// 提取不到返回 null（调用方按文案继续分类）。
+int? parsePlaybackHttpStatus(String raw) {
+  final String text = raw.trim();
+  if (text.isEmpty) {
+    return null;
+  }
+  final List<RegExp> patterns = <RegExp>[
+    RegExp(
+      r'(?:response\s+code|http\s+status(?:\s+code)?|status\s+code|statusCode|status)\b[^0-9]{0,6}(\d{3})\b',
+      caseSensitive: false,
+    ),
+    RegExp(r'\bHTTP/\d+(?:\.\d+)?\s+(\d{3})\b', caseSensitive: false),
+    RegExp(r'\bHTTP\s+(\d{3})\b', caseSensitive: false),
+  ];
+  for (final RegExp pattern in patterns) {
+    final RegExpMatch? match = pattern.firstMatch(text);
+    if (match == null) {
+      continue;
+    }
+    final int? code = int.tryParse(match.group(1)!);
+    if (code != null && code >= 100 && code <= 599) {
+      return code;
+    }
+  }
+  return null;
+}
+
 /// 把「原始错误文本 + 已知状态码」归成 [PlaybackFailureKind]。
 ///
-/// 优先级：用户取消 > 明确状态码 > Range 协议 > 内核错误码符号 > 解码器 > 格式 > 网络 > 未知。
+/// 优先级：用户取消 > 明确状态码（参数或从文本提取）> Range 协议 > 内核错误码符号 > 解码器 > 格式 > 网络 > 未知。
 /// 先判状态码再判文案，避免 `HTTP 403` 被文案里的 `source error` 抢先归错。
 /// [PlaybackFailureKind] 只有这么几种，因此符号按**恢复路径**归靠：
 /// 地址层（重新解析）／网络层（先重试）／解码层（与地址无关，交用户）。
@@ -124,17 +155,18 @@ PlaybackFailure classifyPlaybackFailure({
 }) {
   final String text = (raw ?? '').trim();
   final String lower = text.toLowerCase();
+  final int? effectiveStatus = statusCode ?? parsePlaybackHttpStatus(text);
 
   if (userCancelled) {
     return PlaybackFailure(
       kind: PlaybackFailureKind.cancelled,
-      statusCode: statusCode,
+      statusCode: effectiveStatus,
       detail: text,
     );
   }
 
   PlaybackFailure withCode(PlaybackFailureKind kind) =>
-      PlaybackFailure(kind: kind, statusCode: statusCode, detail: text);
+      PlaybackFailure(kind: kind, statusCode: effectiveStatus, detail: text);
 
   // 网盘/原生通道在未登录时的原话（PlatformException(quark_error, not logged in)）：
   // 归到 unauthorized，播放页据此走「重新授权」，而不是当成地址失效去重解析。
@@ -147,19 +179,57 @@ PlaybackFailure classifyPlaybackFailure({
     return withCode(PlaybackFailureKind.unauthorized);
   }
 
-  if (statusCode != null) {
-    switch (statusCode) {
+  if (effectiveStatus != null) {
+    switch (effectiveStatus) {
       case 401:
         return withCode(PlaybackFailureKind.unauthorized);
       case 403:
         return withCode(PlaybackFailureKind.forbidden);
       case 404:
         return withCode(PlaybackFailureKind.notFound);
+      case 408:
+        return withCode(PlaybackFailureKind.timeout);
       case 410:
         return withCode(PlaybackFailureKind.gone);
       case 416:
         return withCode(PlaybackFailureKind.rangeInvalid);
+      case 429:
+        return withCode(PlaybackFailureKind.network);
+      default:
+        // 5xx 是服务端临时故障：先按网络层重试，别误判地址失效。
+        if (effectiveStatus >= 500 && effectiveStatus <= 599) {
+          return withCode(PlaybackFailureKind.network);
+        }
     }
+  }
+
+  // 限流/服务端故障/请求超时：错误文本可能没有显式状态码，但语义明确。
+  if (_hasAny(lower, <String>[
+    'too many requests',
+    'rate limit',
+    'rate-limit',
+    'throttled',
+    '请求过于频繁',
+    '限流',
+  ])) {
+    return withCode(PlaybackFailureKind.network);
+  }
+  if (_hasAny(lower, <String>[
+    'request timeout',
+    'request timed out',
+    '请求超时',
+  ])) {
+    return withCode(PlaybackFailureKind.timeout);
+  }
+  if (_hasAny(lower, <String>[
+    'internal server error',
+    'bad gateway',
+    'service unavailable',
+    'gateway timeout',
+    '服务器错误',
+    '服务不可用',
+  ])) {
+    return withCode(PlaybackFailureKind.network);
   }
 
   // Range / 206 协议：Content-Range 不合法、区间越界、长度不自洽。
@@ -224,7 +294,14 @@ PlaybackFailure classifyPlaybackFailure({
     return withCode(PlaybackFailureKind.notFound);
   }
 
-  if (_hasAny(lower, <String>['timeout', 'timed out', '超时'])) {
+  if (_hasAny(lower, <String>[
+    'timeout',
+    'timed out',
+    '超时',
+    'connect timed out',
+    'read timed out',
+    'operation timed out',
+  ])) {
     return withCode(PlaybackFailureKind.timeout);
   }
   if (_hasAny(lower, <String>[
@@ -234,6 +311,20 @@ PlaybackFailure classifyPlaybackFailure({
     'unable to connect',
     'network',
     '网络',
+    // DNS / TLS / 路由类失败：都是网络层，先重试而不是换地址。
+    'failed host lookup',
+    'unable to resolve host',
+    'no address associated',
+    'no route to host',
+    'network is unreachable',
+    'connection refused',
+    'failed to connect',
+    'handshake',
+    'ssl',
+    'tls',
+    'certificate',
+    'cleartext',
+    'dns',
   ])) {
     return withCode(PlaybackFailureKind.network);
   }

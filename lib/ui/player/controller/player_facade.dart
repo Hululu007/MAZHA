@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
-import 'package:m3_catvod/diag/diag_event.dart';
+import 'package:m3_catvod/catvod/media_plan.dart';
+import 'package:m3_catvod/diag/diag_event.dart' hide MediaKind;
 import 'package:m3_catvod/diag/diag_log.dart';
 import 'package:m3_catvod/diag/playback_diag.dart';
 
@@ -29,13 +30,50 @@ bool isHlsSourceUrl(String url) {
   if (uri == null) {
     return false;
   }
-  return _hasManifestDo(uri) || _pathLooksLikeHls(uri.path);
+  return _hasDoValue(uri, 'm3u8') || _pathLooksLikeHls(uri.path);
+}
+
+/// 判断播放 URL 是否应显式声明为 DASH（B3）。
+///
+/// 与 HLS 同口径：只认查询参数 `do=mpd`（代理清单路由）或路径以 `.mpd` 结尾，
+/// 不因 URL 任意位置出现 "mpd" 字样而误判；解析失败按非 DASH 处理。
+bool isDashSourceUrl(String url) {
+  final Uri? uri = Uri.tryParse(url.trim());
+  if (uri == null) {
+    return false;
+  }
+  return _hasDoValue(uri, 'mpd') || _pathLooksLikeDash(uri.path);
+}
+
+/// 媒体传输计划提示 → `video_player` 的显式格式提示。
+///
+/// 计划已判定（hls/dash/directFile）时以计划为准；计划未知/缺失时回退 URL 显式信号；
+/// `directFile` 不强制格式（返回 null，交给平台按容器探测）。
+VideoFormat? videoFormatHintFor(String url, {MediaKind? mediaKind}) {
+  if (mediaKind == MediaKind.hls) {
+    return VideoFormat.hls;
+  }
+  if (mediaKind == MediaKind.dash) {
+    return VideoFormat.dash;
+  }
+  if (mediaKind == MediaKind.directFile) {
+    return null;
+  }
+  if (isHlsSourceUrl(url)) {
+    return VideoFormat.hls;
+  }
+  if (isDashSourceUrl(url)) {
+    return VideoFormat.dash;
+  }
+  return null;
 }
 
 bool _pathLooksLikeHls(String path) => path.toLowerCase().endsWith('.m3u8');
+bool _pathLooksLikeDash(String path) => path.toLowerCase().endsWith('.mpd');
 
-/// 精确匹配 `do=m3u8`：`xdo=m3u8`、`q=m3u8`、`url=….m3u8` 都不算。
-bool _hasManifestDo(Uri uri) {
+/// 精确匹配 `do=m3u8` / `do=mpd`：`xdo=m3u8`、`q=m3u8`、`url=….m3u8` 都不算。
+/// 重复 `do` 时与 `ProxyServer.parseQuery` 保持一致：首个 key 生效。
+bool _hasDoValue(Uri uri, String expected) {
   final String query = uri.query;
   if (query.isEmpty) {
     return false;
@@ -50,7 +88,7 @@ bool _hasManifestDo(Uri uri) {
       continue;
     }
     final String raw = eq < 0 ? '' : pair.substring(eq + 1);
-    return _decodeLoose(raw).trim().toLowerCase() == 'm3u8';
+    return _decodeLoose(raw).trim().toLowerCase() == expected;
   }
   return false;
 }
@@ -101,10 +139,13 @@ abstract class PlayerFacade {
 
 /// 基于 `video_player` 的实现：把 `VideoPlayerValue` 映射成 [PlayerSnapshot]。
 class VideoPlayerFacade implements PlayerFacade {
-  VideoPlayerFacade({required this.url, required this.headers});
+  VideoPlayerFacade({required this.url, required this.headers, this.mediaKind});
 
   final String url;
   final Map<String, String> headers;
+
+  /// B3：传输计划判定的媒体类型；为空时回退 URL 显式信号（兼容旧调用）。
+  final MediaKind? mediaKind;
 
   final ValueNotifier<PlayerSnapshot> _snapshot = ValueNotifier<PlayerSnapshot>(const PlayerSnapshot());
   final ValueNotifier<PlayerAspectMode> _aspectMode = ValueNotifier<PlayerAspectMode>(PlayerAspectMode.auto);
@@ -121,15 +162,19 @@ class VideoPlayerFacade implements PlayerFacade {
   @override
   VideoPlayerController? get controller => _controller;
 
-  /// 构造 controller（B2-1）：HLS 来源显式带 `formatHint`，其它保持默认（交给平台推断）。
+  /// 构造 controller（B3）：HLS/DASH 显式带 `formatHint`，其它保持默认（交给平台推断）。
   ///
   /// 只走 `video_player` 的公开 API：不 fork 插件、不改原生、不改 URL、不动 headers。
   @visibleForTesting
-  static VideoPlayerController buildNetworkController(String url, Map<String, String> headers) {
+  static VideoPlayerController buildNetworkController(
+    String url,
+    Map<String, String> headers, {
+    MediaKind? mediaKind,
+  }) {
     return VideoPlayerController.networkUrl(
       Uri.parse(url),
       httpHeaders: headers,
-      formatHint: isHlsSourceUrl(url) ? VideoFormat.hls : null,
+      formatHint: videoFormatHintFor(url, mediaKind: mediaKind),
     );
   }
 
@@ -138,24 +183,36 @@ class VideoPlayerFacade implements PlayerFacade {
     if (_disposed) {
       return;
     }
-    final bool hls = isHlsSourceUrl(url);
-    // P2-08B1：媒体类型只按显式信号判定（与 formatHint 同一判据）。
+    final VideoFormat? hint = videoFormatHintFor(url, mediaKind: mediaKind);
+    final bool fromTransport =
+        mediaKind != null && mediaKind != MediaKind.unknown;
+    final String kindName = hint == VideoFormat.hls
+        ? 'hls'
+        : (hint == VideoFormat.dash ? 'dash' : 'other');
+    final String hintName = hint == VideoFormat.hls
+        ? 'hls'
+        : (hint == VideoFormat.dash ? 'dash' : 'none');
+    // B3：媒体类型优先取传输计划，计划未知时回退 URL 显式信号。
     PlaybackDiag.instance.emit(
       DiagEvent.mediaTypeDetected,
       stage: DiagStage.playback,
       outcome: DiagOutcome.success,
       payload: <String, Object?>{
-        'kind': hls ? 'hls' : 'other',
-        'by': 'url',
-        'hint': hls ? 'hls' : 'none',
+        'kind': kindName,
+        'by': fromTransport ? 'transport' : 'url',
+        'hint': hintName,
       },
     );
-    final VideoPlayerController c = buildNetworkController(url, headers);
+    final VideoPlayerController c = buildNetworkController(
+      url,
+      headers,
+      mediaKind: mediaKind,
+    );
     _controller = c;
     sourceLog(
       'SOURCE_03_B header.datasource n=${headers.length} '
       'keys=${headers.keys.join('|')} host=${Uri.tryParse(url)?.host ?? '-'} '
-      'hint=${hls ? 'hls' : '-'}',
+      'hint=$hintName',
     );
     // 唯一监听点：controller → snapshot。UI 侧不再各自 addListener。
     c.addListener(_onValue);

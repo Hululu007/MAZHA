@@ -38,6 +38,7 @@ class PlayerStage extends ConsumerStatefulWidget {
     this.onSwitchLine,
     this.onNextChannel,
     this.onPlaybackError,
+    this.mediaKind,
     this.episodeUrl,
     this.route,
     this.onFacadeReady,
@@ -59,6 +60,9 @@ class PlayerStage extends ConsumerStatefulWidget {
   final String siteKey;
   final String url;
   final Map<String, String> headers;
+
+  /// B3：传输计划判定的媒体类型（hls/dash/directFile/unknown）；null = 兼容旧调用，由 URL 推断。
+  final MediaKind? mediaKind;
 
   /// 影视名（真实 `Vod.vodName`）。
   final String vodName;
@@ -393,7 +397,11 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     // P2-08B2-1：记住所在路由，dispose 时据此判断「是离开页面」还是「重建」。
     _hostRoute = ModalRoute.of(context);
     unawaited(_enterImmersive());
-    _facade = VideoPlayerFacade(url: widget.url, headers: widget.headers);
+    _facade = VideoPlayerFacade(
+      url: widget.url,
+      headers: widget.headers,
+      mediaKind: widget.mediaKind,
+    );
     widget.onFacadeReady?.call(_facade);
     _facade.snapshot.addListener(_onSnapshot);
 

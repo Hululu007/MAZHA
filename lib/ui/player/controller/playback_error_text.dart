@@ -1,3 +1,5 @@
+import 'package:m3_catvod/catvod/playback_recovery.dart';
+
 /// 播放失败文案的**分类**映射。
 ///
 /// 设计约束（SOURCE 系列留过教训）：不能把不同错误都翻译成同一句「播放失败」。
@@ -116,14 +118,10 @@ PlaybackErrorText describePlaybackError(String raw, {bool live = false}) {
     );
   }
 
-  // 0c) HTTP 状态码：只在明确出现 status/response code 时提取，
+  // 0c) HTTP 状态码：只在明确出现状态语境时提取（与失败分类共用同一个解析器），
   //     避免把片名里的数字（`第404集`）当成错误码。
-  final RegExpMatch? statusMatch = RegExp(
-    r'(?:response code|http status|status code)[^0-9]{0,4}(\d{3})',
-    caseSensitive: false,
-  ).firstMatch(text);
-  if (statusMatch != null) {
-    final int status = int.parse(statusMatch.group(1)!);
+  final int? status = parsePlaybackHttpStatus(text);
+  if (status != null) {
     if (status == 401 || status == 403 || status == 410) {
       return PlaybackErrorText(
         summary: '源站拒绝了这次请求（$status）：地址可能过期或需要新的鉴权，${_retryHint(live: live)}',
@@ -136,6 +134,13 @@ PlaybackErrorText describePlaybackError(String raw, {bool live = false}) {
         summary: '源站返回 404：这条地址已经失效，${_retryHint(live: live)}',
         diagnostic: text,
         kind: 'source',
+      );
+    }
+    if (status == 408) {
+      return PlaybackErrorText(
+        summary: '请求超时（408）：源站响应太慢，检查网络后点「重试」',
+        diagnostic: text,
+        kind: 'network',
       );
     }
     if (status == 429) {

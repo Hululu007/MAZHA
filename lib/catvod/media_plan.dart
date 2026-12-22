@@ -56,6 +56,8 @@ class MediaTransportPlan {
     this.supportsRange,
     this.mimeHint = '',
     this.singleFlightKey = '',
+    this.proxyFallbackReason = '',
+    this.probeStatusCode,
   });
 
   final MediaKind kind;
@@ -85,51 +87,101 @@ class MediaTransportPlan {
   /// 同一次播放的去重键（同一站点+线路+集）。
   final String singleFlightKey;
 
+  /// 需要代理但代理不可用时的降级原因；非空表示计划与实际 URL 不一致。
+  ///
+  /// 只存原因码（例如 `proxy-unavailable`），**不得**写入带签名 URL 或请求头。
+  final String proxyFallbackReason;
+
+  /// 首次探测看到的 HTTP 状态码；null = 未探测或未拿到状态码。
+  final int? probeStatusCode;
+
   bool expiredAt(DateTime now) =>
       expiresAt != null && !now.isBefore(expiresAt!);
 
   bool get hasHeaders => headers.isNotEmpty;
 
+  /// 计划需要代理且代理成功建立（没有降级）。
+  bool get proxyActive => needsProxy && proxyFallbackReason.isEmpty;
+
+  /// 探测明确显示不可播放信号（HTTP >= 400 或 HTML 网页）；仅诊断，不作硬拦截。
+  bool get probeBlocked =>
+      (probeStatusCode != null && probeStatusCode! >= 400) ||
+      mimeHint.toLowerCase().contains('text/html');
+
   /// 给日志用的稳定摘要：**不含** URL 原文与请求头值（可能带签名）。
   String summary() {
     final Uri? uri = Uri.tryParse(url);
+    final String proxyState = !needsProxy
+        ? 'off'
+        : (proxyActive ? 'on' : 'degraded');
     return 'kind=${kind.name} host=${uri?.host ?? '-'} '
         'len=${contentLength ?? -1} hdr=${headers.length} '
-        'proxy=${needsProxy ? 'on' : 'off'} '
+        'proxy=$proxyState '
         'range=${supportsRange == null ? 'unknown' : (supportsRange! ? 'yes' : 'no')} '
         'exp=${expiresAt == null ? 'none' : (expiredAt(DateTime.now()) ? 'expired' : 'later')} '
-        'refresh=${refresh.name}'
-        '${needsProxy ? ' why=$proxyReason' : ''}';
+        'refresh=${refresh.name} probe=${probeStatusCode ?? -1}'
+        '${probeBlocked ? ' blocked=yes' : ''}'
+        '${needsProxy ? ' why=$proxyReason' : ''}'
+        '${proxyFallbackReason.isNotEmpty ? ' fallback=$proxyFallbackReason' : ''}';
   }
 
   MediaTransportPlan withUrl(String next) => MediaTransportPlan(
-        kind: kind,
-        url: next,
-        headers: headers,
-        needsProxy: needsProxy,
-        proxyReason: proxyReason,
-        refresh: refresh,
-        contentLength: contentLength,
-        expiresAt: expiresAt,
-        supportsRange: supportsRange,
-        mimeHint: mimeHint,
-        singleFlightKey: singleFlightKey,
-      );
+    kind: kind,
+    url: next,
+    headers: headers,
+    needsProxy: needsProxy,
+    proxyReason: proxyReason,
+    refresh: refresh,
+    contentLength: contentLength,
+    expiresAt: expiresAt,
+    supportsRange: supportsRange,
+    mimeHint: mimeHint,
+    singleFlightKey: singleFlightKey,
+    proxyFallbackReason: proxyFallbackReason,
+    probeStatusCode: probeStatusCode,
+  );
 
-  MediaTransportPlan withProbe({bool? supportsRange, int? contentLength}) =>
-      MediaTransportPlan(
-        kind: kind,
-        url: url,
-        headers: headers,
-        needsProxy: needsProxy,
-        proxyReason: proxyReason,
-        refresh: refresh,
-        contentLength: contentLength ?? this.contentLength,
-        expiresAt: expiresAt,
-        supportsRange: supportsRange ?? this.supportsRange,
-        mimeHint: mimeHint,
-        singleFlightKey: singleFlightKey,
-      );
+  MediaTransportPlan withProbe({
+    bool? supportsRange,
+    int? contentLength,
+    int? probeStatusCode,
+  }) => MediaTransportPlan(
+    kind: kind,
+    url: url,
+    headers: headers,
+    needsProxy: needsProxy,
+    proxyReason: proxyReason,
+    refresh: refresh,
+    contentLength: contentLength ?? this.contentLength,
+    expiresAt: expiresAt,
+    supportsRange: supportsRange ?? this.supportsRange,
+    mimeHint: mimeHint,
+    singleFlightKey: singleFlightKey,
+    proxyFallbackReason: proxyFallbackReason,
+    probeStatusCode: probeStatusCode ?? this.probeStatusCode,
+  );
+
+  /// 代理不可用：记录降级原因，保留 needsProxy，供页面/诊断识别“计划与 URL 不一致”。
+  MediaTransportPlan withProxyUnavailable(String reason) {
+    final String normalized = reason.trim();
+    return MediaTransportPlan(
+      kind: kind,
+      url: url,
+      headers: headers,
+      needsProxy: needsProxy,
+      proxyReason: proxyReason,
+      refresh: refresh,
+      contentLength: contentLength,
+      expiresAt: expiresAt,
+      supportsRange: supportsRange,
+      mimeHint: mimeHint,
+      singleFlightKey: singleFlightKey,
+      proxyFallbackReason: normalized.isEmpty
+          ? 'proxy-unavailable'
+          : normalized,
+      probeStatusCode: probeStatusCode,
+    );
+  }
 }
 
 /// 计划构造器：输入站源/网盘给的东西，输出该怎么拉。
@@ -138,6 +190,13 @@ class MediaPlanBuilder {
 
   static const Set<String> _hlsExt = <String>{'m3u8'};
   static const Set<String> _dashExt = <String>{'mpd'};
+  static const Set<String> _hlsQueryValues = <String>{'m3u8', 'hls', 'mpegurl'};
+  static const Set<String> _dashQueryValues = <String>{'mpd', 'dash'};
+  static const List<String> _formatQueryKeys = <String>[
+    'format',
+    'type',
+    'ext',
+  ];
   static const Set<String> _fileExt = <String>{
     'mp4',
     'mkv',
@@ -207,7 +266,7 @@ class MediaPlanBuilder {
     if (mime.contains('mpegurl') || mime.contains('vnd.apple')) {
       return MediaKind.hls;
     }
-    if (mime.contains('dash+xml')) {
+    if (mime.contains('dash+xml') || mime.contains('dash.mpd')) {
       return MediaKind.dash;
     }
     if (mime.startsWith('video/') || mime.startsWith('audio/')) {
@@ -218,12 +277,17 @@ class MediaPlanBuilder {
     try {
       final Uri uri = Uri.parse(url);
       path = uri.path.toLowerCase();
-      final String fmt = (uri.queryParameters['format'] ?? '').toLowerCase();
-      if (_hlsExt.contains(fmt)) {
-        return MediaKind.hls;
-      }
-      if (_dashExt.contains(fmt)) {
-        return MediaKind.dash;
+      for (final String key in _formatQueryKeys) {
+        final String fmt = (uri.queryParameters[key] ?? '')
+            .trim()
+            .toLowerCase()
+            .replaceFirst(RegExp(r'^\.'), '');
+        if (_hlsQueryValues.contains(fmt)) {
+          return MediaKind.hls;
+        }
+        if (_dashQueryValues.contains(fmt)) {
+          return MediaKind.dash;
+        }
       }
     } on Object {
       path = url.toLowerCase();

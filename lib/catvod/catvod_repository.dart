@@ -1174,21 +1174,27 @@ class CatVodRepository {
   ///
   /// 阿里云盘「取直链后播」这条链路过去会把 CDN 地址当成站点 id 再丢给内核，
   /// 内核里没有这个站点，等于必失败。这里按 scheme 拦下：http(s) 就是地址本身。
-  PlayerContent _directMediaContent(String url, {bool forceProxy = false}) {
+  ///
+  /// B3：直链同样经过 `_attachProxy`，避免 HLS / 强制代理场景下
+  /// 「计划写着 needsProxy，实际 URL 仍是直链」的不一致。
+  Future<PlayerContent> _directMediaContent(
+    String url, {
+    bool forceProxy = false,
+  }) async {
     final MediaTransportPlan plan = MediaPlanBuilder.build(
       url: url,
       refresh: MediaRefreshSource.panAuthorization,
       forceProxy: forceProxy,
     );
     sourceLog('SOURCE_03_C media.direct ${plan.summary()}');
-    return PlayerContent(parse: 0, url: url, transport: plan);
+    return _attachProxy(PlayerContent(parse: 0, url: url), url, plan);
   }
 
   /// 收口：探测一次（只为分类与记录，不作为拦截依据）→ 生成传输计划 →
   /// 需要代理时换成本地代理地址。
   ///
-  /// 约定：**代理不可用不等于播放失败**。拿不到代理地址就退回直连，并把原因写进
-  /// 日志（`SOURCE_03_C proxy.fallback`），由 C2 的错误分类决定后续动作。
+  /// 约定：**代理不可用不等于播放失败**。拿不到代理地址就退回直连，并把降级原因
+  /// 写进计划与日志（`SOURCE_03_C proxy.fallback`），由 C2 的错误分类决定后续动作。
   Future<PlayerContent> _finalizePlayback(
     PlayerContent content,
     String url, {
@@ -1207,25 +1213,44 @@ class CatVodRepository {
         ).withProbe(
           supportsRange: probe.supportsRange,
           contentLength: probe.contentLength,
+          probeStatusCode: probe.reached ? probe.statusCode : null,
         );
     sourceLog('SOURCE_03_C media.plan ${plan.summary()}');
+    return _attachProxy(content, url, plan);
+  }
+
+  /// 需要代理时的唯一出口：成功换成本地代理 URL；失败保留直连并标注降级原因。
+  ///
+  /// 计划与实际传输保持一致：失败时 transport.needsProxy 仍为 true（确实需要），
+  /// 但 `proxyActive == false` 且 `proxyFallbackReason == 'proxy-unavailable'`。
+  Future<PlayerContent> _attachProxy(
+    PlayerContent content,
+    String url,
+    MediaTransportPlan plan,
+  ) async {
     if (!plan.needsProxy) {
       return content.withTransport(plan);
     }
-    final String? proxied = await _api.proxyMediaUrl(
-      url,
-      headers: content.header,
-    );
+    String? proxied;
+    try {
+      proxied = await _api.proxyMediaUrl(url, headers: content.header);
+    } catch (_) {
+      proxied = null;
+    }
+    final String host = Uri.tryParse(url)?.host ?? '-';
     if (proxied == null || proxied.isEmpty) {
+      final MediaTransportPlan degraded = plan.withProxyUnavailable(
+        'proxy-unavailable',
+      );
       sourceLog(
         'SOURCE_03_C proxy.fallback why=${plan.proxyReason} '
-        'host=${Uri.tryParse(url)?.host ?? '-'}',
+        'reason=${degraded.proxyFallbackReason} host=$host',
       );
-      return content.withTransport(plan);
+      return content.withTransport(degraded);
     }
     sourceLog(
       'SOURCE_03_C proxy.on why=${plan.proxyReason} '
-      'host=${Uri.tryParse(url)?.host ?? '-'} '
+      'host=$host '
       'via=${Uri.tryParse(proxied)?.host ?? '-'}',
     );
     return content.withTransport(plan).withProxiedUrl(proxied);

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/catvod/catvod_api.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/catvod/line_ranker.dart';
+import 'package:m3_catvod/catvod/media_plan.dart';
 import 'package:m3_catvod/catvod/pan_identity.dart';
 import 'package:m3_catvod/catvod/pan_line_label.dart';
 import 'package:m3_catvod/catvod/position_key.dart';
@@ -23,7 +24,7 @@ import 'package:m3_catvod/catvod/catvod_repository.dart' show QuarkAuthRequired;
 import 'package:m3_catvod/catvod/route_context.dart';
 import 'package:m3_catvod/dev/fold_probe/fold_probe_bridge.dart';
 import 'package:m3_catvod/dev/hls_probe.dart';
-import 'package:m3_catvod/diag/diag_event.dart';
+import 'package:m3_catvod/diag/diag_event.dart' hide MediaKind;
 import 'package:m3_catvod/diag/diag_log.dart';
 import 'package:m3_catvod/diag/log_safe.dart';
 import 'package:m3_catvod/diag/playback_diag.dart';
@@ -1036,7 +1037,10 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
     // `_confirmedEpisodeUrl` 保持不变：面板继续显示上一集（或空），失败的那一集
     // 用错误色 + 「切换失败」播报，绝不冒充成功。
     _markEpisodeSwitchFailed(message);
-    final PlaybackFailure failure = classifyPlaybackFailure(raw: message);
+    final PlaybackFailure failure = classifyPlaybackFailure(
+      raw: message,
+      statusCode: parsePlaybackHttpStatus(message),
+    );
     final int count = (_lineFailures[_flag] ?? 0) + 1;
     _lineFailures[_flag] = count;
     final bool isPanSite =
@@ -1051,6 +1055,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
     );
     sourceLog(
       'SOURCE_03_D recover kind=${failure.kind.name} '
+      'status=${failure.statusCode ?? '-'} '
       'action=${decision.action.name} auto=${decision.allowAuto} '
       'flag=$_flag fails=$count next=${next?.flag ?? '-'} '
       'reason=${decision.reason}',
@@ -1308,6 +1313,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
               headers: kHlsProbe && hlsProbeSelection.value != null
                   ? const <String, String>{}
                   : effective.header,
+              mediaKind: effective.transport?.kind,
               vodName: widget.vodName,
               episodeName: saveEpisodeName,
               flag: saveFlag,
