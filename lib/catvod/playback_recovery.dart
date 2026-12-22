@@ -133,11 +133,8 @@ PlaybackFailure classifyPlaybackFailure({
     );
   }
 
-  PlaybackFailure withCode(PlaybackFailureKind kind) => PlaybackFailure(
-        kind: kind,
-        statusCode: statusCode,
-        detail: text,
-      );
+  PlaybackFailure withCode(PlaybackFailureKind kind) =>
+      PlaybackFailure(kind: kind, statusCode: statusCode, detail: text);
 
   // 网盘/原生通道在未登录时的原话（PlatformException(quark_error, not logged in)）：
   // 归到 unauthorized，播放页据此走「重新授权」，而不是当成地址失效去重解析。
@@ -280,22 +277,35 @@ class RecoveryDecision {
   final bool allowAuto;
 
   @override
-  String toString() => 'RecoveryDecision(${action.name}, auto=$allowAuto, $reason)';
+  String toString() =>
+      'RecoveryDecision(${action.name}, auto=$allowAuto, $reason)';
 }
 
 /// 恢复预算：次数 + 时间上限，防止刷新与重新解析互相递归。
+///
+/// 生命周期规则（R1 / B2）：
+/// - 预算跟着**一次播放任务**（同一集、同一线路族）走：自动换线、重新解析、
+///   重建引擎共享同一份恢复预算，不得因为换了线路就悄悄清零。
+/// - 新的播放任务（切到另一集 / 用户重新选内容）才调用 [beginNewTask] 重置。
+/// - 窗口从**第一次真正执行恢复动作**起算，避免任务刚开始就被构造时刻的窗口
+///   过早阻断；恢复后有实质播放进展、且窗口已过，用 [noteProgress] 开启新一轮。
+/// - [tryConsume] 是唯一能改变计数的入口：只有真正准备执行的动作才消耗次数，
+///   失败路径 / 未执行的授权提示不得误耗预算。
 class RecoveryBudget {
   RecoveryBudget({
     this.maxRefreshes = 2,
     this.maxReResolves = 2,
     this.window = const Duration(seconds: 20),
     DateTime? startedAt,
-  }) : startedAt = startedAt ?? DateTime.now();
+  }) : _startedAt = startedAt;
 
   final int maxRefreshes;
   final int maxReResolves;
   final Duration window;
-  final DateTime startedAt;
+  DateTime? _startedAt;
+
+  /// 本轮恢复窗口的起点；为空表示尚未执行过恢复动作（窗口未启动）。
+  DateTime? get startedAt => _startedAt;
 
   int refreshes = 0;
   int reResolves = 0;
@@ -303,23 +313,87 @@ class RecoveryBudget {
   int maxSwitches = 2;
   bool cancelled = false;
 
-  void resetOnNewAddress() {
+  /// 新播放任务开始：次数、窗口与取消标记全部归零。
+  ///
+  /// [now] 可显式指定任务开始时刻；不传则等第一次恢复动作时再起算窗口。
+  void beginNewTask({DateTime? now}) {
     refreshes = 0;
     reResolves = 0;
     switches = 0;
+    cancelled = false;
+    _startedAt = now;
   }
 
-  bool expiredAt(DateTime now) => now.difference(startedAt) > window;
+  /// 兼容旧调用：地址变化曾被视为新生命周期，语义等同 [beginNewTask]。
+  void resetOnNewAddress() => beginNewTask();
+
+  bool expiredAt(DateTime now) {
+    final DateTime? start = _startedAt;
+    if (start == null) {
+      return false;
+    }
+    return now.difference(start) > window;
+  }
+
   bool get canRefresh => refreshes < maxRefreshes;
   bool get canReResolve => reResolves < maxReResolves;
   bool get canSwitch => switches < maxSwitches;
+
+  /// 实际执行一个恢复动作前调用。只有三恢复动作会消耗次数：
+  /// [RecoveryAction.retrySame] 写入 refreshes，[RecoveryAction.reResolveAddress]
+  /// 写入 reResolves，[RecoveryAction.switchLine] 写入 switches。
+  /// 其余动作（askUser / stop / refreshAuthorization）不消耗。
+  bool tryConsume(RecoveryAction action, {DateTime? now}) {
+    if (cancelled || action == RecoveryAction.stop) {
+      return false;
+    }
+    final DateTime clock = now ?? DateTime.now();
+    if (expiredAt(clock)) {
+      return false;
+    }
+    if (action == RecoveryAction.retrySame) {
+      if (!canRefresh) {
+        return false;
+      }
+      refreshes++;
+    } else if (action == RecoveryAction.reResolveAddress) {
+      if (!canReResolve) {
+        return false;
+      }
+      reResolves++;
+    } else if (action == RecoveryAction.switchLine) {
+      if (!canSwitch) {
+        return false;
+      }
+      switches++;
+    } else {
+      // refreshAuthorization / askUser / stop 不是可消耗的自动恢复动作。
+      return false;
+    }
+    _startedAt ??= clock;
+    return true;
+  }
+
+  /// 播放有实质进展后调用：窗口已过则开启新一轮恢复预算。
+  ///
+  /// 同窗口内的进度不重置计数，避免“反复恢复但每次只播几秒”无限续命。
+  void noteProgress(DateTime now) {
+    final DateTime? start = _startedAt;
+    if (start == null) {
+      return;
+    }
+    if (now.difference(start) > window) {
+      refreshes = 0;
+      reResolves = 0;
+      switches = 0;
+      _startedAt = null;
+    }
+  }
 }
 
 /// 决策器：把失败 + 预算翻成一个动作。**纯函数式**，不做任何副作用。
 class RecoveryPlanner {
-  const RecoveryPlanner({
-    this.maxLineFailures = 2,
-  });
+  const RecoveryPlanner({this.maxLineFailures = 2});
 
   /// 同一条线路累计失败到这个次数就不再自动回到它。
   final int maxLineFailures;
@@ -359,7 +433,6 @@ class RecoveryPlanner {
 
     if (failure.isAuthProblem) {
       if (hasAuthorizationEntry && budget.canRefresh) {
-        budget.refreshes++;
         return const RecoveryDecision(
           action: RecoveryAction.refreshAuthorization,
           reason: '401：需要重新授权，完成后再试',
@@ -375,14 +448,12 @@ class RecoveryPlanner {
     if (failure.isAddressProblem ||
         failure.kind == PlaybackFailureKind.rangeInvalid) {
       if (budget.canReResolve) {
-        budget.reResolves++;
         return RecoveryDecision(
           action: RecoveryAction.reResolveAddress,
           reason: '${failure.kind.name}：地址可能已失效，重新解析',
         );
       }
       if (hasNextLine && budget.canSwitch && !manualLinePinned) {
-        budget.switches++;
         return const RecoveryDecision(
           action: RecoveryAction.switchLine,
           reason: '重新解析次数已用完，换一条候选线路',
@@ -399,21 +470,18 @@ class RecoveryPlanner {
     if (failure.kind == PlaybackFailureKind.network ||
         failure.kind == PlaybackFailureKind.timeout) {
       if (budget.canRefresh) {
-        budget.refreshes++;
         return RecoveryDecision(
           action: RecoveryAction.retrySame,
           reason: '${failure.kind.name}：网络层问题，先重试同一条地址',
         );
       }
       if (budget.canReResolve) {
-        budget.reResolves++;
         return const RecoveryDecision(
           action: RecoveryAction.reResolveAddress,
           reason: '重试已用完，重新解析地址',
         );
       }
       if (hasNextLine && budget.canSwitch && !manualLinePinned) {
-        budget.switches++;
         return const RecoveryDecision(
           action: RecoveryAction.switchLine,
           reason: '网络层恢复都失败，换一条候选线路',

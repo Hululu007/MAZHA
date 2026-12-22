@@ -12,10 +12,7 @@ String episodeSignature(String raw) {
     return '';
   }
   if (RegExp(r'\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}').hasMatch(text)) {
-    return text.replaceAll(
-      RegExp(r'[\s\-_:：·,，。!！?？【】\[\]()（）/\.年月日号]'),
-      '',
-    );
+    return text.replaceAll(RegExp(r'[\s\-_:：·,，。!！?？【】\[\]()（）/\.年月日号]'), '');
   }
   final RegExpMatch? se = RegExp(r's\d+e(\d+)').firstMatch(text);
   if (se != null) {
@@ -38,9 +35,8 @@ String episodeSignature(String raw) {
       return 'n$n';
     }
   }
-  final RegExpMatch? bare = RegExp(
-    r'^[\s【\[(（]*(\d{1,4})[\s】\])）]*$',
-  ).firstMatch(text);
+  final RegExpMatch? bare = RegExp(r'^[\s【\[(（]*(\d{1,4})[\s】\])）]*$')
+      .firstMatch(text);
   if (bare != null) {
     final int n = int.tryParse(bare.group(1)!) ?? 0;
     // 1900~2099 是年份，不是集号。
@@ -51,33 +47,41 @@ String episodeSignature(String raw) {
   return text.replaceAll(RegExp(r'[\s\-_:：·,，。!！?？【】\[\]()（）第集话期]'), '');
 }
 
-/// 目标集在下一条线路里的下标：先按集名 / 集号匹配，再退回同下标。
+/// 目标集在下一条线路里的下标：先按集名精确匹配，再按归一化集号签名匹配。
 ///
-/// 目标是明确的第 N 集但对方没有这一集时返回 `-1`，避免把第 16 集误播成第 1 集。
-int matchEpisodeIndex(
-  List<String> episodeNames,
-  String targetName,
-  int fallback,
-) {
+/// 目标集不存在、为空、或匹配到多个歧义项时一律返回 `-1`：**不按下标硬套、
+/// 不回落第一集**。调用方必须把 `-1` 当作「无法确认对应集」明确处理。
+int matchEpisodeIndex(List<String> episodeNames, String targetName) {
   if (episodeNames.isEmpty) {
     return -1;
   }
-  final String target = episodeSignature(targetName);
-  if (target.isNotEmpty) {
-    for (int i = 0; i < episodeNames.length; i++) {
-      if (episodeSignature(episodeNames[i]) == target) {
-        return i;
-      }
-    }
-    // 目标本身是明确集号，对方却没有 → 不猜。
-    if (target.startsWith('n')) {
-      return -1;
+  final String targetRaw = targetName.trim();
+  if (targetRaw.isEmpty) {
+    return -1;
+  }
+  final List<int> exactHits = <int>[];
+  for (int i = 0; i < episodeNames.length; i++) {
+    if (episodeNames[i].trim() == targetRaw) {
+      exactHits.add(i);
     }
   }
-  if (fallback >= 0 && fallback < episodeNames.length) {
-    return fallback;
+  if (exactHits.length == 1) {
+    return exactHits.single;
   }
-  return 0;
+  if (exactHits.length > 1) {
+    return -1;
+  }
+  final String target = episodeSignatureViaNormalizer(targetRaw);
+  if (target.isEmpty) {
+    return -1;
+  }
+  final List<int> normalizedHits = <int>[];
+  for (int i = 0; i < episodeNames.length; i++) {
+    if (episodeSignatureViaNormalizer(episodeNames[i]) == target) {
+      normalizedHits.add(i);
+    }
+  }
+  return normalizedHits.length == 1 ? normalizedHits.single : -1;
 }
 
 /// 当前线路之后的其它线路（循环一圈，不回头）。

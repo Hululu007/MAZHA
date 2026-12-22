@@ -59,20 +59,17 @@ void main() {
       );
     });
 
-    test('集名对不上时按当前下标对齐', () {
+    test('集名写法不同时按归一化集号对齐，不依赖当前下标', () {
       final EpisodeGroup b = line('B', <String>['EP1', 'EP2', 'EP3']);
       expect(
-        episodeInGroupAt(b, episodeName: '第2集', currentIndex: 1)?.name,
+        episodeInGroupAt(b, episodeName: '第2集', currentIndex: 2)?.name,
         'EP2',
       );
     });
 
-    test('下标越界退回第 1 集，不凭空造一条', () {
+    test('目标集不存在时返回 null，绝不回退第 1 集', () {
       final EpisodeGroup b = line('B', <String>['EP1', 'EP2']);
-      expect(
-        episodeInGroupAt(b, episodeName: '第9集', currentIndex: 8)?.name,
-        'EP1',
-      );
+      expect(episodeInGroupAt(b, episodeName: '第9集', currentIndex: 8), isNull);
     });
 
     test('空线路返回 null', () {

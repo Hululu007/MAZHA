@@ -7,7 +7,89 @@
 /// 播放页只负责把结果套上去。
 library;
 
+import 'package:m3_catvod/catvod/auto_line_switch.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
+
+/// 集匹配的结果类型（B2）：明确区分精确匹配、规范化匹配与无法确认。
+enum EpisodeMatchKind {
+  /// 集名 trim 后完全一致。
+  exact,
+
+  /// 集号签名一致（如 `第3集` / `EP3` / `S01E03` / 带清晰度后缀）。
+  normalized,
+
+  /// 无法确认对应集（空线路、缺失、重复歧义）。**不得回落到第一集**。
+  unmatched,
+}
+
+/// 一条目标线路里对当前集的匹配结果。
+class EpisodeMatchResult {
+  const EpisodeMatchResult({required this.kind, this.episode, this.index});
+
+  static const EpisodeMatchResult unmatched = EpisodeMatchResult(
+    kind: EpisodeMatchKind.unmatched,
+  );
+
+  final EpisodeMatchKind kind;
+  final Episode? episode;
+  final int? index;
+
+  bool get matched => episode != null;
+}
+
+/// 在 [group] 里确认「当前这一集」：先精确集名，再集号签名，无法确认就
+/// 返回 [EpisodeMatchKind.unmatched]。
+///
+/// - 不按当前下标硬套，也不回落到第一集：换线播错集比不换线更糟。
+/// - 重复集名 / 多个不同集名归一到同一签名 → 无法确认对应集，返回 unmatched。
+EpisodeMatchResult matchEpisodeInGroup(
+  EpisodeGroup group, {
+  required String episodeName,
+}) {
+  if (group.episodes.isEmpty) {
+    return EpisodeMatchResult.unmatched;
+  }
+  final String name = episodeName.trim();
+  if (name.isEmpty) {
+    return EpisodeMatchResult.unmatched;
+  }
+  final List<int> exactHits = <int>[];
+  for (int i = 0; i < group.episodes.length; i++) {
+    if (group.episodes[i].name.trim() == name) {
+      exactHits.add(i);
+    }
+  }
+  if (exactHits.length == 1) {
+    final int i = exactHits.single;
+    return EpisodeMatchResult(
+      kind: EpisodeMatchKind.exact,
+      episode: group.episodes[i],
+      index: i,
+    );
+  }
+  if (exactHits.length > 1) {
+    return EpisodeMatchResult.unmatched;
+  }
+  final String signature = episodeSignatureViaNormalizer(name);
+  if (signature.isEmpty) {
+    return EpisodeMatchResult.unmatched;
+  }
+  final List<int> normalizedHits = <int>[];
+  for (int i = 0; i < group.episodes.length; i++) {
+    if (episodeSignatureViaNormalizer(group.episodes[i].name) == signature) {
+      normalizedHits.add(i);
+    }
+  }
+  if (normalizedHits.length == 1) {
+    final int i = normalizedHits.single;
+    return EpisodeMatchResult(
+      kind: EpisodeMatchKind.normalized,
+      episode: group.episodes[i],
+      index: i,
+    );
+  }
+  return EpisodeMatchResult.unmatched;
+}
 
 /// 当前线路之外的**下一条**可用线路（按站源给的顺序循环）。
 ///
@@ -35,31 +117,14 @@ EpisodeGroup? nextEpisodeGroup(
   return null;
 }
 
-/// 在 [group] 里找「同一个序号」的集：先按集名精确匹配，
-/// 匹配不上就按当前集在当前线路里的下标，越界则退回第 1 集。
+/// 在 [group] 里确认当前集；与 [matchEpisodeInGroup] 同一套规则。
 ///
-/// 不做「按 URL 猜」——换线路后 URL 必然不同，拿它匹配只会永远落在第 1 集。
+/// [currentIndex] 仅为兼容旧调用保留，**不参与匹配**：按序号硬套或回落
+/// 第一集都可能悄悄播错集。无法确认时返回 null，由调用方明确提示并保持原播放。
 Episode? episodeInGroupAt(
   EpisodeGroup group, {
   required String episodeName,
   int? currentIndex,
 }) {
-  if (group.episodes.isEmpty) {
-    return null;
-  }
-  final String name = episodeName.trim();
-  if (name.isNotEmpty) {
-    final int byName = group.episodes.indexWhere(
-      (Episode e) => e.name.trim() == name,
-    );
-    if (byName >= 0) {
-      return group.episodes[byName];
-    }
-  }
-  if (currentIndex != null && currentIndex >= 0) {
-    if (currentIndex < group.episodes.length) {
-      return group.episodes[currentIndex];
-    }
-  }
-  return group.episodes.first;
+  return matchEpisodeInGroup(group, episodeName: episodeName).episode;
 }

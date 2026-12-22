@@ -30,36 +30,40 @@ void main() {
     final List<String> names = <String>['第1集', '第2集', '第3集'];
 
     test('按集名命中', () {
-      expect(matchEpisodeIndex(names, '第3集', 0), 2);
+      expect(matchEpisodeIndex(names, '第3集'), 2);
     });
 
     test('目标集不存在：返回 -1，绝不回落到第 1 集', () {
-      expect(matchEpisodeIndex(names, '第16集', 0), -1);
+      expect(matchEpisodeIndex(names, '第16集'), -1);
     });
 
-    test('目标不是明确集号时才允许同下标兜底', () {
-      expect(matchEpisodeIndex(names, '花絮', 1), 1);
+    test('集名不在线路中时返回 -1（不做下标兜底）', () {
+      expect(matchEpisodeIndex(names, '花絮'), -1);
     });
 
     test('空列表返回 -1', () {
-      expect(matchEpisodeIndex(const <String>[], '第1集', 0), -1);
+      expect(matchEpisodeIndex(const <String>[], '第1集'), -1);
     });
 
-    test('fallback 越界时退回 0', () {
-      expect(matchEpisodeIndex(names, '花絮', 99), 0);
+    test('不同写法按归一化集号命中', () {
+      expect(matchEpisodeIndex(<String>['EP1', 'S01E02', 'EP3'], '第2集'), 1);
+    });
+
+    test('归一化命中不唯一时返回 -1（不猜）', () {
+      expect(matchEpisodeIndex(<String>['EP2', 'S01E02'], '第2集'), -1);
     });
   });
 
   group('nextLineCandidates', () {
     test('从当前线路之后循环一圈，不包含自己', () {
-      expect(
-        nextLineCandidates(<String>['A', 'B', 'C'], 'A'),
-        <String>['B', 'C'],
-      );
-      expect(
-        nextLineCandidates(<String>['A', 'B', 'C'], 'B'),
-        <String>['C', 'A'],
-      );
+      expect(nextLineCandidates(<String>['A', 'B', 'C'], 'A'), <String>[
+        'B',
+        'C',
+      ]);
+      expect(nextLineCandidates(<String>['A', 'B', 'C'], 'B'), <String>[
+        'C',
+        'A',
+      ]);
     });
 
     test('单线路没有候选', () {
@@ -67,10 +71,7 @@ void main() {
     });
 
     test('当前线路不在列表：退化成整组候选', () {
-      expect(
-        nextLineCandidates(<String>['A', 'B'], 'Z'),
-        <String>['A', 'B'],
-      );
+      expect(nextLineCandidates(<String>['A', 'B'], 'Z'), <String>['A', 'B']);
     });
   });
 
@@ -81,10 +82,7 @@ void main() {
     });
 
     test('保留季节后缀：第二季不会被并进第一季', () {
-      expect(
-        titleSignature('力量之戒 第二季'),
-        isNot(titleSignature('力量之戒')),
-      );
+      expect(titleSignature('力量之戒 第二季'), isNot(titleSignature('力量之戒')));
     });
   });
 

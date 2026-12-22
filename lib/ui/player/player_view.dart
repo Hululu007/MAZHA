@@ -18,6 +18,7 @@ import 'package:m3_catvod/ui/player/widgets/subtitle_overlay.dart';
 import 'package:m3_catvod/catvod/pending_playback.dart';
 import 'package:m3_catvod/catvod/playback_guard.dart';
 import 'package:m3_catvod/catvod/playback_recovery.dart';
+import 'package:m3_catvod/catvod/playback_refresh.dart';
 import 'package:m3_catvod/catvod/catvod_repository.dart' show QuarkAuthRequired;
 import 'package:m3_catvod/catvod/route_context.dart';
 import 'package:m3_catvod/dev/fold_probe/fold_probe_bridge.dart';
@@ -99,7 +100,8 @@ import 'package:m3_catvod/ui/expressive/expressive_feedback.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
-import 'package:m3_catvod/ui/expressive/expressive_state.dart' show sanitizeErrorText;
+import 'package:m3_catvod/ui/expressive/expressive_state.dart'
+    show sanitizeErrorText;
 import 'package:m3_catvod/ui/player/stage_v2/ref_logo.dart';
 import 'package:m3_catvod/ui/player/player_logo_url.dart';
 
@@ -224,7 +226,27 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   bool _reparsing = false;
   String _attemptKey = '';
 
-  /// C2：本轮播放的恢复预算（次数 + 窗口）。换地址/换线后归零。
+  /// B2：播放任务代数。新的选集/内容开始时 +1，用于拒绝过期的刷新结果。
+  int _taskGeneration = 0;
+
+  /// B2：最近一次成功刷新得到的播放数据，只对同一 queryKey 生效。
+  String? _refreshedKey;
+  PlayerContent? _refreshedContent;
+  String? _reparseError;
+
+  /// B2：当前播放位置（毫秒）。换线/刷新重建舞台时用于续播；新任务归零。
+  int _livePositionMs = 0;
+  String? _resumeCarryKey;
+  int _resumeCarryMs = 0;
+
+  /// B2：同一会话 epoch 内只处理一次错误，避免错误风暴重复消耗恢复预算。
+  String _errorHandledKey = '';
+
+  /// B2：换线预取在途标记，避免并发切换多条线路。
+  bool _lineSwitchInFlight = false;
+
+  /// C2：本轮播放任务的恢复预算（次数 + 窗口）。自动换线/刷新/重建引擎
+  /// 共享同一份；只有新的播放任务（选集/新内容）才重置。
   final RecoveryBudget _recovery = RecoveryBudget();
 
   /// C4：本轮会话内每条线路的失败次数。只用于排序与「别再自动回到它」。
@@ -364,7 +386,12 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
     }
   }
 
-  void _switchTo(String flag, Episode episode, {bool manual = false}) {
+  void _switchTo(
+    String flag,
+    Episode episode, {
+    bool manual = false,
+    bool lineSwitch = false,
+  }) {
     ExpressiveHaptics.selection();
     // P2-08B1：切集/换线是同一会话内的新 epoch，不新开会话。
     PlaybackDiag.instance.nextEpoch();
@@ -375,10 +402,27 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
       previousUrl: _episodeUrl,
       nextUrl: episode.url,
     );
-    if (flag != _flag) {
-      // 换了线路 = 换了地址来源：恢复预算重新计。
-      _recovery.resetOnNewAddress();
+    final bool flagChanged = flag != _flag;
+    // 换线必须“还是同一集”：用户在同一张选集面板里连线路带剧集一起换，
+    // 属于新的播放任务（新预算、新进度），不能把上一集的进度带过去。
+    final bool isLineSwitch = !episodeChanged && (lineSwitch || flagChanged);
+    if (isLineSwitch) {
+      // B2：换线属于同一个播放任务（同一集 / 同一线路族），恢复预算继续
+      // 累计，不因为换了 flag 就清零；进度由 carry 带到新线路的同一个位置键。
+      _resumeCarryKey = _resumeKeyFor(flag, episode.url);
+      _resumeCarryMs = _livePositionMs;
+    } else {
+      // 新播放任务（换集 / 用户重新选内容）：预算与进度从头开始。
+      _recovery.beginNewTask();
+      _livePositionMs = 0;
+      _resumeCarryKey = null;
+      _resumeCarryMs = 0;
     }
+    _taskGeneration++;
+    _refreshedKey = null;
+    _refreshedContent = null;
+    _reparseError = null;
+    _errorHandledKey = '';
     if (manual) {
       _manualFlag = flag;
     }
@@ -610,12 +654,20 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   /// 只改字段、不 `setState`：它只影响下一次打开选集面板时读到的快照，
   /// 不参与本帧构建；在 `onFacadeReady` 回调里触发重建反而可能踩到 build 中 setState。
   void _confirmEpisodePlaying() {
-    final bool changed = _confirmedEpisodeUrl != _episodeUrl ||
+    // B2：这一次播起来了 —— 清掉错误去重标记；有实质播放进展时按窗口
+    // 开启新一轮恢复预算（同窗口内不续命，避免「恢复一次播几秒就重置」）。
+    _errorHandledKey = '';
+    _recovery.noteProgress(DateTime.now());
+    final bool changed =
+        _confirmedEpisodeUrl != _episodeUrl ||
         _pendingEpisodeUrl != null ||
         _switchError != null;
     if (!changed) {
       return;
     }
+    // 恢复成功：同集重试计数重新开始（自动恢复次数仍由 RecoveryBudget 约束）。
+    _attempts = 0;
+    _attemptKey = '';
     _confirmedEpisodeUrl = _episodeUrl;
     _pendingEpisodeUrl = null;
     _failedEpisodeUrl = null;
@@ -682,6 +734,27 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
     forceProxy: _forceProxy,
   );
 
+  String _queryKeyOf(
+    ({String siteKey, String flag, String id, bool forceProxy}) query,
+  ) => '${query.siteKey}|${query.flag}|${query.id}|${query.forceProxy}';
+
+  String _resumeKeyFor(String flag, String episodeId) => playbackPositionKey(
+    siteKey: widget.siteKey,
+    flag: flag,
+    episodeUrl: episodeId,
+  );
+
+  /// B2：同一 query 下，优先使用最近一次成功刷新得到的播放数据。
+  PlayerContent? _effectiveContent(
+    ({String siteKey, String flag, String id, bool forceProxy}) query,
+    PlayerContent? fallback,
+  ) {
+    if (_refreshedKey == _queryKeyOf(query) && _refreshedContent != null) {
+      return _refreshedContent;
+    }
+    return fallback;
+  }
+
   /// 重试：只重建播放器会话，重取同一个地址；同集最多 3 次。
   void _retryPlayback() {
     if (_attemptKey != '$_flag|$_episodeId') {
@@ -717,31 +790,88 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
       return;
     }
     _reparsing = true;
-    _attempts = 0;
-    _attemptKey = '';
+    final int generation = _taskGeneration;
+    final ({String siteKey, String flag, String id, bool forceProxy}) query =
+        _query;
+    final String queryKey = _queryKeyOf(query);
+    final PlayerContent? current = _effectiveContent(
+      query,
+      ref.read(playerProvider(query)).asData?.value,
+    );
     sourceLog(
       'SOURCE_03_B player.reparse flag=$_flag ep.len=${_episodeId.length}',
     );
     try {
-      final PlayerContent refreshed = await ref.refresh(
-        playerProvider(_query).future,
+      // B2：直接向仓库重取当前集地址。不要 ref.refresh(playerProvider)：
+      // 它会把正在播放的 provider 置成 error，从而用错误页顶掉当前舞台。
+      final PlayerContent refreshed = await ref
+          .read(catVodRepositoryProvider)
+          .player(
+            siteKey: query.siteKey,
+            flag: query.flag,
+            id: query.id,
+            forceProxy: query.forceProxy,
+          )
+          .timeout(const Duration(seconds: 25));
+      if (!mounted) {
+        return;
+      }
+      if (generation != _taskGeneration || queryKey != _queryKeyOf(_query)) {
+        sourceLog('SOURCE_03_B player.reparse stale ignored');
+        return;
+      }
+      final PlaybackRefreshResult planned = planPlaybackRefresh(
+        current: current,
+        refreshed: refreshed,
       );
-      final String freshUrl = refreshed.url.isNotEmpty
-          ? refreshed.url
-          : refreshed.playUrl;
+      if (!planned.applied) {
+        final String reason = planned.error ?? '刷新失败';
+        setState(() => _reparseError = reason);
+        sourceLog(
+          'SOURCE_03_B player.reparse rejected reason=${logDescribeRef(reason)}',
+        );
+        ExpressiveFeedback.info(context, '重新解析失败：$reason');
+        return;
+      }
+      final PlayerContent fresh = planned.content!;
+      final String freshUrl = fresh.url.isNotEmpty ? fresh.url : fresh.playUrl;
+      setState(() {
+        _refreshedKey = queryKey;
+        _refreshedContent = fresh;
+        _reparseError = null;
+        _attempts = 0;
+        _attemptKey = '';
+        _pendingEpisodeUrl = _episodeUrl;
+        _failedEpisodeUrl = null;
+        _switchError = null;
+        _errorHandledKey = '';
+        // 重建舞台会再次读 initialPosition：把当前播放位置带过去，不闪回 0。
+        _resumeCarryKey = _resumeKeyFor(_flag, _episodeId);
+        _resumeCarryMs = _livePositionMs;
+        _sessionEpoch++;
+      });
       sourceLog(
-        'SOURCE_03_B player.reparse ok url.len=${freshUrl.length} '
-        'parse=${refreshed.parse} hdr=${refreshed.header.length}',
+        'SOURCE_03_B player.reparse ok changed=${planned.changed} '
+        'url.len=${freshUrl.length} parse=${fresh.parse} '
+        'hdr=${fresh.header.length}',
       );
     } catch (error) {
-      sourceLog('SOURCE_03_B player.reparse failed: $error');
+      if (!mounted) {
+        return;
+      }
+      if (generation != _taskGeneration || queryKey != _queryKeyOf(_query)) {
+        sourceLog('SOURCE_03_B player.reparse stale failure ignored');
+        return;
+      }
+      final String reason = sanitizeErrorText('$error', maxLength: 120);
+      setState(() => _reparseError = reason);
+      sourceLog(
+        'SOURCE_03_B player.reparse failed reason=${logDescribeRef(reason)}',
+      );
+      ExpressiveFeedback.info(context, '重新解析失败：$reason');
     } finally {
       _reparsing = false;
     }
-    if (!mounted) {
-      return;
-    }
-    setState(() => _sessionEpoch++);
   }
 
   /// C4：把站源的线路列表翻成候选（只放**能观测到**的事实）。
@@ -777,8 +907,80 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
       ) !=
       null;
 
-  /// C4：换到指定线路，尽量保持当前集的序号（选集名匹配不上就取第 1 集）。
-  void _switchToRanked(RankedLine line) {
+  /// B2：先预取目标线路的对应集，解析成功后才切换 —— 目标线路解析失败时
+  /// 保持当前有效播放不动，只记录失败并提示用户。
+  Future<void> _prefetchAndSwitch(
+    EpisodeGroup target,
+    Episode episode, {
+    required bool manual,
+  }) async {
+    if (_lineSwitchInFlight) {
+      return;
+    }
+    _lineSwitchInFlight = true;
+    final int generation = _taskGeneration;
+    final String fromFlag = _flag;
+    final ({String siteKey, String flag, String id, bool forceProxy})
+    targetQuery = (
+      siteKey: widget.siteKey,
+      flag: target.flag,
+      id: episode.url,
+      forceProxy: _forceProxy,
+    );
+    try {
+      ref.invalidate(playerProvider(targetQuery));
+      await ref
+          .read(playerProvider(targetQuery).future)
+          .timeout(const Duration(seconds: 25));
+      if (!mounted) {
+        return;
+      }
+      if (_taskGeneration != generation || _flag != fromFlag) {
+        return;
+      }
+      _switchTo(target.flag, episode, manual: manual, lineSwitch: true);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      if (_taskGeneration != generation || _flag != fromFlag) {
+        return;
+      }
+      final String reason = sanitizeErrorText('$error', maxLength: 120);
+      _lineFailures[target.flag] = (_lineFailures[target.flag] ?? 0) + 1;
+      sourceLog(
+        'SOURCE_03_D line.prefetch.failed to=${target.flag} '
+        'reason=${logDescribeRef(reason)}',
+      );
+      ExpressiveFeedback.info(
+        context,
+        error is QuarkAuthRequired ? '目标线路需要授权，已保持当前播放' : '目标线路解析失败，已保持当前播放',
+      );
+    } finally {
+      _lineSwitchInFlight = false;
+    }
+  }
+
+  /// 选集面板回调：同线路换集直接切；换线路先预取目标线路（失败保持当前播放）。
+  void _onStageEpisodeSelected(String flag, Episode episode) {
+    if (flag == _flag) {
+      _switchTo(flag, episode);
+      return;
+    }
+    final List<EpisodeGroup> groups =
+        widget.vod?.episodeGroups ?? const <EpisodeGroup>[];
+    for (final EpisodeGroup g in groups) {
+      if (g.flag == flag) {
+        unawaited(_prefetchAndSwitch(g, episode, manual: true));
+        return;
+      }
+    }
+    // 理论上不会发生（面板的线路来自同一份 groups）；保底仍走统一切换路径。
+    _switchTo(flag, episode, manual: true, lineSwitch: true);
+  }
+
+  /// C4：换到指定线路，严格按当前集名匹配；匹配不上一律不切换、不回落第 1 集。
+  Future<void> _switchToRanked(RankedLine line) async {
     final List<EpisodeGroup> groups =
         widget.vod?.episodeGroups ?? const <EpisodeGroup>[];
     EpisodeGroup? target;
@@ -792,15 +994,24 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
       sourceLog('SOURCE_03_D line.switch.skip flag=${line.flag} reason=empty');
       return;
     }
-    final int idx = target.episodes.indexWhere(
-      (Episode e) => e.name == _episodeName,
+    final EpisodeMatchResult match = matchEpisodeInGroup(
+      target,
+      episodeName: _episodeName,
     );
-    final Episode episode = target.episodes[idx >= 0 ? idx : 0];
+    if (!match.matched) {
+      sourceLog(
+        'SOURCE_03_D line.switch.skip to=${line.flag} '
+        'reason=episode-unmatched',
+      );
+      ExpressiveFeedback.info(context, '目标线路没有找到当前集，已保持当前播放');
+      return;
+    }
+    final Episode episode = match.episode!;
     sourceLog(
       'SOURCE_03_D line.switch from=$_flag to=${line.flag} '
-      'reason=${line.explain}',
+      'match=${match.kind.name} reason=${line.explain}',
     );
-    _switchTo(line.flag, episode);
+    await _prefetchAndSwitch(target, episode, manual: false);
   }
 
   /// C2：播放器报错 → 分类 → 决策 → 执行（不造新按钮，只走已有入口）。
@@ -808,6 +1019,19 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   /// 硬约束：解码器/格式错误不刷地址；用户取消后不自动复活；手动选定的
   /// 线路不被自动覆盖；只有「换线路」允许自动执行。
   void _onPlaybackError(String message) {
+    // B2：同一会话 epoch 只处理一次错误，避免错误风暴反复消耗恢复预算；
+    // 正在重新解析时新报错也不抢先执行动作，由刷新结果决定下一步。
+    if (_reparsing) {
+      sourceLog('SOURCE_03_D recover ignore reason=reparsing flag=$_flag');
+      return;
+    }
+    final String handledKey =
+        '$_taskGeneration|$_flag|$_episodeId|$_sessionEpoch';
+    if (_errorHandledKey == handledKey) {
+      sourceLog('SOURCE_03_D recover ignore reason=duplicate flag=$_flag');
+      return;
+    }
+    _errorHandledKey = handledKey;
     // P5-3-2：这一集的播放失败了 —— 它不再是「加载中」，也没资格被标成「正在播放」。
     // `_confirmedEpisodeUrl` 保持不变：面板继续显示上一集（或空），失败的那一集
     // 用错误色 + 「切换失败」播报，绝不冒充成功。
@@ -838,22 +1062,39 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
         // 授权走已有的扫码入口（`QuarkAuthRequired` 分支），这里不动。
         return;
       case RecoveryAction.retrySame:
+        if (!_recovery.tryConsume(RecoveryAction.retrySame)) {
+          sourceLog('SOURCE_03_D recover blocked action=retrySame flag=$_flag');
+          return;
+        }
         _retryPlayback();
       case RecoveryAction.reResolveAddress:
+        if (!_recovery.tryConsume(RecoveryAction.reResolveAddress)) {
+          sourceLog(
+            'SOURCE_03_D recover blocked action=reResolveAddress flag=$_flag',
+          );
+          return;
+        }
         unawaited(_reparse());
       case RecoveryAction.switchLine:
         if (!decision.allowAuto || next == null) {
           return;
         }
-        _switchToRanked(next);
+        if (!_recovery.tryConsume(RecoveryAction.switchLine)) {
+          sourceLog(
+            'SOURCE_03_D recover blocked action=switchLine flag=$_flag',
+          );
+          return;
+        }
+        unawaited(_switchToRanked(next));
     }
   }
 
   /// 失败卡上的「换一条线路」：用户手动要求换线时**不受**自动恢复预算与
   /// 手动钉线限制 —— 他已经明确表达了「这条不行」。
   ///
-  /// 目标集按序号对齐（先按集名，再按下标，最后退回第 1 集），不做按 URL 猜。
-  void _switchToNextLine() {
+  /// B2：严格按当前集名匹配（精确 / 归一化唯一命中）；匹配不上明确提示并
+  /// 保持当前播放，绝不按下标盲切或回落第 1 集。
+  Future<void> _switchToNextLine() async {
     final List<EpisodeGroup> groups =
         widget.vod?.episodeGroups ?? const <EpisodeGroup>[];
     final EpisodeGroup? target = nextEpisodeGroup(groups, currentFlag: _flag);
@@ -863,29 +1104,24 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
       );
       return;
     }
-    final EpisodeGroup current = groups.firstWhere(
-      (EpisodeGroup g) => g.flag == _flag,
-      orElse: () => target,
-    );
-    final int currentIndex = current.episodes.indexWhere(
-      (Episode e) => e.url == _episodeId,
-    );
-    final Episode? episode = episodeInGroupAt(
+    final EpisodeMatchResult match = matchEpisodeInGroup(
       target,
       episodeName: _episodeName,
-      currentIndex: currentIndex >= 0 ? currentIndex : null,
     );
-    if (episode == null) {
-      sourceLog('SOURCE_03_D line.manual.skip to=${target.flag} reason=empty');
+    if (!match.matched) {
+      sourceLog(
+        'SOURCE_03_D line.manual.skip to=${target.flag} '
+        'reason=episode-unmatched',
+      );
+      ExpressiveFeedback.info(context, '目标线路没有找到当前集，已保持当前播放');
       return;
     }
+    final Episode episode = match.episode!;
     sourceLog(
       'SOURCE_03_D line.manual from=$_flag to=${target.flag} '
-      'ep=${episode.name}',
+      'match=${match.kind.name} ep=${episode.name}',
     );
-    // 手动换线要清掉钉线，否则下一次自动恢复仍然不会离开这条新线路。
-    _manualFlag = null;
-    _switchTo(target.flag, episode, manual: true);
+    await _prefetchAndSwitch(target, episode, manual: true);
   }
 
   @override
@@ -909,8 +1145,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
         pendingEpisodeId: _pendingEpisodeUrl,
         failedEpisodeId: _failedEpisodeUrl,
         switchError: _switchError,
-        onSelect: (String flag, Episode ep) =>
-            _switchTo(flag, ep, manual: flag != _flag),
+        onSelect: _onStageEpisodeSelected,
       ),
     );
   }
@@ -1017,14 +1252,18 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
             );
           },
           data: (content) {
-            final url = content.url.isNotEmpty ? content.url : content.playUrl;
+            // B2：成功刷新得到的播放数据优先于 provider 的旧值（同一 query）。
+            final PlayerContent effective = _effectiveContent(query, content)!;
+            final url = effective.url.isNotEmpty
+                ? effective.url
+                : effective.playUrl;
             if (!_loggedContext) {
               _loggedContext = true;
               final RouteContext? ctx = _context;
               if (ctx != null) {
                 debugPrint(
                   'ROUTECTX stage=PLAY ${ctx.tag} '
-                  'url.len=${url.length} parse=${content.parse}',
+                  'url.len=${url.length} parse=${effective.parse}',
                 );
               } else {
                 debugPrint(
@@ -1036,10 +1275,12 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
               _restoreOrientation();
               // 取不到地址分两种：可选解析器但没解析出地址（可重新解析），
               // 以及这条线路根本没有直链（重试无意义，只能换线路）。
-              final bool needsParser = content.jx.isNotEmpty;
+              final bool needsParser = effective.jx.isNotEmpty;
               return PlayerErrorView(
-                message: needsParser
-                    ? '该源要求解析器：${content.jx}'
+                message: _reparseError != null
+                    ? '重新解析失败：$_reparseError'
+                    : needsParser
+                    ? '该源要求解析器：${effective.jx}'
                     : '这条线路没有直链，换一条线路再试',
                 actionLabel: needsParser ? '重新解析' : '返回换线路',
                 onAction: needsParser
@@ -1049,9 +1290,14 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
               );
             }
             sourceLog(
-              'SOURCE_03_B header.map n=${content.header.length} '
-              'keys=${content.header.keys.join('|')}',
+              'SOURCE_03_B header.map n=${effective.header.length} '
+              'keys=${effective.header.keys.join('|')}',
             );
+            final int stageInitialPosition =
+                _resumeCarryKey == savePositionKey &&
+                    _resumeCarryMs > initialPosition
+                ? _resumeCarryMs
+                : initialPosition;
             return PlayerStage(
               key: ValueKey(
                 '$saveFlag|$saveEpisodeId|$_sessionEpoch|'
@@ -1061,7 +1307,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
               url: _probeUrlOr(url),
               headers: kHlsProbe && hlsProbeSelection.value != null
                   ? const <String, String>{}
-                  : content.header,
+                  : effective.header,
               vodName: widget.vodName,
               episodeName: saveEpisodeName,
               flag: saveFlag,
@@ -1077,7 +1323,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
               onPickSubtitle: _applySubtitleOffer,
               subtitleLanguage: _subtitle?.language,
               onDisableSubtitle: _disableSubtitle,
-              initialPosition: initialPosition,
+              initialPosition: stageInitialPosition,
               initialSpeed: _preferredSpeed,
               initialAspectIndex: _preferredAspectIndex,
               onSpeedChanged: (double speed) => _preferredSpeed = speed,
@@ -1117,6 +1363,9 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
                 // 观看记录：同一集更新进度，不同集插到最前面。
                 // 直播两样都不做：既没有续播语义，也会把频道塞进「继续观看」。
                 if (!widget.isLive) {
+                  if (position > 0) {
+                    _livePositionMs = position;
+                  }
                   ref
                       .read(playbackSettingsProvider.notifier)
                       .savePosition(
@@ -1150,10 +1399,12 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
                       );
                 }
               },
-              onSwitchEpisode: _switchTo,
+              onSwitchEpisode: _onStageEpisodeSelected,
               onRetry: _retryPlayback,
               onReparse: () => unawaited(_reparse()),
-              onSwitchLine: _hasOtherLine ? _switchToNextLine : null,
+              onSwitchLine: _hasOtherLine
+                  ? () => unawaited(_switchToNextLine())
+                  : null,
               onNextChannel: widget.isLive && widget.hasNextChannel
                   ? () => Navigator.of(context).maybePop(true)
                   : null,

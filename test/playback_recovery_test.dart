@@ -73,9 +73,7 @@ void main() {
 
     test('Range 协议错误单独一类', () {
       expect(
-        classifyPlaybackFailure(
-          raw: 'invalid Content-Range: bytes 0-1/0',
-        ).kind,
+        classifyPlaybackFailure(raw: 'invalid Content-Range: bytes 0-1/0').kind,
         PlaybackFailureKind.rangeInvalid,
       );
     });
@@ -122,7 +120,7 @@ void main() {
       );
       expect(d.action, RecoveryAction.refreshAuthorization);
       expect(d.allowAuto, isFalse);
-      expect(budget.refreshes, 1);
+      expect(budget.refreshes, 0);
     });
 
     test('没有授权入口 → askUser', () {
@@ -150,8 +148,7 @@ void main() {
     });
 
     test('重新解析用完后换线，且是唯一允许自动的动作', () {
-      final RecoveryBudget budget = RecoveryBudget()
-        ..reResolves = 2; // 预算已用完
+      final RecoveryBudget budget = RecoveryBudget()..reResolves = 2; // 预算已用完
       final RecoveryDecision d = const RecoveryPlanner().plan(
         failure: const PlaybackFailure(kind: PlaybackFailureKind.gone),
         budget: budget,
@@ -215,7 +212,7 @@ void main() {
         manualLinePinned: false,
       );
       expect(d.action, RecoveryAction.retrySame);
-      expect(budget.refreshes, 1);
+      expect(budget.refreshes, 0);
     });
 
     test('重试用完 → 重新解析 → 再换线，不递归', () {
@@ -223,17 +220,15 @@ void main() {
       const RecoveryPlanner planner = RecoveryPlanner();
       final List<RecoveryAction> actions = <RecoveryAction>[];
       for (int i = 0; i < 5; i++) {
-        actions.add(
-          planner
-              .plan(
-                failure: const PlaybackFailure(kind: PlaybackFailureKind.timeout),
-                budget: budget,
-                hasAuthorizationEntry: false,
-                hasNextLine: true,
-                manualLinePinned: false,
-              )
-              .action,
+        final RecoveryDecision d = planner.plan(
+          failure: const PlaybackFailure(kind: PlaybackFailureKind.timeout),
+          budget: budget,
+          hasAuthorizationEntry: false,
+          hasNextLine: true,
+          manualLinePinned: false,
         );
+        actions.add(d.action);
+        expect(budget.tryConsume(d.action), isTrue);
       }
       expect(actions, <RecoveryAction>[
         RecoveryAction.retrySame,
@@ -244,6 +239,7 @@ void main() {
       ]);
       expect(budget.refreshes, 2);
       expect(budget.reResolves, 2);
+      expect(budget.switches, 1);
     });
 
     test('恢复窗口过期 → 停止自动恢复', () {
