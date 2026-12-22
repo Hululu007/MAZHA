@@ -297,4 +297,10 @@
 - 提交文件（不含任何 P9 WIP）：`git add --` 上述 17 个修改文件 + 3 个新增 Dart/Android 文件 + 1 个新测试文件 + 本文件 + `docs/evidence/r1_3`（全部 50 个文件，逐个 add）。禁用 `git add -A` / `git add .`；不 reset/clean/rebase；不 `--force`。
 - 提交前复核：P9 清单 27 项 same=24、diff=3 与开工一致（内容 SHA-256 快照前后比对）；R1.3 全部文件与 P9 清单交集 0；`git status --short` 中 R1.3 之外的条目逐行核对均为 P9。
 - 提交后：推送 origin/main → `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` 三方一致 → `verify_p9.ps1` 复核 → 在本文追加「同步回填」并在单独的小提交里记录本次 SHA 与推送结果（与 R1.1/R1.2 做法一致）。
-- 待同步时填写：commit SHA / 时间 / 远端结果 / verify_p9 输出 / status 行数。
+- **同步回填（2026-12-22）**：
+  - 功能提交：`fdcda8050bca1a3f76cc6d7cf2ee1bdc1e772d57` — `feat(ui): R1.3 交互与视觉修正——FlClash 吸附菜单、ImageToolbox 简单变体、Mine 精简、双色陀螺仪液态、品牌统一与外观页重排（含 Fold6 真机证据）`（83 个路径 = 28 个修改/删除的既有路径（含 10 张 mipmap PNG）+ 4 个新代码/Android 文件 + 50 个证据文件 + 1 个新文档；逐项见 §3.7）。
+  - 推送：`b869f7f..fdcda80  main -> main`（`https://github.com/zuopie2024/MAZHA.git`，非 force）。
+  - 三方核验：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `fdcda8050bca1a3f76cc6d7cf2ee1bdc1e772d57`；`aheadBehind=0 0`。
+  - 推送后 P9 检查：`files=27 same=24 diff=3`（DIFF 仍为 `android/app/src/main/kotlin/com/m3catvod/MainActivity.kt`、`lib/ui/player/stage_v2/ref_player_stage.dart`、`lib/ui/player/widgets/player_stage.dart`）；`worktreeStatusLines=23`（全部为开工时既有 P9 WIP，逐行未变）；P9 27 文件 SHA-256 快照在提交前后 `Compare-Object` 差异 0。
+  - 构建产物：`build/app/outputs/flutter-apk/app-release.apk`，41,138,492 字节，SHA-256 `34CA0F7BA27A1F28763326D35DFAA7C0F4B70D60794758061CCDAA392DB9E329`，`adb install -r` 后 `versionCode=2495`（设备 `RFCX61NMQQM`）。
+  - 本文件的同步回填以单独的小文档提交推送（与 R1.1/R1.2 做法一致）。
