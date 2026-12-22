@@ -8,6 +8,7 @@ import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/l10n/app_language.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/l10n/mine_r11_strings.dart';
+import 'package:m3_catvod/l10n/mine_r12_strings.dart';
 import 'package:m3_catvod/l10n/mine_r42_strings.dart';
 import 'package:m3_catvod/l10n/mine_r43_strings.dart';
 import 'package:m3_catvod/metadata/tmdb_net_probe.dart';
@@ -15,21 +16,15 @@ import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/mine_connectivity_providers.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
-import 'package:m3_catvod/theme/customization_tokens.dart';
 import 'package:m3_catvod/ui/about/about_view.dart';
-import 'package:m3_catvod/ui/data/data_hub_entry.dart';
+import 'package:m3_catvod/ui/data/data_hub_view.dart';
 import 'package:m3_catvod/ui/detail/unified_detail_view.dart';
 import 'package:m3_catvod/ui/expressive/expressive_feedback.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
-import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
-import 'package:m3_catvod/ui/home/home_view.dart'
-    show playableSites, selectedSiteProvider;
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
-import 'package:m3_catvod/ui/live/live_view.dart';
-import 'package:m3_catvod/ui/mine/mine_row.dart';
 import 'package:m3_catvod/ui/pan/pan_accounts_view.dart';
 import 'package:m3_catvod/ui/settings/player_settings_view.dart';
 import 'package:m3_catvod/ui/settings/site_runtime_view.dart';
@@ -43,23 +38,24 @@ import 'package:m3_catvod/ui/theme/theme_center_view.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/widgets/choice_menu.dart';
 import 'package:m3_catvod/ui/widgets/dock_trailing_inset.dart';
-import 'package:m3_catvod/ui/widgets/dot_matrix_progress.dart';
-import 'package:m3_catvod/ui/widgets/liquid_backdrop.dart';
+import 'package:m3_catvod/ui/widgets/liquid_card_flow.dart';
+import 'package:m3_catvod/ui/inherited.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// R1.1「我的」页：按参考图的整体重设计。
+/// R1.2「我的」页：紧凑化 + 参考红色 Body Report 状态卡的排版重构。
 ///
-/// 版式（自上而下，R1.1-FIX 后）：
-/// 1. 顶部液态渐变 hero：外观入口 / 品牌胶囊 → 问候 + 自定义标题 / 搜索入口 →
-///    订阅源概览大状态卡（真实连通率大数字 + 状态分级 + 2×2 订阅源统计与
-///    点阵进度条 + 当前点播源 / 解析耗时 / 内核状态整合行，整卡点击进订阅源管理）。
-/// 2. 三张等宽等高快捷卡：外观 / 网盘 / 直播（真实功能，不变）。
-/// 3. 库与偏好分组：保留原有全部功能入口（数据与同步、订阅源、语言、播放设置、
-///    站源运行时诊断、影视资料来源、关于 MAZHA）。
+/// 版式（自上而下）：
+/// 1. 顶栏：外观入口（左）→ 问候语 + 自定义标题 → 搜索入口（右），背景直接
+///    使用主题表面体系，不再有整页渐变 hero 或底层液态背景。
+/// 2. 新的紧凑状态卡：标题行（订阅源概览 + 数量）/ 大号真实连通率 + 独立 %
+///   + 右侧状态分级 / 不可用–一般–优秀三段刻度 + 刻度尺（端帽 + 当前值竖标）
+///   / 底部三组统计（正常连通、异常不可用、尚未检测），整卡点击进订阅源管理。
+///    卡片内部是独立渲染的主题液态流动层（[LiquidCardFlow]）。
+/// 3. 两个 FlClash 风格分组设置列表：库（数据与同步、网盘、订阅源）、
+///    偏好（语言、播放设置、站源运行时诊断、影视资料来源、关于）。
 ///
-/// 整页底层是 [LiquidBackdrop]（主题色派生光斑缓慢漂移），浅/深/AMOLED/动态色/
-/// Emoji 主色都自动跟随 `ColorScheme`。页面内中文一律走文案表（含 R1.1 新增的
-/// [mineR11String]），源码里不留单引号中文字面量。
+/// 状态卡的颜色全部来自当前 `ColorScheme`（动态色 / Emoji 主色 / 配色方案 /
+/// 浅色 / 深色 / AMOLED 均自动跟随），没有独立写死的配色。
 class MineView extends ConsumerStatefulWidget {
   const MineView({super.key});
 
@@ -72,11 +68,11 @@ class MineView extends ConsumerStatefulWidget {
 }
 
 class _MineViewState extends ConsumerState<MineView> {
-  static String _languageLabel(String code) {
-    for (final AppLanguage language in AppLanguage.values) {
-      if (language.code == code) return language.label;
-    }
-    return AppLanguage.zhHans.label;
+  /// 当前**生效**的语言（跟随系统时按系统 locale 解析），保证菜单里
+  /// 选中项与行尾显示的语言一致，而不是把 'system' 当成未知值。
+  String _effectiveLanguageCode(BuildContext context) {
+    final String raw = ref.read(appearanceProvider).localeCode;
+    return AppLanguage.of(raw, Localizations.maybeLocaleOf(context)).code;
   }
 
   @override
@@ -94,13 +90,10 @@ class _MineViewState extends ConsumerState<MineView> {
     unawaited(ref.read(mineConnectivityProvider.notifier).probe(urls));
   }
 
-  Future<void> _pickLanguage(
-    BuildContext context,
-    BuildContext anchorContext,
-  ) async {
+  Future<void> _pickLanguage(BuildContext context, BuildContext anchorContext) async {
     unawaited(ExpressiveHaptics.press());
     final AppearanceNotifier notifier = ref.read(appearanceProvider.notifier);
-    final String current = ref.read(appearanceProvider).localeCode;
+    final String current = _effectiveLanguageCode(context);
     final String? picked = await showChoiceMenu<String>(
       context: context,
       anchorContext: anchorContext,
@@ -129,46 +122,21 @@ class _MineViewState extends ConsumerState<MineView> {
 
     final ParsedConfig? parsed = ref.watch(parsedConfigProvider).value;
     final ParseTiming? timing = ref.watch(lastParseProvider);
-    final int sites = parsed?.siteCount ?? timing?.siteCount ?? 0;
     final List<String> urls = ref.watch(subscriptionListProvider).urls;
     final int urlCount = urls.length;
     final String cost = parsed?.elapsedMs != null
         ? '${parsed!.elapsedMs} ms'
         : (timing?.millis != null ? '${timing!.millis} ms' : '\u2014');
-
-    // 当前点播源：与首页同一份 selectedSiteProvider / 同一套有效源规则。
-    final TvBoxConfig? config = ref.watch(subscriptionProvider).value;
-    final String? siteKey = ref.watch(selectedSiteProvider);
-    TvBoxSite? current;
-    if (config != null) {
-      for (final TvBoxSite site in config.sites) {
-        if (site.key == siteKey) {
-          current = site;
-          break;
-        }
-      }
-      if (current == null) {
-        final List<TvBoxSite> playable = playableSites(config);
-        if (playable.isNotEmpty) current = playable.first;
-      }
-    }
-    // R4.1 约定：站源名原样完整展示，不裁剪、不清洗、不删尾部符号。
-    final String rawSiteName = current?.name ?? '';
-    final bool hasSource = rawSiteName.trim().isNotEmpty;
-    final String siteName = hasSource
-        ? rawSiteName
-        : mineR42String(s, 'mine.noSource');
-    final bool ready = sites > 0;
-    // ImageToolbox `mainScreenTitle`：用户自定义的页面标题（空则用默认「我的」）。
     final String? customTitle = ref.watch(appearanceProvider).mainScreenTitle;
+    final String languageCode = ref.watch(appearanceProvider).localeCode;
 
     final ConnectivityState connectivity = ref.watch(mineConnectivityProvider);
     final ConnectivitySummary summary = summarizeConnectivity(
       urls,
       connectivity,
     );
-    // 大状态卡右上角的「真实状态」：只有全部探测完成才出百分比分级；
-    // 探测进行中显示检测中；没有任何结果时显示未检测 —— 不使用占位/虚构值。
+    // 状态分级：只有全部探测完成才出百分比分级；探测中显示检测中；
+    // 没有任何结果时显示未检测 —— 不使用占位/虚构值。
     final String statusText;
     if (summary.complete) {
       final int p = summary.percent ?? 0;
@@ -187,123 +155,154 @@ class _MineViewState extends ConsumerState<MineView> {
     } else {
       statusText = mineR11String(s, 'mineR11.untested');
     }
-    // 大号数字只放真实连通率数值（未完成时用破折号占位），% 由组件单独排版。
     final String percentText = summary.percent == null
         ? '\u2014'
         : '${summary.percent}';
     final String sourceUnit = mineR11String(s, 'mineR11.sourceUnit');
-    // 点阵进度比例 = 该项数量 / 订阅源总数；总数为 0 时不点亮任何点。
-    double fractionOf(int value) =>
-        summary.total > 0 ? value / summary.total : 0;
+    final double fraction =
+        summary.percent == null ? 0.0 : summary.percent! / 100.0;
     final _OverviewData overview = _OverviewData(
       title: mineR11String(s, 'mineR11.sourcesOverview'),
+      countText: '${summary.total} $sourceUnit',
       status: statusText,
       percentText: percentText,
       percentUnit: '%',
       connectivityLabel: mineR11String(s, 'mineR11.connectivity'),
-      unit: sourceUnit,
-      metrics: <_SourceMetricData>[
-        _SourceMetricData(
-          label: mineR11String(s, 'mineR11.totalSources'),
-          value: '${summary.total}',
-          fraction: summary.total > 0 ? 1 : 0,
-        ),
-        _SourceMetricData(
+      lowLabel: mineR11String(s, 'mineR11.gradePoor'),
+      midLabel: mineR11String(s, 'mineR11.gradeFair'),
+      highLabel: mineR11String(s, 'mineR11.gradeExcellent'),
+      fraction: fraction,
+      showMarker: summary.percent != null,
+      stats: <_SourceStatData>[
+        _SourceStatData(
           label: mineR11String(s, 'mineR11.okSources'),
           value: '${summary.ok}',
-          fraction: fractionOf(summary.ok),
         ),
-        _SourceMetricData(
+        _SourceStatData(
           label: mineR11String(s, 'mineR11.failedSources'),
           value: '${summary.failed}',
-          fraction: fractionOf(summary.failed),
         ),
-        _SourceMetricData(
+        _SourceStatData(
           label: mineR11String(s, 'mineR11.untestedSources'),
           value: '${summary.pending}',
-          fraction: fractionOf(summary.pending),
         ),
       ],
-      // 原「当前点播源」「运行概览」两张卡的真实数据并入本卡，不重复展示。
-      sourceLabel: mineR42String(s, 'mine.currentSource'),
-      sourceName: siteName,
-      costLabel: s.id('mine.parseTime'),
-      cost: cost,
-      kernelLabel: s.id('mine.kernel'),
-      kernelValue: s.id(ready ? 'mine.statusReady' : 'mine.statusNotLoaded'),
     );
+
+    final double topInset = MediaQuery.paddingOf(context).top;
+
     return MazhaSystemOverlayRegion(
       surface: SurfaceLevel.page.colorOf(cs),
-      child: Stack(
+      child: ListView(
+        padding: EdgeInsets.zero,
         children: <Widget>[
-          const Positioned.fill(child: LiquidBackdrop()),
-          ListView(
-            padding: EdgeInsets.zero,
-            children: <Widget>[
-              _MineHero(
-                welcomeLabel: mineR11String(s, 'mineR11.welcome'),
-                title: customTitle ?? s.id('nav.mine'),
-                appearanceLabel: s.id('mine.appearance'),
-                searchLabel: s.id('nav.search'),
-                onAppearance: () {
-                  ExpressiveHaptics.press();
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ThemeCenterView(),
-                    ),
-                  );
-                },
-                onSearch: () => ref
-                    .read(shellProvider.notifier)
-                    .select(MineView.searchTabIndex),
-                overview: overview,
-                onOpenSubscriptions: () =>
-                    unawaited(openSubscriptionPage(context)),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 0),
+            child: Row(
+              children: <Widget>[
+                ExpressiveIconButton(
+                  icon: const GlyphIcon(AppGlyphs.palette, size: 20),
+                  label: s.id('mine.appearance'),
+                  tooltip: s.id('mine.appearance'),
+                  foreground: cs.onSurface,
+                  containerColor: cs.surfaceContainerHighest,
+                  visualSize: 44,
+                  onPressed: () {
+                    ExpressiveHaptics.press();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ThemeCenterView(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        mineR11String(s, 'mineR11.welcome'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.footnote.of(context).copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        customTitle ?? s.id('nav.mine'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.pageTitle.of(
+                          context,
+                          emphasized: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ExpressiveIconButton(
+                  icon: const GlyphIcon(AppGlyphs.search, size: 20),
+                  label: s.id('nav.search'),
+                  tooltip: s.id('nav.search'),
+                  foreground: cs.onSurface,
+                  containerColor: cs.surfaceContainerHighest,
+                  visualSize: 44,
+                  onPressed: () => ref
+                      .read(shellProvider.notifier)
+                      .select(MineView.searchTabIndex),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: _SourceStatusCard(
+              data: overview,
+              onTap: () => unawaited(openSubscriptionPage(context)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _SectionLabel(s.id('mine.library')),
+                const SizedBox(height: 8),
+                _SettingsGroup(
                   children: <Widget>[
-                    _QuickEntries(
-                      appearanceLabel: s.id('mine.appearance'),
-                      netdiskLabel: mineR42String(s, 'mine.netdisk'),
-                      liveLabel: mineR43String(s, 'mine.live'),
-                      onAppearance: () {
+                    _SettingsRow(
+                      glyph: AppGlyphs.dashboard,
+                      title: mineR12String(s, 'mineR12.dataHub'),
+                      subtitle: mineR12String(s, 'mineR12.dataHubSubtitle'),
+                      onTap: () {
                         ExpressiveHaptics.press();
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => const ThemeCenterView(),
+                            builder: (_) => const DataHubView(),
                           ),
                         );
                       },
-                      onNetdisk: () async {
+                    ),
+                    _SettingsRow(
+                      glyph: AppGlyphs.cloudSync,
+                      title: mineR42String(s, 'mine.netdisk'),
+                      onTap: () async {
                         unawaited(ExpressiveHaptics.press());
                         await Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const PanAccountsView(),
                           ),
                         );
+                        if (!context.mounted) return;
                         await ref.read(quarkTvStatusProvider.notifier).reload();
                       },
-                      onLive: () {
-                        ExpressiveHaptics.press();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const LiveView(),
-                          ),
-                        );
-                      },
                     ),
-                    const SizedBox(height: 22),
-                    _SectionLabel(s.id('mine.library')),
-                    const SizedBox(height: 10),
-                    // 阶段 D 入口：收藏 / 整包备份 / 来源迁移 / WebDAV。
-                    const DataHubEntry(),
-                    const SizedBox(height: 10),
-                    _Row(
+                    _SettingsRow(
                       glyph: AppGlyphs.link,
-                      label: mineR43String(s, 'mine.subscriptions'),
+                      title: mineR43String(s, 'mine.subscriptions'),
                       trailing: '$urlCount',
                       onTap: () {
                         ExpressiveHaptics.press();
@@ -314,23 +313,27 @@ class _MineViewState extends ConsumerState<MineView> {
                         );
                       },
                     ),
-                    const SizedBox(height: 22),
-                    _SectionLabel(s.id('mine.preferences')),
-                    const SizedBox(height: 10),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _SectionLabel(s.id('mine.preferences')),
+                const SizedBox(height: 8),
+                _SettingsGroup(
+                  children: <Widget>[
                     Builder(
-                      builder: (BuildContext anchorContext) => _Row(
+                      builder: (BuildContext anchorContext) => _SettingsRow(
                         glyph: AppGlyphs.language,
-                        label: s.id('mine.language'),
-                        trailing: _languageLabel(
-                          ref.watch(appearanceProvider).localeCode,
-                        ),
+                        title: s.id('mine.language'),
+                        trailing: AppLanguage.of(
+                          languageCode,
+                          Localizations.maybeLocaleOf(context),
+                        ).label,
                         onTap: () => _pickLanguage(context, anchorContext),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    _Row(
+                    _SettingsRow(
                       glyph: AppGlyphs.speed,
-                      label: s.id('mine.playerSettings'),
+                      title: s.id('mine.playerSettings'),
                       trailing: s.id('mine.gestures'),
                       onTap: () {
                         ExpressiveHaptics.press();
@@ -342,10 +345,9 @@ class _MineViewState extends ConsumerState<MineView> {
                       },
                     ),
                     // P4 诊断入口：JS / Python / jar 三类站源在当前内核里能不能跑。
-                    const SizedBox(height: 10),
-                    _Row(
+                    _SettingsRow(
                       glyph: AppGlyphs.sparkle,
-                      label: s.id('mine.siteRuntimeDiag'),
+                      title: s.id('mine.siteRuntimeDiag'),
                       trailing: 'JS / Py / jar',
                       onTap: () {
                         ExpressiveHaptics.press();
@@ -356,10 +358,9 @@ class _MineViewState extends ConsumerState<MineView> {
                         );
                       },
                     ),
-                    const SizedBox(height: 10),
-                    _Row(
+                    _SettingsRow(
                       glyph: AppGlyphs.sparkle,
-                      label: s.id('mine.tmdbSource'),
+                      title: s.id('mine.tmdbSource'),
                       trailing: 'TMDB',
                       onTap: () {
                         ExpressiveHaptics.press();
@@ -370,14 +371,11 @@ class _MineViewState extends ConsumerState<MineView> {
                         );
                       },
                     ),
-                    const SizedBox(height: 10),
-                    // YXI-P0：图片手动探针入口（仅验收构建开启，正常构建这块不存在）。
-                    if (const bool.fromEnvironment(
-                      'TMDB_PROBE_UI',
-                    )) ...<Widget>[
-                      _Row(
+                    // 仅验收构建开启的图片探针入口。
+                    if (const bool.fromEnvironment('TMDB_PROBE_UI')) ...<Widget>[
+                      _SettingsRow(
                         glyph: AppGlyphs.sparkle,
-                        label: 'TMDB detail (Inception 27205)',
+                        title: 'TMDB detail (Inception 27205)',
                         trailing: 'diag',
                         onTap: () {
                           ExpressiveHaptics.press();
@@ -410,10 +408,9 @@ class _MineViewState extends ConsumerState<MineView> {
                           );
                         },
                       ),
-                      const SizedBox(height: 10),
-                      _Row(
+                      _SettingsRow(
                         glyph: AppGlyphs.sparkle,
-                        label: 'TMDB image probe (diag)',
+                        title: 'TMDB image probe (diag)',
                         trailing: 'manual',
                         onTap: () async {
                           unawaited(ExpressiveHaptics.press());
@@ -433,11 +430,10 @@ class _MineViewState extends ConsumerState<MineView> {
                           );
                         },
                       ),
-                      const SizedBox(height: 10),
                     ],
-                    _Row(
+                    _SettingsRow(
                       glyph: AppGlyphs.info,
-                      label: s.id('mine.about'),
+                      title: s.id('mine.about'),
                       trailing: s.idf('mine.parseCost', <String, String>{
                         'cost': cost,
                       }),
@@ -445,10 +441,11 @@ class _MineViewState extends ConsumerState<MineView> {
                     ),
                   ],
                 ),
-              ),
-              SizedBox(height: shellTailGap(context)),
-            ],
+              ],
+            ),
           ),
+          // 只保留系统手势区安全高度（shell 已统一去重，不包含任何“给 Dock 的空白”）。
+          SizedBox(height: shellTailGap(context)),
         ],
       ),
     );
@@ -460,178 +457,51 @@ class _MineViewState extends ConsumerState<MineView> {
   }
 }
 
-/// 顶部液态渐变 hero：外观入口 / 品牌胶囊、问候 + 标题 / 搜索入口、订阅源概览大状态卡。
-class _MineHero extends StatelessWidget {
-  const _MineHero({
-    required this.welcomeLabel,
+class _SourceStatData {
+  const _SourceStatData({required this.label, required this.value});
+
+  final String label;
+  final String value;
+}
+
+class _OverviewData {
+  const _OverviewData({
     required this.title,
-    required this.appearanceLabel,
-    required this.searchLabel,
-    required this.onAppearance,
-    required this.onSearch,
-    required this.overview,
-    required this.onOpenSubscriptions,
+    required this.countText,
+    required this.status,
+    required this.percentText,
+    required this.percentUnit,
+    required this.connectivityLabel,
+    required this.lowLabel,
+    required this.midLabel,
+    required this.highLabel,
+    required this.fraction,
+    required this.showMarker,
+    required this.stats,
   });
 
-  final String welcomeLabel;
   final String title;
-  final String appearanceLabel;
-  final String searchLabel;
-  final VoidCallback onAppearance;
-  final VoidCallback onSearch;
-  final _OverviewData overview;
-  final VoidCallback onOpenSubscriptions;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final bool dark = cs.brightness == Brightness.dark;
-    // 顶部渐变：浅色皮肤用主色/第三色容器色互相调和出柔和底，深色（含 AMOLED）
-    // 用深表面混入主题色，避免大块亮色。全部取色自 ColorScheme，因此 Emoji 主色、
-    // 动态取色、色盲模拟等 R1 外观能力都会自动生效。
-    final List<Color> colors = dark
-        ? <Color>[
-            Color.lerp(cs.surfaceContainerHigh, cs.primary, 0.40)!,
-            Color.lerp(cs.surfaceContainerHigh, cs.tertiary, 0.26)!,
-            Color.lerp(cs.surfaceContainerHigh, cs.secondary, 0.20)!,
-          ]
-        : <Color>[
-            Color.lerp(cs.primaryContainer, cs.tertiaryContainer, 0.45)!,
-            Color.lerp(cs.primaryContainer, cs.surfaceContainerLowest, 0.55)!,
-            Color.lerp(cs.tertiaryContainer, cs.surfaceContainerLowest, 0.55)!,
-          ];
-    final Color foreground = cs.onSurface;
-    final double topInset = MediaQuery.paddingOf(context).top;
-
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        bottom: Radius.circular(ExpressiveTokens.cornerXxl),
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-          ),
-        ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18, topInset + 12, 18, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  ExpressiveIconButton(
-                    icon: const GlyphIcon(AppGlyphs.palette),
-                    label: appearanceLabel,
-                    tooltip: appearanceLabel,
-                    foreground: foreground,
-                    containerColor: foreground.withValues(alpha: 0.10),
-                    visualSize: 44,
-                    onPressed: onAppearance,
-                  ),
-                  const Spacer(),
-                  _BrandPill(foreground: foreground),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          welcomeLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.title3
-                              .of(context)
-                              .copyWith(
-                                color: foreground.withValues(alpha: 0.72),
-                              ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.largeTitle
-                              .of(context, emphasized: true)
-                              .copyWith(color: foreground),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ExpressiveIconButton(
-                    icon: const GlyphIcon(AppGlyphs.search),
-                    label: searchLabel,
-                    tooltip: searchLabel,
-                    foreground: foreground,
-                    containerColor: foreground.withValues(alpha: 0.10),
-                    visualSize: 44,
-                    onPressed: onSearch,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _SourceOverviewCard(data: overview, onTap: onOpenSubscriptions),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  final String countText;
+  final String status;
+  final String percentText;
+  final String percentUnit;
+  final String connectivityLabel;
+  final String lowLabel;
+  final String midLabel;
+  final String highLabel;
+  final double fraction;
+  final bool showMarker;
+  final List<_SourceStatData> stats;
 }
 
-/// 品牌胶囊（MAZHA + sparkle），纯展示。
-class _BrandPill extends StatelessWidget {
-  const _BrandPill({required this.foreground});
-
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: foreground.withValues(alpha: 0.10),
-          shape: AppShape.all(ExpressiveTokens.cornerFull),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              GlyphIcon(AppGlyphs.sparkle, size: 16, color: foreground),
-              const SizedBox(width: 6),
-              Text(
-                'MAZHA',
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: foreground, letterSpacing: 0.8),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 订阅源概览大状态卡（FINAL-CORRECTION）。
+/// 紧凑型订阅源状态卡：参照 Body Report 卡的信息层级重做。
 ///
-/// 结构按紫蓝参考图：顶行左标题 / 右真实状态；中部极大真实连通率数字（`%`
-/// 独立小字）；下方 2×2 指标（订阅源总数 / 正常连通 / 异常不可用 / 尚未检测）
-/// 各带一条点阵进度条；底部一行整合原「当前点播源」与「运行概览」的真实数据。
-/// 所有颜色均来自 ColorScheme：浅色用 inverseSurface 深底，深色用
-/// surfaceContainerHigh 再混入主题色，AMOLED / 动态色 / Emoji 主色 /
-/// Image Monet 自动适配。
-class _SourceOverviewCard extends StatelessWidget {
-  const _SourceOverviewCard({required this.data, required this.onTap});
+/// 结构：标题行（概览标题 + 订阅源数量）→ 大号连通率数字（% 独立排版）+
+/// 右侧状态分级与「连通率」标签 → 低/中/高三段标签 → 细刻度尺（两端端帽
+/// 与当前值竖标）→ 三组真实统计。整卡是一个 [MotionPressable]，点击进入
+/// 订阅源管理，没有额外的管理按钮。
+class _SourceStatusCard extends StatelessWidget {
+  const _SourceStatusCard({required this.data, required this.onTap});
 
   final _OverviewData data;
   final VoidCallback onTap;
@@ -640,380 +510,201 @@ class _SourceOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final bool dark = cs.brightness == Brightness.dark;
-    final Color background = dark ? cs.surfaceContainerHigh : cs.inverseSurface;
-    final Color foreground = dark ? cs.onSurface : cs.onInverseSurface;
-    final Color tintA = Color.lerp(background, cs.primary, dark ? 0.18 : 0.10)!;
-    final Color tintB = Color.lerp(
-      background,
-      cs.tertiary,
-      dark ? 0.12 : 0.08,
-    )!;
-    final Color active = foreground.withValues(alpha: 0.92);
-    final Color inactive = foreground.withValues(alpha: 0.20);
-    final Color marker = foreground.withValues(alpha: 0.96);
-    final Color quiet = foreground.withValues(alpha: 0.64);
-    final Color hairline = foreground.withValues(alpha: 0.14);
-
-    Widget cell(_SourceMetricData m) => _OverviewMetric(
-      data: m,
-      unit: data.unit,
-      foreground: foreground,
-      activeColor: active,
-      inactiveColor: inactive,
-      markerColor: marker,
-    );
-
-    return Material(
-      color: background,
-      borderRadius: AppRadius.all(ExpressiveTokens.cornerXxl),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[tintA, background, tintB],
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
-            child: DockTrailingInset(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          data.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.headline
-                              .of(context)
-                              .copyWith(
-                                color: foreground.withValues(alpha: 0.92),
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        data.status,
-                        maxLines: 1,
-                        style: AppTextStyle.headline
-                            .of(context, emphasized: true)
-                            .copyWith(color: foreground),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      mainAxisSize: MainAxisSize.min,
+    // 卡面基色由当前主题色与表面色混合：浅色取主色压暗后的深度卡面，
+    // 深色取表面容器高一级再混入主色。AMOLED 档位时底色直接取纯黑 surface，
+    // 只让液体层以低强度叠在纯黑上，避免破坏纯黑视觉。
+    final bool amoled = dark && cs.surface.toARGB32() == 0xFF000000;
+    final Color base = amoled
+        ? cs.surface
+        : dark
+        ? Color.alphaBlend(
+            cs.primary.withValues(alpha: 0.16),
+            cs.surfaceContainerHigh,
+          )
+        : Color.alphaBlend(
+            cs.primary.withValues(alpha: 0.72),
+            cs.inverseSurface,
+          );
+    final Color fg = dark ? cs.onSurface : cs.onInverseSurface;
+    final Color quiet = fg.withValues(alpha: 0.64);
+    final String semanticLabel =
+        '${data.title} ${data.status} ${data.percentText}${data.percentUnit} '
+        '${data.connectivityLabel}';
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: MotionPressable(
+        onTap: onTap,
+        restRadius: AppCorner.xl,
+        pressedRadius: AppCorner.md,
+        color: base,
+        overlayColor: fg,
+        haptic: true,
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: LiquidCardFlow(
+                colors: <Color>[cs.primary, cs.tertiary, cs.secondary],
+                base: base,
+                sheen: dark ? cs.onSurface : cs.onInverseSurface,
+                dark: dark,
+                amoled: amoled,
+              ),
+            ),
+            DockTrailingInset(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
                       children: <Widget>[
-                        Text(
-                          data.percentText,
-                          style: AppTextStyle.display
-                              .of(context, emphasized: true)
-                              .copyWith(
-                                fontSize: 88,
-                                height: 1.0,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -3,
-                                color: foreground,
-                              ),
+                        Expanded(
+                          child: Text(
+                            data.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.headline
+                                .of(context, emphasized: true)
+                                .copyWith(color: fg),
+                          ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 8),
                         Text(
-                          data.percentUnit,
-                          style: AppTextStyle.title2
+                          data.countText,
+                          maxLines: 1,
+                          style: AppTextStyle.caption1
                               .of(context)
-                              .copyWith(
-                                color: foreground.withValues(alpha: 0.86),
-                              ),
+                              .copyWith(color: quiet),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    data.connectivityLabel,
-                    style: AppTextStyle.footnote
-                        .of(context)
-                        .copyWith(color: quiet),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(child: cell(data.metrics[0])),
-                      const SizedBox(width: 20),
-                      Expanded(child: cell(data.metrics[1])),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(child: cell(data.metrics[2])),
-                      const SizedBox(width: 20),
-                      Expanded(child: cell(data.metrics[3])),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Divider(height: 1, thickness: 1, color: hairline),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        data.sourceLabel,
-                        style: AppTextStyle.caption2
-                            .of(context)
-                            .copyWith(color: quiet),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          data.sourceName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: AppTextStyle.footnote
-                              .of(context, emphasized: true)
-                              .copyWith(
-                                color: foreground.withValues(alpha: 0.95),
-                              ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: <Widget>[
+                                Text(
+                                  data.percentText,
+                                  style: AppTextStyle.display
+                                      .of(context, emphasized: true)
+                                      .copyWith(
+                                        fontSize: 40,
+                                        height: 1.0,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -1.4,
+                                        color: fg,
+                                      ),
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  data.percentUnit,
+                                  style: AppTextStyle.title3
+                                      .of(context, emphasized: true)
+                                      .copyWith(
+                                        color: fg.withValues(alpha: 0.86),
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              data.status,
+                              maxLines: 1,
+                              style: AppTextStyle.title3
+                                  .of(context, emphasized: true)
+                                  .copyWith(color: fg),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              data.connectivityLabel,
+                              maxLines: 1,
+                              style: AppTextStyle.footnote
+                                  .of(context)
+                                  .copyWith(color: quiet),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            data.lowLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(color: quiet),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            data.midLabel,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(color: quiet),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            data.highLabel,
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(color: quiet),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    SizedBox(
+                      height: 22,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _ScaleRulerPainter(
+                          fraction: data.fraction,
+                          showMarker: data.showMarker,
+                          color: fg,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 4,
-                    children: <Widget>[
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
-                            data.costLabel,
-                            style: AppTextStyle.caption2
-                                .of(context)
-                                .copyWith(color: quiet),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            data.cost,
-                            style: AppTextStyle.caption2
-                                .of(context, emphasized: true)
-                                .copyWith(
-                                  color: foreground.withValues(alpha: 0.90),
-                                ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (int i = 0; i < data.stats.length; i++) ...<Widget>[
+                          if (i > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: _StatCell(data: data.stats[i], color: fg),
                           ),
                         ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
-                            data.kernelLabel,
-                            style: AppTextStyle.caption2
-                                .of(context)
-                                .copyWith(color: quiet),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            data.kernelValue,
-                            style: AppTextStyle.caption2
-                                .of(context, emphasized: true)
-                                .copyWith(
-                                  color: foreground.withValues(alpha: 0.90),
-                                ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 2×2 指标格：标签 / 数量 + 单位 / 点阵进度条。
-class _OverviewMetric extends StatelessWidget {
-  const _OverviewMetric({
-    required this.data,
-    required this.unit,
-    required this.foreground,
-    required this.activeColor,
-    required this.inactiveColor,
-    required this.markerColor,
-  });
-
-  final _SourceMetricData data;
-  final String unit;
-  final Color foreground;
-  final Color activeColor;
-  final Color inactiveColor;
-  final Color markerColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          data.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyle.footnote
-              .of(context)
-              .copyWith(color: foreground.withValues(alpha: 0.72)),
-        ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                data.value,
-                style: AppTextStyle.title2
-                    .of(context, emphasized: true)
-                    .copyWith(color: foreground),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                unit,
-                style: AppTextStyle.footnote
-                    .of(context)
-                    .copyWith(color: foreground.withValues(alpha: 0.55)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        DotMatrixProgress(
-          fraction: data.fraction,
-          activeColor: activeColor,
-          inactiveColor: inactiveColor,
-          markerColor: markerColor,
-        ),
-      ],
-    );
-  }
-}
-
-/// 单个订阅源统计指标的数据载体。
-class _SourceMetricData {
-  const _SourceMetricData({
-    required this.label,
-    required this.value,
-    required this.fraction,
-  });
-
-  final String label;
-  final String value;
-
-  /// 该项 / 订阅源总数，供点阵进度条使用（0..1）。
-  final double fraction;
-}
-
-/// 订阅源概览大状态卡所需的全部真实数据。
-class _OverviewData {
-  const _OverviewData({
-    required this.title,
-    required this.status,
-    required this.percentText,
-    required this.percentUnit,
-    required this.connectivityLabel,
-    required this.unit,
-    required this.metrics,
-    required this.sourceLabel,
-    required this.sourceName,
-    required this.costLabel,
-    required this.cost,
-    required this.kernelLabel,
-    required this.kernelValue,
-  });
-
-  final String title;
-  final String status;
-  final String percentText;
-  final String percentUnit;
-  final String connectivityLabel;
-  final String unit;
-
-  /// 2×2：总数 / 正常连通 / 异常不可用 / 尚未检测。
-  final List<_SourceMetricData> metrics;
-  final String sourceLabel;
-  final String sourceName;
-  final String costLabel;
-  final String cost;
-  final String kernelLabel;
-  final String kernelValue;
-}
-
-/// 三张等宽等高快捷卡：外观 / 网盘 / 直播。
-class _QuickEntries extends StatelessWidget {
-  const _QuickEntries({
-    required this.appearanceLabel,
-    required this.netdiskLabel,
-    required this.liveLabel,
-    required this.onAppearance,
-    required this.onNetdisk,
-    required this.onLive,
-  });
-
-  final String appearanceLabel;
-  final String netdiskLabel;
-  final String liveLabel;
-  final VoidCallback onAppearance;
-  final VoidCallback onNetdisk;
-  final VoidCallback onLive;
-
-  @override
-  Widget build(BuildContext context) {
-    return DockTrailingInset(
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(
-              child: _QuickCard(
-                glyph: AppGlyphs.palette,
-                label: appearanceLabel,
-                onTap: onAppearance,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _QuickCard(
-                glyph: AppGlyphs.resources,
-                label: netdiskLabel,
-                onTap: onNetdisk,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _QuickCard(
-                glyph: AppGlyphs.liveTv,
-                label: liveLabel,
-                onTap: onLive,
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1023,68 +714,282 @@ class _QuickEntries extends StatelessWidget {
   }
 }
 
-class _QuickCard extends StatelessWidget {
-  const _QuickCard({
-    required this.glyph,
-    required this.label,
-    required this.onTap,
+/// 状态卡底部的一组统计：bullet 点 + 小标签，下方大数值（同卡内单位）。
+class _StatCell extends StatelessWidget {
+  const _StatCell({required this.data, required this.color});
+
+  final _SourceStatData data;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color quiet = color.withValues(alpha: 0.64);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Container(
+              width: 4,
+              height: 4,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.72),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                data.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption2.of(context).copyWith(color: quiet),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            data.value,
+            style: AppTextStyle.title3
+                .of(context, emphasized: true)
+                .copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 细刻度尺：细密短刻度 + 两端端帽 + 当前连通率位置的高竖标。
+class _ScaleRulerPainter extends CustomPainter {
+  const _ScaleRulerPainter({
+    required this.fraction,
+    required this.showMarker,
+    required this.color,
   });
 
-  final Glyph glyph;
-  final String label;
-  final VoidCallback onTap;
+  final double fraction;
+  final bool showMarker;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final double centerY = size.height / 2;
+    final double pad = 4.0;
+    final double innerW = (size.width - pad * 2).clamp(1.0, double.infinity);
+    final int tickCount = (innerW / 6.0).floor().clamp(8, 96);
+    final double f = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
+    final int activeIndex = (f * (tickCount - 1)).round();
+
+    final Paint tickPaint = Paint()..isAntiAlias = true;
+    for (int i = 0; i < tickCount; i++) {
+      final double x = pad + innerW * (i / (tickCount - 1));
+      final bool active = i <= activeIndex;
+      final double tickHeight = active ? 8.0 : 5.0;
+      tickPaint.color = active
+          ? color.withValues(alpha: 0.82)
+          : color.withValues(alpha: 0.22);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(x, centerY),
+            width: 1.6,
+            height: tickHeight,
+          ),
+          const Radius.circular(0.8),
+        ),
+        tickPaint,
+      );
+    }
+
+    // 两端端帽（参照参考图刻度尺两端的粗端线）。
+    final Paint capPaint = Paint()
+      ..isAntiAlias = true
+      ..color = color.withValues(alpha: 0.78);
+    for (final double x in <double>[1.6, size.width - 1.6]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(x, centerY),
+            width: 2.4,
+            height: 16.0,
+          ),
+          const Radius.circular(1.2),
+        ),
+        capPaint,
+      );
+    }
+
+    if (!showMarker) return;
+    final double markerX = pad + innerW * f;
+    final Paint markerPaint = Paint()
+      ..isAntiAlias = true
+      ..color = color.withValues(alpha: 0.96);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(markerX, centerY),
+          width: 2.6,
+          height: 22.0,
+        ),
+        const Radius.circular(1.3),
+      ),
+      markerPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScaleRulerPainter old) {
+    return old.fraction != fraction ||
+        old.showMarker != showMarker ||
+        old.color != color;
+  }
+}
+
+/// FlClash 风格分组容器：一张圆角表面里放多行选项，行间用内缩细线分隔。
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: SurfaceLevel.card.colorOf(cs),
+        borderRadius: AppRadius.all(AppCorner.xl),
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadius.all(AppCorner.xl),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (int i = 0; i < children.length; i++) ...<Widget>[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 0.6,
+                    indent: 52,
+                    color: cs.outlineVariant.withValues(alpha: 0.55),
+                  ),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// FlClash 风格设置行：左图标、标题（+ 可选说明）、右侧状态值、chevron。
+///
+/// 按压走 [MotionPressable] 的形变反馈；右侧按 shell 的 [DockGutterScope]
+/// 避让浮动 Dock（只影响行内尾部内容，不给页面加整块底部空白）。
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.glyph,
+    required this.title,
+    this.subtitle,
+    this.trailing = '',
+    this.onTap,
+  });
+
+  final Glyph glyph;
+  final String title;
+  final String? subtitle;
+  final String trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final double gutter = DockGutterScope.of(context);
     return MotionPressable(
-      restRadius: ExpressiveTokens.cornerXl,
-      pressedRadius: ExpressiveTokens.cornerMd,
-      color: cs.secondaryContainer,
       onTap: onTap,
-      semanticLabel: label,
+      restRadius: AppCorner.md,
+      pressedRadius: AppCorner.sm,
+      color: SurfaceLevel.card.colorOf(cs),
+      overlayColor: cs.onSurface,
+      semanticLabel: title,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 104),
-        child: SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: cs.onSecondaryContainer.withValues(alpha: 0.14),
-                      // 图标容器形状跟随「自定义外观 → 图标形状」Token（默认超椭圆）。
-                      shape: iconContainerShapeOf(context, radius: 14),
-                    ),
-                    child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Center(
-                        child: GlyphIcon(
-                          glyph,
-                          size: 22,
-                          color: cs.onSecondaryContainer,
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 10, 12 + gutter, 10),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints row) {
+              // 右侧状态值最多占行宽的 36%，按行的实际可用宽度约束而不是窗口宽度，
+              // 大字号下标题与状态值都能在同一行内收敛。
+              final double trailingMax = row.maxWidth.isFinite
+                  ? row.maxWidth * 0.36
+                  : 128.0;
+              return Row(
+                children: <Widget>[
+                  GlyphIcon(glyph, size: 20, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.callout.of(
+                            context,
+                            emphasized: true,
+                          ),
                         ),
-                      ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.callout
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSecondaryContainer),
-                ),
-              ],
-            ),
+                  if (trailing.isNotEmpty) ...<Widget>[
+                    const SizedBox(width: 10),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: trailingMax),
+                      child: Text(
+                        trailing,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: AppTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ] else
+                    const SizedBox(width: 8),
+                  GlyphIcon(
+                    AppGlyphs.chevronForward,
+                    size: 16,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -1108,30 +1013,6 @@ class _SectionLabel extends StatelessWidget {
             .of(context, emphasized: true)
             .copyWith(color: cs.onSurfaceVariant),
       ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.glyph,
-    required this.label,
-    this.trailing = '',
-    this.onTap,
-  });
-
-  final Glyph glyph;
-  final String label;
-  final String trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return MineRow(
-      glyph: glyph,
-      label: label,
-      trailing: trailing,
-      onTap: onTap,
     );
   }
 }

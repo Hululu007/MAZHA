@@ -282,6 +282,9 @@ class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
 
     return SafeArea(
       top: false,
+      // 底部系统手势区由 AppShell 的 BottomInsetScope 统一处理（页面尾部
+      // shellTailGap 已含一次），这里不再重复消费 bottom inset。
+      bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(

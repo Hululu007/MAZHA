@@ -1,0 +1,61 @@
+MAZHA R1.2 — MINE REDESIGN 真机验收记录
+=========================================
+日期：2026-12-22
+设备：Samsung Galaxy Z Fold6（SM-W9025），Android 15，adb RFCX61NMQQM
+窗口：
+  - 内屏（展开态 cmd device_state state 3）：1856×2160 px，420dpi → 707.0×822.9 dp
+  - 外屏（cmd device_state state 0，真实外屏面板切换，非物理合盖）：968×2376 px → 368.8×905.1 dp
+  - 横屏（user_rotation 1）：2160×1856 px
+
+APK：
+  flutter build apk --release --build-number 2491 --dart-define=MAZHA_HLS_PROBE=true --no-pub
+  path: build/app/outputs/flutter-apk/app-release.apk
+  size: 41,069,432 bytes（build 输出 39.2MB）
+  sha256: 1B1FF9E8BCDCA03995503AAFF0711C1F78B3AA50FF12149EB563C5855A460741
+  adb install -r: Success
+
+自动化：
+  flutter analyze（mine_view / choice_menu / liquid_card_flow / start_view / discover_modules / mine_r12_strings + 测试）→ No issues found
+  相关测试文件（r1_1_mine_redesign、r1_1_start_flow、r1_2_redesign_widgets、p5_vod_explore_r4_2、r4_3、p11_mine_hero_metrics、
+  l10n_coverage、p9_1_typography_and_about、app_smoke、p3_5_guard_self_test、p3_shell_keepalive、itb_customization_r1）全部通过
+  全量 flutter test --no-pub：既有 -29 条 quickjs_c_bridge 环境缺失，未引入新失败（详见交付说明）
+
+真机矩阵（PASS 证据均在 docs/evidence/r1_2/）：
+  1  老用户升级直达主界面（原订阅保留）          01_upgrade_launch.png
+  2  Mine 浅色：状态卡 + 紧凑分组列表              02_mine_light.png
+  3  语言锚定菜单 + 选中态 + 切 English           03_language_menu.png / 04_language_switched_en.png
+  4  Theme Center / 配色方案菜单（同一锚定卡片）   05_theme_center.png / 06_colorstyle_menu.png
+  5  配色方案切换生效（vivid → red 系）           07_mine_colorstyle_vivid.png / 08_mine_colorstyle_red.png
+  6  深色 / AMOLED 标准 / AMOLED 扩展             09_mine_amoled_standard.png / 10_mine_amoled_extended.png
+  7  浅色红色元组 / 系统动态取色 / Emoji 🍎 主色   11_mine_light_red_tuple.png / 12_mine_dynamic_color.png / 13_mine_emoji_primary.png
+  8  Fold6 外屏（968×2376）                       14_outer_screen.png
+  9  Fold6 横屏（2160×1856）                      15_inner_landscape.png
+ 10  全局底部 inset：首页/发现/记录/搜索          16_home.png / 17_discover.png / 18_history.png / 19_search.png
+ 11  删除全部订阅 → 回欢迎页（主题保留）          20_welcome_after_delete_all.png
+ 12  Welcome 全屏动画（录屏 16s）                  21_welcome_animation.mp4
+ 13  动画阶段连拍（进入 → 演化 → 收束）           25_welcome_phase_1..4.png
+ 14  开始使用 → 添加订阅源页                      22_add_source_step.png
+ 15  无效订阅留页 + 错误 + 重试                   23_onboarding_invalid_error.png
+ 16  改为有效订阅 → 重试解析成功进主界面          24_onboarding_retry_success.png
+ 17  重启恢复（有源老用户直接主界面）             force-stop 后冷启动多次验证（同 01）
+ 18  触觉：系统震动日志                            haptics_evidence.txt / vibrator_welcome_events.txt
+ 19  触觉降级：系统触觉关闭 / App 开关              haptics_evidence.txt（11:12 无新增记录）+ widget 测试
+
+像素抽样（证实配色随主题切换，非写死红色）：
+  02_mine_light.png            bg(40,700)=231,228,234   card(300,400)=121,77,25（棕色系）
+  08_mine_colorstyle_red.png   card(300,400)=162,21,22（红色系）
+  12_mine_dynamic_color.png    card(300,400)=125,78,28（dynamic 取色）
+  13_mine_emoji_primary.png    card(300,400)=162,20,34（🍎 Emoji 主色）
+  09_mine_dark.png             bg(40,700)=0,0,0        card(300,400)=80,56,52
+  10_mine_amoled_extended.png  bg(40,700)=0,0,0        card(300,400)=27,20,18（纯黑底+微弱流动）
+
+触觉（dumpsys vibrator_manager，UT=com.m3catvod）：
+  11:08:02.938  CLICK(scale=0.60)                       ← 进入节点（动画进度 0.10）
+  11:08:03.906  SLOW_RISE(0.60)+CLICK(0.55, delay=60ms) ← 演化节点（0.50）
+  11:08:04.764  CLICK(scale=0.80)                       ← 收束节点（0.86）
+  系统触觉关闭（haptic_feedback_enabled=0）：11:12:33 冷启动到欢迎页，dumpsys 无 11:12 新增记录，欢迎页正常显示。
+
+限制说明：
+  - 触觉为设备级日志证据（vibrator_manager effect 已 finished），未做人工手持体感确认；
+  - 宿主无 ffmpeg，未对录屏逐帧抽帧，以 25_welcome_phase_1..4 连拍佐证动画；
+  - Discover 在真机网络下 TMDB 网络不可达，只验证布局与底部 inset。

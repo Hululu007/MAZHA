@@ -1,0 +1,11 @@
+﻿# R1.2 触觉真机证据（Samsung Galaxy Z Fold6 SM-W9025 / Android 15 / 内屏 1856x2160 420dpi）
+## 1) 系统触觉开启（haptic_feedback_enabled=1），force-stop 后冷启动到欢迎页
+adb shell dumpsys vibrator_manager | grep com.m3catvod
+11:08:02.938 CLICK(scale=0.60)                        -> 进入节点 selection
+11:08:03.906 SLOW_RISE(0.60)+CLICK(0.55,delay=60ms)   -> 演化节点 expand
+11:08:04.764 CLICK(scale=0.80)                        -> 收束节点 snap
+（时间与动画 2.4s 的三个阈值 0.10 / 0.50 / 0.86 对应；每节点一次，无连续高频震动）
+## 2) 系统触觉关闭（settings put system haptic_feedback_enabled 0），11:12:33 force-stop 后重启
+dumpsys vibrator_manager 中 com.m3catvod 总行数 68，11:12:xx 无任何新增记录 -> 优雅降级（无触觉、动画正常播放至欢迎页）
+## 说明
+app 侧另有 ExpressiveHaptics.setEnabled(bool) 全局开关（单元测试覆盖：关闭后欢迎动画不再触发任何触觉）。

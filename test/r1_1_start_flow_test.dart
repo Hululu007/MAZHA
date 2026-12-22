@@ -9,6 +9,7 @@ import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
 import 'package:m3_catvod/theme/dynamic_accent.dart';
 import 'package:m3_catvod/theme/theme_style.dart';
+import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/navigation_dock.dart';
 import 'package:m3_catvod/ui/onboarding/start_view.dart';
 import 'package:m3_catvod/ui/shell/app_shell.dart';
@@ -53,6 +54,25 @@ class _FakeRepo extends CatVodRepository {
 
   @override
   Future<int> applyConfig(TvBoxConfig config) async => config.sites.length;
+}
+
+class _RecordingHapticsPlatform implements ExpressiveHapticsPlatform {
+  final List<ExpressiveHapticLevel> levels = <ExpressiveHapticLevel>[];
+
+  @override
+  Future<HapticsCapability> capability() async => const HapticsCapability(
+    hasVibrator: true,
+    systemHapticsEnabled: true,
+    amplitudeControl: true,
+    apiLevel: 35,
+    source: 'test',
+  );
+
+  @override
+  Future<bool> perform(ExpressiveHapticLevel level) async {
+    levels.add(level);
+    return true;
+  }
 }
 
 List<Override> _baseOverrides(_FakeRepo repo) => <Override>[
@@ -228,5 +248,60 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(StartView), findsNothing);
     expect(find.byType(NavigationDock), findsOneWidget);
+  });
+
+  testWidgets('欢迎动画关键节点按序触发触觉（进入/演化/收束），关闭后不再触发', (tester) async {
+    final _RecordingHapticsPlatform platform = _RecordingHapticsPlatform();
+    DateTime now = DateTime(2026, 1, 1);
+    ExpressiveHaptics.configure(
+      enabled: true,
+      platform: platform,
+      clock: () => now,
+    );
+    addTearDown(() {
+      ExpressiveHaptics.configure(
+        enabled: true,
+        platform: null,
+        clock: DateTime.now,
+      );
+      ExpressiveHaptics.resetForTest();
+    });
+
+    final _FakeRepo repo = _FakeRepo();
+    await pumpShell(tester, repo);
+    // pumpShell 已推进 800ms；继续推进到动画结束，同时让虚拟时钟前进。
+    for (int i = 0; i < 30; i++) {
+      now = now.add(const Duration(milliseconds: 80));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    expect(tester.takeException(), isNull);
+    expect(platform.levels, contains(ExpressiveHapticLevel.selection));
+    expect(platform.levels, contains(ExpressiveHapticLevel.expand));
+    expect(platform.levels, contains(ExpressiveHapticLevel.snap));
+    // 不出现高频连续震动：关键节点各一次。
+    final int selectionCount = platform.levels
+        .where((ExpressiveHapticLevel l) => l == ExpressiveHapticLevel.selection)
+        .length;
+    final int expandCount = platform.levels
+        .where((ExpressiveHapticLevel l) => l == ExpressiveHapticLevel.expand)
+        .length;
+    final int snapCount = platform.levels
+        .where((ExpressiveHapticLevel l) => l == ExpressiveHapticLevel.snap)
+        .length;
+    expect(selectionCount, 1);
+    expect(expandCount, 1);
+    expect(snapCount, 1);
+
+    // 关掉 MAZHA 触觉后，新的一次欢迎动画不再触发任何触觉。
+    platform.levels.clear();
+    ExpressiveHaptics.setEnabled(false);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await pumpShell(tester, _FakeRepo());
+    for (int i = 0; i < 30; i++) {
+      now = now.add(const Duration(milliseconds: 80));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    expect(platform.levels, isEmpty);
   });
 }

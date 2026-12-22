@@ -262,7 +262,7 @@ void main() {
     expect(hero.siteKey, 's1');
   });
 
-  testWidgets('我的页：Wallet 大面板原样站源名、三快捷入口、列表去重且入口可用', (
+  testWidgets('我的页：R1.2 精简分组列表（直播/重复外观/当前点播源已移除，必要入口保留）', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 1000);
@@ -304,10 +304,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.takeException(), isNull);
-    expect(find.text(rawName), findsOneWidget);
-    expect(find.text('片单┃'), findsNothing);
-    expect(find.text('当前点播源'), findsOneWidget);
-    // R4.3：大状态面板是订阅源信息面板，不再承担切换站源功能。
+
+    // R1.2：当前点播源卡片已删除，站源名不再在 Mine 展示。
+    expect(find.text(rawName), findsNothing);
+    expect(find.text('当前点播源'), findsNothing);
+    expect(find.text('运行概览'), findsNothing);
     expect(find.text('切换站源'), findsNothing);
     expect(
       find.byWidgetPredicate(
@@ -317,23 +318,29 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.textContaining('128'), findsWidgets);
 
-    // 三个快捷入口各出现一次，下方列表不得重复它们。
-    expect(find.text('外观'), findsOneWidget);
-    expect(find.text('网盘'), findsOneWidget);
-    expect(find.text('直播'), findsOneWidget);
+    // 快捷卡区已移除：直播与下方重复外观入口不再出现。
+    expect(find.text('直播'), findsNothing);
+    expect(find.text('外观'), findsNothing);
     expect(find.text('影视资源来源'), findsNothing);
+    // 左上外观按钮与搜索入口仍在（图标按钮语义标签）。
+    expect(find.byTooltip('外观'), findsOneWidget);
+    expect(find.byTooltip('搜索'), findsOneWidget);
 
-    // 既有功能入口保留。
+    // 两个分组标题 + 重新分组后的功能入口。
+    expect(find.text('库'), findsOneWidget);
+    expect(find.text('偏好'), findsOneWidget);
+    expect(find.text('数据与同步'), findsOneWidget);
+    expect(find.text('网盘'), findsOneWidget);
+    expect(find.text('订阅源'), findsOneWidget);
     expect(find.text('播放设置'), findsOneWidget);
     expect(find.text('语言'), findsOneWidget);
     expect(find.text('站源运行时诊断'), findsOneWidget);
     expect(find.text('影视资料来源'), findsOneWidget);
     expect(find.text('关于 MAZHA'), findsOneWidget);
 
-    // 三个快捷入口都是可点击的 Expressive 按压卡（导航到既有功能页）。
-    for (final String label in <String>['外观', '网盘', '直播']) {
+    // 入口均为同一套按压行（MotionPressable），不破坏点击能力。
+    for (final String label in <String>['数据与同步', '网盘', '订阅源', '语言', '播放设置', '关于 MAZHA']) {
       expect(
         find.ancestor(
           of: find.text(label),

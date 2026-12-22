@@ -18,9 +18,9 @@ import 'package:m3_catvod/ui/explore/vod_poster_fan.dart';
 import 'package:m3_catvod/ui/expressive/expressive_badge.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/home/home_view.dart';
-import 'package:m3_catvod/ui/live/live_view.dart';
 import 'package:m3_catvod/ui/mine/mine_view.dart';
 import 'package:m3_catvod/ui/search/search_view.dart';
+import 'package:m3_catvod/ui/subscription/subscription_view.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/system_overlay.dart';
 import 'package:m3_catvod/ui/theme/liquid_glass_picker.dart';
@@ -542,8 +542,8 @@ void main() {
     });
   });
 
-  group('Mine 页（R4.3）', () {
-    testWidgets('真实订阅源数量、无切换点播源入口、三快捷卡等尺寸、直播卡进真实页面', (
+  group('Mine 页（R1.2）', () {
+    testWidgets('真实订阅源数量、紧凑状态卡、R1.2 精简入口、整卡进订阅管理', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(390, 1000);
@@ -594,23 +594,26 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // 1) 概览卡主数字是订阅源连通率（测试环境下探测函数返回 null → 未完成 →
-      // 显示破折号而不是伪造 100%）；总数 / 未检测数量来自真实 5 个订阅源。
+      // 显示破折号而不是伪造 100%）；5 个订阅源 → 未检测 5。
       final Finder bigNumber = find.byWidgetPredicate(
-        (Widget w) => w is Text && w.data == '\u2014' && w.style?.fontSize == 88,
+        (Widget w) => w is Text && w.data == '\u2014' && w.style?.fontSize == 40,
       );
       expect(bigNumber, findsOneWidget);
       expect(find.text('订阅源概览'), findsOneWidget);
+      expect(find.text('5 个'), findsOneWidget);
       expect(find.text('未检测'), findsOneWidget);
-      expect(find.text('订阅源总数'), findsOneWidget);
       expect(find.text('正常连通'), findsOneWidget);
       expect(find.text('异常不可用'), findsOneWidget);
       expect(find.text('尚未检测'), findsOneWidget);
-      expect(find.text('当前点播源'), findsOneWidget);
-      expect(find.text('示例源'), findsOneWidget);
-      // 大状态卡是整卡可点进订阅管理的 InkWell，而不是 MotionPressable 快捷入口。
+      // R1.2：当前点播源卡片已删除；参考图的刻度三段标签出现。
+      expect(find.text('当前点播源'), findsNothing);
+      expect(find.text('示例源'), findsNothing);
+      expect(find.text('较差'), findsOneWidget);
+      expect(find.text('优秀'), findsOneWidget);
+      // 整卡是 MotionPressable（可点击进订阅源管理）。
       expect(
         find.ancestor(of: bigNumber, matching: find.byType(MotionPressable)),
-        findsNothing,
+        findsWidgets,
       );
       expect(find.text('切换站源'), findsNothing);
       expect(
@@ -622,54 +625,23 @@ void main() {
         findsNothing,
       );
 
-      // 2) 三张快捷卡等宽等高、同一行。
-      final Map<String, Rect> rects = <String, Rect>{};
-      for (final String label in <String>['外观', '网盘', '直播']) {
-        final Finder pressable = find
-            .ancestor(
-              of: find.text(label),
-              matching: find.byType(MotionPressable),
-            )
-            .first;
-        rects[label] = tester.getRect(pressable);
-      }
-      expect(
-        rects['外观']!.width,
-        closeTo(rects['网盘']!.width, 0.01),
-      );
-      expect(
-        rects['外观']!.width,
-        closeTo(rects['直播']!.width, 0.01),
-      );
-      expect(
-        rects['外观']!.height,
-        closeTo(rects['直播']!.height, 0.01),
-      );
-      expect(rects['外观']!.top, closeTo(rects['直播']!.top, 0.01));
-      expect(rects['外观']!.height, greaterThanOrEqualTo(100));
-      // 每张卡撑满所在的三分之一列（视觉上是整张卡片，而不是内容宽的小药丸）。
-      expect(rects['外观']!.width, greaterThan(90));
-      final ColorScheme scheme = Theme.of(tester.element(bigNumber)).colorScheme;
-      final Finder cardSurfaces = find.byWidgetPredicate(
-        (Widget w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == scheme.secondaryContainer,
-      );
-      expect(cardSurfaces, findsNWidgets(3));
-      for (int i = 0; i < 3; i++) {
-        expect(tester.getSize(cardSurfaces.at(i)).width, greaterThan(90));
-        expect(tester.getSize(cardSurfaces.at(i)).height, greaterThanOrEqualTo(100));
-      }
+      // 2) R1.2 精简：直播入口与重复外观入口移除，其它必要功能入口保留。
+      expect(find.text('直播'), findsNothing);
+      expect(find.text('外观'), findsNothing);
+      expect(find.text('数据与同步'), findsOneWidget);
+      expect(find.text('网盘'), findsOneWidget);
+      expect(find.text('订阅源'), findsOneWidget);
+      expect(find.text('播放设置'), findsOneWidget);
+      expect(find.text('关于 MAZHA'), findsOneWidget);
 
-      // 3) 第三张快捷卡进入真实 LiveView（空直播源，不发网络请求）。
-      await tester.tap(find.text('直播'));
+      // 3) 整卡点击进入订阅源管理页。
+      await tester.tap(find.text('订阅源概览'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(tester.takeException(), isNull);
-      expect(find.byType(LiveView), findsOneWidget);
+      expect(find.byType(SubscriptionView), findsOneWidget);
 
-      // 卸载整棵树：取消 LiveView 的 30s ticker 与 Mine 的重复动画。
+      // 卸载整棵树，释放动画 ticker。
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(tester.takeException(), isNull);
@@ -784,7 +756,6 @@ void main() {
         'lib/ui/explore/vod_explore.dart',
         'lib/ui/explore/vod_all_view.dart',
         'lib/ui/search/search_view.dart',
-        'lib/ui/mine/mine_view.dart',
       ];
       final RegExp contentGap = RegExp(r'shellTailGap\([^)]*contentGap');
       for (final String path in noDockFiles) {
@@ -794,6 +765,12 @@ void main() {
         expect(src.contains('shellBottomInset'), isFalse, reason: path);
         expect(contentGap.hasMatch(src), isFalse, reason: path);
       }
+      // R1.2：Mine 行级布局只使用统一的 DockGutterScope 右让位（浮条不遮内容），
+      // 不加整块 dock 底部留白、不引用 dock 细节常量。
+      final String mine = File('lib/ui/mine/mine_view.dart').readAsStringSync();
+      expect(mine.contains('NavigationDock'), isFalse);
+      expect(mine.contains('shellBottomInset'), isFalse);
+      expect(contentGap.hasMatch(mine), isFalse);
       final String home = File('lib/ui/home/home_view.dart').readAsStringSync();
       // home 中仅剩的两处导航避让是历史遗留（SectionHeader / _NoSubscription）。
       expect('DockGutterScope'.allMatches(home).length, 1);

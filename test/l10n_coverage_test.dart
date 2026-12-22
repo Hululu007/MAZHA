@@ -6,6 +6,7 @@ import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/l10n/detail_strings.dart';
 import 'package:m3_catvod/l10n/discover_strings.dart';
 import 'package:m3_catvod/l10n/mine_r11_strings.dart';
+import 'package:m3_catvod/l10n/mine_r12_strings.dart';
 import 'package:m3_catvod/l10n/mine_r42_strings.dart';
 import 'package:m3_catvod/l10n/mine_r43_strings.dart';
 import 'package:m3_catvod/l10n/more_strings.dart';
@@ -26,6 +27,7 @@ Map<String, Map<String, String>> _allTables() {
     ...kMoreStrings,
     ...kPanStrings,
     ...kMineR11Strings,
+    ...kMineR12Strings,
     ...kMineR42Strings,
     ...kMineR43Strings,
     ...kStartR11Strings,
@@ -44,7 +46,7 @@ final RegExp _cjk = RegExp(r'[\u4e00-\u9fff]');
 final RegExp _singleQuoted = RegExp(r"'([^'\n]*)'");
 final RegExp _keyCall = RegExp(r"idf?\('([^']+)'");
 final RegExp _helperKeyCall = RegExp(
-  r"(?:mineR11String|mineR42String|mineR43String|startR11String)\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,\s*'([^']+)'",
+  r"(?:mineR11String|mineR12String|mineR42String|mineR43String|startR11String)\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,\s*'([^']+)'",
 );
 
 void main() {
