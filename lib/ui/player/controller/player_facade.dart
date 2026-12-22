@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:m3_catvod/catvod/media_plan.dart';
+import 'package:m3_catvod/catvod/playback_error_diagnostics.dart';
 import 'package:m3_catvod/diag/diag_event.dart' hide MediaKind;
 import 'package:m3_catvod/diag/diag_log.dart';
 import 'package:m3_catvod/diag/playback_diag.dart';
 
+import 'playback_error_bridge.dart';
 import 'player_snapshot.dart';
 
 /// 画面比例档位（UI-2C-1：从 stage 本地状态收敛到 facade 的唯一入口）。
@@ -139,7 +141,14 @@ abstract class PlayerFacade {
 
 /// 基于 `video_player` 的实现：把 `VideoPlayerValue` 映射成 [PlayerSnapshot]。
 class VideoPlayerFacade implements PlayerFacade {
-  VideoPlayerFacade({required this.url, required this.headers, this.mediaKind});
+  VideoPlayerFacade({
+    required this.url,
+    required this.headers,
+    this.mediaKind,
+    PlaybackErrorBridge? errorBridge,
+    DateTime Function()? clock,
+  }) : errorBridge = errorBridge ?? resolvePlaybackErrorBridge(),
+       clock = clock ?? DateTime.now;
 
   final String url;
   final Map<String, String> headers;
@@ -147,11 +156,24 @@ class VideoPlayerFacade implements PlayerFacade {
   /// B3：传输计划判定的媒体类型；为空时回退 URL 显式信号（兼容旧调用）。
   final MediaKind? mediaKind;
 
-  final ValueNotifier<PlayerSnapshot> _snapshot = ValueNotifier<PlayerSnapshot>(const PlayerSnapshot());
-  final ValueNotifier<PlayerAspectMode> _aspectMode = ValueNotifier<PlayerAspectMode>(PlayerAspectMode.auto);
+  /// P10-C1：读取原生 Media3 错误的只读桥；测试可注入假实现。
+  final PlaybackErrorBridge errorBridge;
+  final DateTime Function() clock;
+
+  final ValueNotifier<PlayerSnapshot> _snapshot = ValueNotifier<PlayerSnapshot>(
+    const PlayerSnapshot(),
+  );
+  final ValueNotifier<PlayerAspectMode> _aspectMode =
+      ValueNotifier<PlayerAspectMode>(PlayerAspectMode.auto);
   VideoPlayerController? _controller;
   bool _disposed = false;
+  bool _initializing = false;
   Duration _lastEmittedPosition = Duration.zero;
+
+  /// 最近一次错误文本与诊断缓存：同一错误重复回调时不重复探测原生桥。
+  String _lastRawError = '';
+  PlaybackErrorDiagnostics? _lastDiagnostics;
+  VideoPlayerController? _diagnosticsController;
 
   @override
   ValueListenable<PlayerSnapshot> get snapshot => _snapshot;
@@ -216,6 +238,7 @@ class VideoPlayerFacade implements PlayerFacade {
     );
     // 唯一监听点：controller → snapshot。UI 侧不再各自 addListener。
     c.addListener(_onValue);
+    _initializing = true;
     try {
       await c.initialize();
       sourceLog(
@@ -223,28 +246,35 @@ class VideoPlayerFacade implements PlayerFacade {
         'hdr=${headers.length}',
       );
       _onValue();
-    } catch (error, stack) {
-      sourceLog('SOURCE_03_B media3.prepare failed: $error');
-      final DiagErrorSummary diagError = DiagErrorSummary.of(error);
-      PlaybackDiag.instance.emit(
-        DiagEvent.playbackError,
-        stage: DiagStage.playback,
-        outcome: DiagOutcome.failed,
-        payload: <String, Object?>{
-          'cls': diagError.cls,
-          'code': diagError.code,
-          'msg_digest': diagError.digest,
-          'stage_name': 'media3_prepare',
-        },
-      );
-      debugPrint('PLAYER init failed: $error');
-      debugPrint('PLAYER init detail $stack');
-      // UI-2B-1：优先保留 controller 给出的真实原因（如 `Source error`），
-      // 只有它为空时才用兜底文案，避免把「真实错误」覆盖成泛化字符串。
+    } catch (error) {
       final String? detail = c.value.errorDescription;
-      final String message = (detail == null || detail.trim().isEmpty) ? '初始化失败' : detail;
-      _emit(PlayerSnapshot(errorDescription: message));
+      final String raw = (detail == null || detail.trim().isEmpty)
+          ? '$error'
+          : detail;
+      final PlaybackErrorDiagnostics diagnostics = await _diagnose(
+        c,
+        raw,
+        stageName: 'media3_prepare',
+      );
+      _lastRawError = raw;
+      _lastDiagnostics = diagnostics;
+      _diagnosticsController = c;
+      sourceLog(
+        'SOURCE_03_B media3.prepare failed category=${diagnostics.category.wire} '
+        'http=${diagnostics.httpStatusCode ?? '-'} '
+        'code=${diagnostics.rawErrorCode.isEmpty ? '-' : diagnostics.rawErrorCode} '
+        'source=${diagnostics.errorSource} host=${Uri.tryParse(url)?.host ?? '-'}',
+      );
+      _emitPlaybackErrorDiag(diagnostics, error, stageName: 'media3_prepare');
+      _emit(
+        PlayerSnapshot(
+          errorDescription: diagnostics.displayText,
+          errorDiagnostics: diagnostics,
+        ),
+      );
       rethrow;
+    } finally {
+      _initializing = false;
     }
   }
 
@@ -255,7 +285,142 @@ class VideoPlayerFacade implements PlayerFacade {
     }
     final VideoPlayerValue v = c.value;
     _lastEmittedPosition = v.position;
-    _snapshot.value = PlayerSnapshot.fromValue(v);
+    final PlayerSnapshot base = PlayerSnapshot.fromValue(v);
+    final String raw = (v.errorDescription ?? '').trim();
+    if (raw.isEmpty) {
+      _lastRawError = '';
+      _lastDiagnostics = null;
+      _diagnosticsController = null;
+      _snapshot.value = base;
+      return;
+    }
+    if (_initializing) {
+      // 初始化阶段由 initialize() 的 catch 统一做原生诊断，避免并发探测。
+      // 诊断完成前不把裸 `Source error` 抛给 UI/恢复策略。
+      _snapshot.value = base.copyWith(
+        errorDescription: '',
+        clearErrorDiagnostics: true,
+      );
+      return;
+    }
+    final PlaybackErrorDiagnostics? cached = _lastDiagnostics;
+    if (raw == _lastRawError &&
+        cached != null &&
+        identical(_diagnosticsController, c)) {
+      _snapshot.value = base.copyWith(
+        errorDescription: cached.displayText,
+        errorDiagnostics: cached,
+      );
+      return;
+    }
+    _snapshot.value = base.copyWith(
+      errorDescription: '',
+      clearErrorDiagnostics: true,
+    );
+    _lastRawError = raw;
+    _lastDiagnostics = null;
+    _diagnosticsController = c;
+    unawaited(_diagnoseMidPlayback(c, raw));
+  }
+
+  String _mediaTypeForDiagnostics() {
+    final VideoFormat? hint = videoFormatHintFor(url, mediaKind: mediaKind);
+    return mediaTypeLabel(
+      mediaKind?.name,
+      hint: hint == VideoFormat.hls
+          ? 'hls'
+          : (hint == VideoFormat.dash ? 'dash' : null),
+    );
+  }
+
+  bool _isLocalProxyUrl() {
+    final Uri? uri = Uri.tryParse(url);
+    if (uri == null) {
+      return false;
+    }
+    final String host = uri.host.toLowerCase();
+    return host == '127.0.0.1' ||
+        host == 'localhost' ||
+        host == '::1' ||
+        host == '0.0.0.0';
+  }
+
+  Future<PlaybackErrorDiagnostics> _diagnose(
+    VideoPlayerController c,
+    String raw, {
+    required String stageName,
+  }) async {
+    PlaybackErrorNative native = const PlaybackErrorNative.unavailable(
+      'not_probed',
+    );
+    if (!_disposed) {
+      try {
+        // ignore: invalid_use_of_visible_for_testing_member
+        native = await errorBridge.read(c.playerId);
+      } catch (_) {
+        native = const PlaybackErrorNative.unavailable('bridge_error');
+      }
+    }
+    return diagnosePlaybackError(
+      rawMessage: raw,
+      native: native,
+      mediaType: _mediaTypeForDiagnostics(),
+      sourceType: _isLocalProxyUrl() ? 'localProxy' : 'remote',
+      localProxy: _isLocalProxyUrl(),
+      stage: stageName,
+      occurredAt: clock(),
+    );
+  }
+
+  Future<void> _diagnoseMidPlayback(VideoPlayerController c, String raw) async {
+    final PlaybackErrorDiagnostics diagnostics = await _diagnose(
+      c,
+      raw,
+      stageName: 'playback',
+    );
+    if (_disposed || !identical(_controller, c)) {
+      return;
+    }
+    final String currentRaw = (c.value.errorDescription ?? '').trim();
+    if (currentRaw != raw) {
+      return;
+    }
+    if (!identical(_diagnosticsController, c)) {
+      return;
+    }
+    _lastDiagnostics = diagnostics;
+    final PlayerSnapshot base = PlayerSnapshot.fromValue(c.value);
+    _snapshot.value = base.copyWith(
+      errorDescription: diagnostics.displayText,
+      errorDiagnostics: diagnostics,
+    );
+    sourceLog(
+      'SOURCE_03_B playback.error category=${diagnostics.category.wire} '
+      'http=${diagnostics.httpStatusCode ?? '-'} '
+      'code=${diagnostics.rawErrorCode.isEmpty ? '-' : diagnostics.rawErrorCode} '
+      'source=${diagnostics.errorSource}',
+    );
+    _emitPlaybackErrorDiag(diagnostics, raw, stageName: 'playback');
+  }
+
+  void _emitPlaybackErrorDiag(
+    PlaybackErrorDiagnostics diagnostics,
+    Object error, {
+    required String stageName,
+  }) {
+    final DiagErrorSummary diagError = DiagErrorSummary.of(error);
+    PlaybackDiag.instance.emit(
+      DiagEvent.playbackError,
+      stage: DiagStage.playback,
+      outcome: DiagOutcome.failed,
+      payload: <String, Object?>{
+        'cls': diagError.cls,
+        'code': diagError.code,
+        'msg_digest': diagError.digest,
+        'stage_name': stageName,
+        ...diagnostics.toDiagPayload(),
+      },
+    );
   }
 
   void _emit(PlayerSnapshot s) {
@@ -277,7 +442,8 @@ class VideoPlayerFacade implements PlayerFacade {
   Future<void> seekTo(Duration position) async => _controller?.seekTo(position);
 
   @override
-  Future<void> setPlaybackSpeed(double speed) async => _controller?.setPlaybackSpeed(speed);
+  Future<void> setPlaybackSpeed(double speed) async =>
+      _controller?.setPlaybackSpeed(speed);
 
   @override
   Future<void> setVolume(double volume) async => _controller?.setVolume(volume);

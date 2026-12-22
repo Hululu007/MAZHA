@@ -17,6 +17,7 @@ import 'package:m3_catvod/catvod/subtitle/subtitle_text.dart';
 import 'package:m3_catvod/ui/player/controller/subtitle_carry.dart';
 import 'package:m3_catvod/ui/player/widgets/subtitle_overlay.dart';
 import 'package:m3_catvod/catvod/pending_playback.dart';
+import 'package:m3_catvod/catvod/playback_error_diagnostics.dart';
 import 'package:m3_catvod/catvod/playback_guard.dart';
 import 'package:m3_catvod/catvod/playback_recovery.dart';
 import 'package:m3_catvod/catvod/playback_refresh.dart';
@@ -1020,6 +1021,25 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   /// 硬约束：解码器/格式错误不刷地址；用户取消后不自动复活；手动选定的
   /// 线路不被自动覆盖；只有「换线路」允许自动执行。
   void _onPlaybackError(String message) {
+    final PlaybackFailure failure = classifyPlaybackFailure(raw: message);
+    _handlePlaybackFailure(message, failure);
+  }
+
+  /// P10-C1：优先使用结构化诊断（原生真实 HTTP 状态码/错误符号），
+  /// 与旧的字符串入口共用去重键、失败计数、预算与恢复策略。
+  void _onPlaybackErrorDiagnostics(PlaybackErrorDiagnostics diagnostics) {
+    _handlePlaybackFailure(
+      diagnostics.displayText,
+      diagnostics.toPlaybackFailure(),
+      diagnostics: diagnostics,
+    );
+  }
+
+  void _handlePlaybackFailure(
+    String message,
+    PlaybackFailure failure, {
+    PlaybackErrorDiagnostics? diagnostics,
+  }) {
     // B2：同一会话 epoch 只处理一次错误，避免错误风暴反复消耗恢复预算；
     // 正在重新解析时新报错也不抢先执行动作，由刷新结果决定下一步。
     if (_reparsing) {
@@ -1037,10 +1057,6 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
     // `_confirmedEpisodeUrl` 保持不变：面板继续显示上一集（或空），失败的那一集
     // 用错误色 + 「切换失败」播报，绝不冒充成功。
     _markEpisodeSwitchFailed(message);
-    final PlaybackFailure failure = classifyPlaybackFailure(
-      raw: message,
-      statusCode: parsePlaybackHttpStatus(message),
-    );
     final int count = (_lineFailures[_flag] ?? 0) + 1;
     _lineFailures[_flag] = count;
     final bool isPanSite =
@@ -1056,6 +1072,10 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
     sourceLog(
       'SOURCE_03_D recover kind=${failure.kind.name} '
       'status=${failure.statusCode ?? '-'} '
+      'category=${diagnostics?.category.wire ?? 'legacy'} '
+      'source=${diagnostics?.errorSource ?? '-'} '
+      'stage=${diagnostics?.requestStage ?? '-'} '
+      'retryable=${diagnostics?.isRetryable ?? '-'} '
       'action=${decision.action.name} auto=${decision.allowAuto} '
       'flag=$_flag fails=$count next=${next?.flag ?? '-'} '
       'reason=${decision.reason}',
@@ -1416,6 +1436,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
                   : null,
               onRefreshSession: _refreshSession,
               onPlaybackError: _onPlaybackError,
+              onPlaybackErrorDiagnostics: _onPlaybackErrorDiagnostics,
               onFacadeReady: _bindPlaybackGuard,
               onBack: () => Navigator.of(context).maybePop(),
             );

@@ -30,6 +30,12 @@ enum PlaybackFailureKind {
   /// 连接或读取超时。
   timeout,
 
+  /// TLS 证书/握手失败：属于网络层，但自动重试通常无意义，交给用户检查网络与时间。
+  tls,
+
+  /// 本地代理链路失败（需经门面拿到 native 诊断后才能区分）。
+  proxy,
+
   /// Range / 206 / Content-Range 协议不一致。
   rangeInvalid,
 
@@ -506,6 +512,13 @@ class RecoveryPlanner {
       );
     }
 
+    if (failure.kind == PlaybackFailureKind.tls) {
+      return const RecoveryDecision(
+        action: RecoveryAction.askUser,
+        reason: 'TLS 证书或握手失败：自动重试通常不会好转，检查网络/系统时间/证书',
+      );
+    }
+
     if (failure.isAddressIndependent) {
       return RecoveryDecision(
         action: RecoveryAction.askUser,
@@ -554,6 +567,27 @@ class RecoveryPlanner {
       return const RecoveryDecision(
         action: RecoveryAction.askUser,
         reason: '可用线路都已尝试过，交给用户选择',
+      );
+    }
+
+    // 代理链路失败：先让站源重新解析地址，再尝试换线路，最后交给用户。
+    if (failure.kind == PlaybackFailureKind.proxy) {
+      if (budget.canReResolve) {
+        return const RecoveryDecision(
+          action: RecoveryAction.reResolveAddress,
+          reason: 'proxy：代理链路失败，重新解析地址',
+        );
+      }
+      if (hasNextLine && budget.canSwitch && !manualLinePinned) {
+        return const RecoveryDecision(
+          action: RecoveryAction.switchLine,
+          reason: 'proxy：重新解析次数已用完，换一条候选线路',
+          allowAuto: true,
+        );
+      }
+      return const RecoveryDecision(
+        action: RecoveryAction.askUser,
+        reason: 'proxy：代理恢复已到上限，交给用户处理',
       );
     }
 

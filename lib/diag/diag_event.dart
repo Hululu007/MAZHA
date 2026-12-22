@@ -137,7 +137,22 @@ const Map<String, List<String>> kDiagEventKeys = <String, List<String>>{
     'corr',
   ],
   'player_initialized': <String>['ms', 'dur_ms', 'width', 'height'],
-  'playback_error': <String>['cls', 'code', 'msg_digest', 'stage_name'],
+  'playback_error': <String>[
+    'cls',
+    'code',
+    'msg_digest',
+    'stage_name',
+    'contract',
+    'category',
+    'http_status',
+    'error_code',
+    'request_stage',
+    'media_type',
+    'retryable',
+    'source_type',
+    'error_source',
+    'occurred_at_ms',
+  ],
   'playback_released': <String>['reason', 'streams_open', 'ms'],
 };
 
@@ -478,8 +493,14 @@ String redactText(String? raw) {
         caseSensitive: false),
     r'$1=<redacted>',
   );
-  out = out.replaceAll(RegExp(r'\b(cookie|authorization)\s*[:=]\s*\S+', caseSensitive: false),
-      r'$1=<redacted>');
+  out = out.replaceAll(
+    RegExp(
+      r'\b(cookie|proxy-authorization|authorization)\s*[:=]\s*'
+      r'(?:(?:bearer|basic|digest)\s+)?\S+',
+      caseSensitive: false,
+    ),
+    r'$1=<redacted>',
+  );
   out = out.replaceAll(RegExp(r'\s+'), ' ').trim();
   return out.length > 120 ? out.substring(0, 120) : out;
 }

@@ -3,6 +3,8 @@ import 'dart:ui' show Size;
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:m3_catvod/catvod/playback_error_diagnostics.dart';
+
 /// 播放器状态的**只读快照**：UI 只依赖这份数据，不直接摸 controller。
 ///
 /// 数据全部来自 `VideoPlayerValue`（真实播放状态），不做任何模拟：
@@ -19,6 +21,7 @@ class PlayerSnapshot {
     this.playbackSpeed = 1,
     this.volume = 1,
     this.errorDescription = '',
+    this.errorDiagnostics,
     this.aspectRatio = 16 / 9,
     this.size,
   });
@@ -32,12 +35,15 @@ class PlayerSnapshot {
   final double playbackSpeed;
   final double volume;
   final String errorDescription;
+
+  /// P10-C1：事件通道之外补充的真实原生诊断（HTTP 状态码/错误符号/阶段）。
+  final PlaybackErrorDiagnostics? errorDiagnostics;
   final double aspectRatio;
 
   /// 视频像素尺寸（来自 `VideoPlayerValue.size`），仅用于日志与排障。
   final Size? size;
 
-  bool get hasError => errorDescription.isNotEmpty;
+  bool get hasError => errorDescription.isNotEmpty || errorDiagnostics != null;
 
   /// 时长是否可用（未知时长不能参与比例计算）。
   bool get hasDuration => duration.inMilliseconds > 0;
@@ -73,7 +79,8 @@ class PlayerSnapshot {
   }
 
   bool get isEnded =>
-      duration > Duration.zero && position >= duration - const Duration(milliseconds: 300);
+      duration > Duration.zero &&
+      position >= duration - const Duration(milliseconds: 300);
 
   PlayerSnapshot copyWith({
     bool? isInitialized,
@@ -85,6 +92,8 @@ class PlayerSnapshot {
     double? playbackSpeed,
     double? volume,
     String? errorDescription,
+    PlaybackErrorDiagnostics? errorDiagnostics,
+    bool clearErrorDiagnostics = false,
     double? aspectRatio,
     Size? size,
   }) {
@@ -98,6 +107,9 @@ class PlayerSnapshot {
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       volume: volume ?? this.volume,
       errorDescription: errorDescription ?? this.errorDescription,
+      errorDiagnostics: clearErrorDiagnostics
+          ? null
+          : (errorDiagnostics ?? this.errorDiagnostics),
       aspectRatio: aspectRatio ?? this.aspectRatio,
       size: size ?? this.size,
     );
@@ -107,7 +119,9 @@ class PlayerSnapshot {
   factory PlayerSnapshot.fromValue(VideoPlayerValue v) {
     final Duration duration = v.duration;
     // `VideoPlayerValue.buffered` 可能为空，末段也可能越过 duration（部分后端如此）。
-    final Duration rawBuffered = v.buffered.isEmpty ? Duration.zero : v.buffered.last.end;
+    final Duration rawBuffered = v.buffered.isEmpty
+        ? Duration.zero
+        : v.buffered.last.end;
     final Duration buffered = duration > Duration.zero && rawBuffered > duration
         ? duration
         : rawBuffered;

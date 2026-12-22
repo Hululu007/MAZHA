@@ -54,6 +54,8 @@ class MainActivity : FlutterActivity() {
         // P5-3-4-alpha: quality mode probe (read overrides + clear video override, fail-closed).
         // See docs/roadmap/P5_3_4_ALPHA_DESIGN.md section 5 and QualityProbeBridge comments.
         QualityProbeBridge(flutterEngine).attach(flutterEngine.dartExecutor.binaryMessenger)
+        // P10-C1：只读读取 Media3 PlaybackException（真实 HTTP 状态码/错误符号）。
+        PlaybackErrorBridge(flutterEngine).attach(flutterEngine.dartExecutor.binaryMessenger)
         // D P3：备份交付走系统文件选择器（用户自选位置，可再次选取恢复）
         documents.attach(flutterEngine.dartExecutor.binaryMessenger)
         // P5-4-R4: 播放器亮度手势的设备真实屏幕亮度（窗口级覆盖，退出还原）。

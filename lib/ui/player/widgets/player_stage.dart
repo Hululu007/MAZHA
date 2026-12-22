@@ -38,6 +38,7 @@ class PlayerStage extends ConsumerStatefulWidget {
     this.onSwitchLine,
     this.onNextChannel,
     this.onPlaybackError,
+    this.onPlaybackErrorDiagnostics,
     this.mediaKind,
     this.episodeUrl,
     this.route,
@@ -151,6 +152,9 @@ class PlayerStage extends ConsumerStatefulWidget {
   ///
   /// 只在文本**变化**时回调一次，页面不需要自己去重。
   final ValueChanged<String>? onPlaybackError;
+
+  /// P10-C1：结构化播放错误（原生 HTTP 状态/错误码/分类）；旧接口继续保留兼容。
+  final ValueChanged<PlaybackErrorDiagnostics>? onPlaybackErrorDiagnostics;
   final ValueChanged<PlayerFacade>? onFacadeReady;
 
   /// 字幕来源（P8n）：用户在检索页选中一条候选后回调播放页，由页面下载并生效。
@@ -250,6 +254,7 @@ class PlayerStageState extends ConsumerState<PlayerStage>
   /// Batch 2：结束态是否已处理过（单集循环 / 自动下一集 / 停留只触发一次）。
   bool _endedHandled = false;
   String _errorText = '';
+  PlaybackErrorDiagnostics? _errorDiagnostics;
   DateTime? _lastSavedAt;
   int _savedPositionMs = -1;
   int _savedDurationMs = -1;
@@ -541,9 +546,17 @@ class PlayerStageState extends ConsumerState<PlayerStage>
     final PlayerPhase phase = PlayerStateMapper.phaseOf(s);
     final String errorText = s.errorDescription;
     final String previousError = _errorText;
-    if (phase != _phase || errorText != _errorText) {
+    final PlaybackErrorDiagnostics? diagnostics = s.errorDiagnostics;
+    final PlaybackErrorDiagnostics? previousDiagnostics = _errorDiagnostics;
+    final bool errorChanged = errorText != previousError;
+    final bool diagnosticsChanged = !identical(
+      diagnostics,
+      previousDiagnostics,
+    );
+    if (phase != _phase || errorChanged || diagnosticsChanged) {
       debugPrint(
-        'PLAYER phase ${_phase.name} -> ${phase.name} err=${errorText.isEmpty ? '-' : errorText}',
+        'PLAYER phase ${_phase.name} -> ${phase.name} err=${errorText.isEmpty ? '-' : 'present'} '
+        'diag=${diagnostics?.category.wire ?? '-'}',
       );
       if (phase == PlayerPhase.playing && _phase != PlayerPhase.playing) {
         sourceLog(
@@ -554,8 +567,12 @@ class PlayerStageState extends ConsumerState<PlayerStage>
       setState(() {
         _phase = phase;
         _errorText = errorText;
+        _errorDiagnostics = diagnostics;
       });
-      if (errorText.isNotEmpty && errorText != previousError) {
+      if (diagnostics != null && diagnosticsChanged) {
+        widget.onPlaybackErrorDiagnostics?.call(diagnostics);
+      } else if (errorText.isNotEmpty && errorChanged) {
+        // 兼容不走 VideoPlayerFacade 的旧实现/测试假实现。
         widget.onPlaybackError?.call(errorText);
       }
     }
