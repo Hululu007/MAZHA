@@ -215,7 +215,7 @@ R1.2 新增/修改测试文件：`test/r1_1_mine_redesign_test.dart`、`test/r1_
 
 ## 5. 交付（L 阶段）
 
-- 实现 + 证据提交（逐文件 `git add --`，不触碰 P9 23 行）：`SHA_BACKFILL_PENDING`；推送 origin/main，三方 SHA 一致，`verify_p9` = files 27 / same 24 / diff 3（P9 10 M + 13 ?? 23 行原样保留，diff 3 为 P9 既有 WIP 的 3 个文件）。
+- 实现 + 证据提交（逐文件 `git add --`，不触碰 P9 23 行）：`1d9b226509ed6df3d2fe79689c359877a77e53bf`「feat(ui): R1.2 Mine 重设计——紧凑液态状态卡、FlClash 分组/菜单、Dock inset 统一与全屏 Welcome 动画（含 Fold6 真机证据）」；推送 origin/main（eb5c4c7..1d9b226），`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = 该 SHA；`verify_p9` = files 27 / same 24 / diff 3（P9 10 M + 13 ?? 23 行原样保留，diff 3 为 P9 既有 WIP 的 3 个文件）。
 - 交付清单（改动）：`lib/ui/discover/discover_modules.dart`、`lib/ui/mine/mine_view.dart`、`lib/ui/onboarding/start_view.dart`、`lib/ui/widgets/choice_menu.dart`、`lib/l10n/mine_r12_strings.dart`（新）、`lib/ui/widgets/liquid_card_flow.dart`（新）、`test/l10n_coverage_test.dart`、`test/p11_mine_hero_metrics_test.dart`、`test/p5_vod_explore_r4_2_test.dart`、`test/p5_vod_explore_r4_3_test.dart`、`test/r1_1_mine_redesign_test.dart`、`test/r1_1_start_flow_test.dart`、`test/r1_2_redesign_widgets_test.dart`（新）、`docs/migration/MAZHA_R1_2_MINE_REDESIGN.md`、`docs/evidence/r1_2/*`。
 - APK：`build/app/outputs/flutter-apk/app-release.apk`（versionCode/build-number 2491，41,069,432 B，SHA-256 `1B1FF9E8BCDCA03995503AAFF0711C1F78B3AA50FF12149EB563C5855A460741`）。
 - 参考图与真机证据：`docs/evidence/r1_2/`（截图 01–25、录屏 21、`haptics_evidence.txt`、`vibrator_*.txt`、`r12_state_card_ref.webp`）；参考原图原在 `docs/reference/r1_2/`（属 P9 未跟踪目录），已移到 `docs/evidence/r1_2/` 并删除该临时子目录，P9 `docs/reference/` 其余文件未动。
