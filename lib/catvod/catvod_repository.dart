@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
 import 'package:m3_catvod/common/idna.dart';
-import 'package:m3_catvod/diag/diag_event.dart';
+import 'package:m3_catvod/diag/diag_event.dart' hide MediaKind;
 import 'package:m3_catvod/diag/diag_log.dart';
 import 'package:m3_catvod/diag/perf_probe.dart';
 import 'package:m3_catvod/diag/playback_diag.dart';
@@ -1231,9 +1231,24 @@ class CatVodRepository {
     if (!plan.needsProxy) {
       return content.withTransport(plan);
     }
+    if (plan.kind == MediaKind.dash) {
+      final MediaTransportPlan degraded = plan.withProxyUnavailable(
+        'dash-proxy-unsupported',
+      );
+      sourceLog(
+        'SOURCE_03_C proxy.fallback why=${plan.proxyReason} '
+        'reason=${degraded.proxyFallbackReason} '
+        'host=${Uri.tryParse(url)?.host ?? '-'}',
+      );
+      return content.withTransport(degraded);
+    }
     String? proxied;
     try {
-      proxied = await _api.proxyMediaUrl(url, headers: content.header);
+      proxied = await _api.proxyMediaUrl(
+        url,
+        headers: content.header,
+        kind: plan.kind.name,
+      );
     } catch (_) {
       proxied = null;
     }

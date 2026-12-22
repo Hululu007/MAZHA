@@ -173,11 +173,13 @@ class CatVodApi {
   Future<String?> proxyMediaUrl(
     String url, {
     Map<String, String> headers = const <String, String>{},
+    String? kind,
   }) async {
     try {
       return await _channel.invokeMethod<String>('proxyMediaUrl', {
         'url': url,
         'headers': headers,
+        'kind': ?kind,
       });
     } on Object {
       return null;

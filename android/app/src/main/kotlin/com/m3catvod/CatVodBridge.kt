@@ -136,10 +136,17 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
             "proxyMediaUrl" -> {
                 val target = requireArg(call, "url")
                 val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
+                val kind = call.argument<String>("kind")?.lowercase() ?: ""
                 val runtime = com.m3catvod.proxy.ProxyRuntime.get()
                 val proxied = if (runtime.isReady()) {
                     try {
-                        com.m3catvod.proxy.ProxyUrls.mediaUrl(runtime, target, headers)
+                        if (kind == "hls") {
+                            // HLS 必须走清单重写入口：直接返回上游原始 m3u8 会让
+                            // Media3 把相对分片地址解析到本地代理根路径（400）。
+                            com.m3catvod.proxy.ProxyUrls.manifestUrl(runtime, target, headers)
+                        } else {
+                            com.m3catvod.proxy.ProxyUrls.mediaUrl(runtime, target, headers)
+                        }
                     } catch (error: Throwable) {
                         android.util.Log.w(
                             "CatVodBridge",

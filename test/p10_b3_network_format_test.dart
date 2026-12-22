@@ -5,9 +5,8 @@
 // 2. MediaTransportPlan 的检测扩展、代理降级（proxyActive/fallback）与探测状态；
 // 3. CatVodRepository 代理成功/失败/抛异常时计划与 URL 一致；
 // 4. VideoPlayerFacade 的 HLS/DASH formatHint 与 transport 优先语义。
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player/video_player.dart';
 
@@ -26,6 +25,7 @@ class _FakeApi extends CatVodApi {
   bool proxyThrows;
   final List<String> proxyUrls = <String>[];
   final List<Map<String, String>> proxyHeaders = <Map<String, String>>[];
+  final List<String?> proxyKinds = <String?>[];
 
   @override
   Future<String> player({
@@ -39,9 +39,11 @@ class _FakeApi extends CatVodApi {
   Future<String?> proxyMediaUrl(
     String url, {
     Map<String, String> headers = const <String, String>{},
+    String? kind,
   }) async {
     proxyUrls.add(url);
     proxyHeaders.add(Map<String, String>.of(headers));
+    proxyKinds.add(kind);
     if (proxyThrows) {
       throw StateError('proxy down');
     }
@@ -273,6 +275,7 @@ void main() {
       const String origin = 'https://cdn.example/live.m3u8';
       final content = await repo.player(siteKey: 'demo', flag: 'f', id: origin);
       expect(api.proxyUrls, <String>[origin]);
+      expect(api.proxyKinds, <String?>['hls']);
       expect(content.url, 'http://127.0.0.1:9978/proxy?do=m3u8&u=x');
       expect(content.transport?.kind, MediaKind.hls);
       expect(content.transport?.needsProxy, isTrue);
@@ -323,10 +326,62 @@ void main() {
         forceProxy: true,
       );
       expect(api.proxyUrls, <String>[origin]);
+      expect(api.proxyKinds, <String?>['directFile']);
       expect(forced.url, api.proxied);
       expect(forced.transport?.needsProxy, isTrue);
       expect(forced.transport?.proxyReason, 'direct-low-speed');
       expect(forced.transport?.proxyActive, isTrue);
+    });
+
+    test('直链 DASH：本地代理无清单重写能力，保留直链并标注降级', () async {
+      final _FakeApi api = _FakeApi(
+        proxied: 'http://127.0.0.1:9978/proxy?do=segment&u=mpd',
+      );
+      final CatVodRepository repo = CatVodRepository(
+        api: api,
+        routeMode: RouteMode.off,
+      );
+      const String origin = 'https://cdn.example/v/manifest.mpd';
+      final content = await repo.player(
+        siteKey: 'demo',
+        flag: 'f',
+        id: origin,
+        forceProxy: true,
+      );
+      expect(api.proxyUrls, isEmpty);
+      expect(content.url, origin);
+      expect(content.transport?.kind, MediaKind.dash);
+      expect(content.transport?.needsProxy, isTrue);
+      expect(content.transport?.proxyActive, isFalse);
+      expect(
+        content.transport?.proxyFallbackReason,
+        'dash-proxy-unsupported',
+      );
+    });
+
+    test('CatVodApi.proxyMediaUrl 把 kind 透传到通道', () async {
+      const MethodChannel channel = MethodChannel('com.m3catvod/catvod');
+      final List<MethodCall> calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            calls.add(call);
+            return 'http://127.0.0.1:9978/proxy?do=m3u8&u=x';
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+      final String? result = await CatVodApi(channel: channel).proxyMediaUrl(
+        'https://cdn.example/live.m3u8',
+        headers: const <String, String>{'Referer': 'https://site.example/'},
+        kind: 'hls',
+      );
+      expect(result, 'http://127.0.0.1:9978/proxy?do=m3u8&u=x');
+      expect(calls.single.method, 'proxyMediaUrl');
+      final Map<Object?, Object?> args =
+          calls.single.arguments as Map<Object?, Object?>;
+      expect(args['kind'], 'hls');
+      expect(args['url'], 'https://cdn.example/live.m3u8');
     });
 
     test('内核媒体地址：探测到的 403 与 HTML 类型写进 transport', () async {
