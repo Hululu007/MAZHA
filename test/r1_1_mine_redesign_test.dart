@@ -189,7 +189,7 @@ void main() {
     }
 
     Finder bigNumber(String text) => find.byWidgetPredicate(
-      (Widget w) => w is Text && w.data == text && w.style?.fontSize == 40,
+      (Widget w) => w is Text && w.data == text && w.style?.fontSize == 44,
     );
 
     testWidgets('紧凑状态卡：50% 真实数据、Body Report 排版结构、整卡点击进订阅管理', (
@@ -220,14 +220,14 @@ void main() {
       expect(find.byType(LiquidCardFlow), findsOneWidget);
       expect(find.byType(DotMatrixProgress), findsNothing);
 
-      // 参考红色 Body Report 卡片：标题行 / 大号连通率（+ 独立 %）/ 状态 /
-      // Low–Normal–High 刻度尺 / 底部三组统计。
+      // R1.3 紧凑状态卡：标题行 / 大号连通率（+ 独立 %）/ 状态 / 细刻度尺 /
+      // 单行三组统计；重复的分级刻度标签（较差/一般/优秀）已删除。
       expect(bigNumber('50'), findsOneWidget);
       expect(find.text('订阅源概览'), findsOneWidget);
       expect(find.text('2 个'), findsOneWidget);
-      expect(find.text('一般'), findsNWidgets(2)); // 状态分级 + 刻度中段标签
-      expect(find.text('较差'), findsOneWidget);
-      expect(find.text('优秀'), findsOneWidget);
+      expect(find.text('一般'), findsOneWidget); // 仅状态分级
+      expect(find.text('较差'), findsNothing);
+      expect(find.text('优秀'), findsNothing);
       expect(find.text('%'), findsOneWidget);
       expect(find.text('连通率'), findsOneWidget);
       expect(find.text('50%'), findsNothing);
@@ -350,7 +350,7 @@ void main() {
       }
       expect(tester.takeException(), isNull);
       expect(find.text('检测中'), findsNothing);
-      expect(find.text('一般'), findsNWidgets(2));
+      expect(find.text('一般'), findsOneWidget);
       expect(bigNumber('67'), findsOneWidget);
       expect(find.text('3 个'), findsOneWidget);
       expect(find.byType(DotMatrixProgress), findsNothing);
@@ -397,7 +397,6 @@ void main() {
         );
         expect(flow.colors, <Color>[
           theme.colorScheme.primary,
-          theme.colorScheme.tertiary,
           theme.colorScheme.secondary,
         ]);
         expect(flow.base, isNot(equals(0)));

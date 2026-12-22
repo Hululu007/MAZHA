@@ -35,7 +35,7 @@ void main() {
     'lib/ui/mine/mine_view.dart': <String>[
       'MotionPressable(',
       'AppTextStyle.caption2',
-      'ExpressiveTokens.cornerXl',
+      'AppCorner.xl',
     ],
     'lib/ui/pan/pan_accounts_view.dart': <String>['ExpressiveButton(', 'expressive_buttons.dart'],
     'lib/ui/pan/pan_login_center.dart': <String>[

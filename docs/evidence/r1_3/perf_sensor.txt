@@ -1,0 +1,28 @@
+﻿# dumpsys sensorservice (build 2495, Mine visible, dark)
+package:com.m3catvod uid:10495,9510495
+Connection Number: 0 
+	Operating Mode: NORMAL
+ 
+	 tb1 | WakeLockRefCount 0 | uid 10495 | cache size 0 | max cache size 0
+	 lsm6dsv LSM6DSV Gyroscope Non-wakeup 0x00000029 | status: active | pending flush events 0 
+	 lsm6dsv LSM6DSV Accelerometer Non-wakeup 0x0000000b | status: active | pending flush events 0 
+Connection Number: 1 
+	Operating Mode: NORMAL
+ 
+	 com.android.server.display.mode.DisplayModeDirector$BrightnessObserver$LightSensorEventListener | WakeLockRefCount 0 | uid 1000 | cache size 0 | max cache size 0
+
+--- Active sensors ---
+lsm6dsv LSM6DSV Accelerometer Non-wakeup (handle=0x0000000b, connections=1)
+lsm6dsv LSM6DSV Gyroscope Non-wakeup (handle=0x00000029, connections=1)
+
+--- Per-sensor active-count (top of dump) ---
+Total 51 h/w sensors, 51 running 0 disabled clients:
+lsm6dsv LSM6DSV Accelerometer Non-wakeup(handle=0x0000000b)  active-count = 1; sampling_period(ms) = {20.0}, selected = 20.00 ms; batching_period(ms) = {0.0}, selected = 0.00 ms
+lsm6dsv LSM6DSV Gyroscope Non-wakeup(handle=0x00000029)  active-count = 1; sampling_period(ms) = {20.0}, selected = 20.00 ms; batching_period(ms) = {0.0}, selected = 0.00 ms
+smd  Wakeup                        (handle=0x000000ac)  active-count = 3; sampling_period(ms) = {1.0, 1.0, 1.0}, selected = 1.00 ms; batching_period(ms) = {0.0, 0.0, 0.0}, selected = 0.00 ms
+
+[other_tab_1.8s_after_switch] uid10495_connections=0
+[back_to_mine_1.8s_after_switch] uid10495_connections=1
+lsm6dsv LSM6DSV Accelerometer Non-wakeup(handle=0x0000000b)  active-count = 1; sampling_period(ms) = {20.0}, selected = 20.00 ms; batching_period(ms) = {0.0}, selected = 0.00 ms
+[background_1.8s_after_home] uid10495_connections=0
+[resume_2.2s_after_start] uid10495_connections=1

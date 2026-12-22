@@ -34,12 +34,6 @@ String? _attr(String xml, String name) {
   return m?.group(1);
 }
 
-String _pathData(String xml) {
-  final RegExpMatch? m =
-      RegExp(r'<path[\s\S]*?android:pathData="([^"]*)"').firstMatch(xml);
-  return m?.group(1) ?? '';
-}
-
 /// 把 pathData 的贝塞尔采样成点集（仅支持绝对坐标 M/L/H/V/Q/C/Z，本图标按此生成）。
 List<math.Point<double>> _samplePath(String d) {
   final List<String> tokens =
@@ -112,13 +106,13 @@ void main() {
     expect(_attr(xml, 'roundIcon'), '@mipmap/ic_launcher_round');
   });
 
-  test('API 26+ adaptive-icon：独立背景、前景、monochrome 且无 v26 之前的 adaptive 声明', () {
+  test('API 26+ adaptive-icon：独立背景、品牌前景、monochrome 且无 v26 之前的 adaptive 声明', () {
     for (final String name in <String>['ic_launcher.xml', 'ic_launcher_round.xml']) {
       final String xml = _read('$_res/mipmap-anydpi-v26/$name');
       expect(xml, contains('<adaptive-icon'));
       expect(xml, contains('<background android:drawable="@color/ic_launcher_background" />'));
-      expect(xml, contains('<foreground android:drawable="@drawable/crop_21_9_24" />'));
-      expect(xml, contains('<monochrome android:drawable="@drawable/crop_21_9_24" />'));
+      expect(xml, contains('<foreground android:drawable="@drawable/ic_launcher_brand" />'));
+      expect(xml, contains('<monochrome android:drawable="@drawable/ic_launcher_brand" />'));
       expect(xml, contains('</adaptive-icon>'));
     }
     // 旧版 Android（< 26）不认识 <adaptive-icon>，不能放在无版本限定的目录里。
@@ -135,9 +129,10 @@ void main() {
     expect(m!.group(1)!.toUpperCase(), '#FF007AFF');
   });
 
-  test('crop_21_9_24 为 108dp 纯色单 path 矢量，无位图/渐变/背景，安全区与居中正确', () {
-    final String xml = _read('$_res/drawable/crop_21_9_24.xml');
-    // 旧 weekend 前景/单色文件已移除（避免孤儿资源）。
+  test('ic_launcher_brand 为 108dp 品牌矢量（M 折线 + 四尖星），无位图/渐变，几何与安全区正确', () {
+    final String xml = _read('$_res/drawable/ic_launcher_brand.xml');
+    // 旧 Material Symbols `crop_21_9` 前景与 weekend 旧文件均已移除（避免孤儿资源）。
+    expect(File('$_res/drawable/crop_21_9_24.xml').existsSync(), isFalse);
     expect(File('$_res/drawable/ic_launcher_foreground.xml').existsSync(), isFalse);
     expect(File('$_res/drawable/ic_launcher_monochrome.xml').existsSync(), isFalse);
     expect(xml, contains('<vector'));
@@ -145,40 +140,66 @@ void main() {
     expect(xml, contains('android:height="108dp"'));
     expect(xml, contains('android:viewportWidth="108"'));
     expect(xml, contains('android:viewportHeight="108"'));
-    expect('<path'.allMatches(xml).length, 1);
+    expect('<path'.allMatches(xml).length, 2);
     expect(xml, contains('android:fillColor="#FFFFFFFF"'));
+    expect(xml, contains('android:strokeColor="#FFFFFFFF"'));
+    expect(xml, contains('android:strokeWidth="3.74"'));
+    expect(xml, contains('android:strokeLineCap="round"'));
+    expect(xml, contains('android:strokeLineJoin="round"'));
     expect(xml, isNot(contains('<bitmap')));
     expect(xml, isNot(contains('android:src')));
     expect(xml.toLowerCase(), isNot(contains('.png')));
     expect(xml, isNot(contains('<gradient')));
     expect(xml, isNot(contains('<solid')));
     expect(xml, isNot(contains('@color/')));
-    final String data = _pathData(xml);
-    expect(data, isNotEmpty);
-    // Material Symbols Rounded crop_21_9 (FILL=1,wght=700,GRAD=200,opsz=24) 归一化后的起点。
-    expect(data, startsWith('M 33.03 70.64'));
+    final List<String> paths = RegExp(r'android:pathData="([^"]*)"')
+        .allMatches(xml)
+        .map((RegExpMatch m) => m.group(1)!)
+        .toList();
+    expect(paths.length, 2);
     // 只允许绝对命令（防止 x/y 解析歧义）。
-    expect(RegExp(r'[a-z]').hasMatch(data), isFalse);
-
-    final List<math.Point<double>> pts = _samplePath(data);
-    expect(pts, isNotEmpty);
-    double maxR = 0;
-    double minX = 108, maxX = 0, minY = 108, maxY = 0;
-    for (final math.Point<double> p in pts) {
-      final double r = math.sqrt(math.pow(p.x - 54, 2) + math.pow(p.y - 54, 2));
-      if (r > maxR) maxR = r;
-      minX = math.min(minX, p.x);
-      maxX = math.max(maxX, p.x);
-      minY = math.min(minY, p.y);
-      maxY = math.max(maxY, p.y);
+    for (final String data in paths) {
+      expect(RegExp(r'[a-z]').hasMatch(data), isFalse);
     }
-    // Material adaptive icon 安全区为直径 66dp 的圆（半径 33dp）：
-    // 图形必须完整落在圆内，否则圆形/圆角遮罩会裁掉 crop 框边角。
-    expect(maxR, lessThanOrEqualTo(33.0), reason: '字形墨迹超出 66dp 安全圆（maxR=$maxR）');
-    expect(maxR, greaterThan(29.0), reason: '字形过小，未占满安全区（maxR=$maxR）');
-    // 居中检查（包围盒中心接近 54,54）。
-    expect((minX + maxX) / 2, closeTo(54.0, 0.75));
-    expect((minY + maxY) / 2, closeTo(54.0, 0.75));
+    // 与 lib/ui/brand/mazha_brand_mark.dart 同一组归一化几何（unit=68，中心 54,54）。
+    expect(paths[0], startsWith('M 33.6 70.32 '));
+    expect(paths[1], startsWith('M 72.36 27.82 '));
+
+    // M 笔画：包围盒中心 (54,54)，加圆头线宽后仍在 66dp 安全圆内。
+    final List<math.Point<double>> mPts = _samplePath(paths[0]);
+    expect(mPts, isNotEmpty);
+    double mMinX = 108, mMaxX = 0, mMinY = 108, mMaxY = 0, mMaxR = 0;
+    for (final math.Point<double> p in mPts) {
+      mMinX = math.min(mMinX, p.x);
+      mMaxX = math.max(mMaxX, p.x);
+      mMinY = math.min(mMinY, p.y);
+      mMaxY = math.max(mMaxY, p.y);
+      final double r =
+          math.sqrt(math.pow(p.x - 54, 2) + math.pow(p.y - 54, 2)) + 3.74 / 2;
+      mMaxR = math.max(mMaxR, r);
+    }
+    expect((mMinX + mMaxX) / 2, closeTo(54.0, 0.75));
+    expect((mMinY + mMaxY) / 2, closeTo(54.0, 0.75));
+    expect(mMaxR, lessThanOrEqualTo(33.0), reason: 'M 笔画超出 66dp 安全圆（maxR=$mMaxR）');
+
+    // 四尖星：包围盒中心应等于 (54+0.27*68, 54-0.30*68) = (72.36, 33.6)，最远星尖 ≈ 31.98dp。
+    final List<math.Point<double>> sPts = _samplePath(paths[1]);
+    expect(sPts, isNotEmpty);
+    double sMinX = 108, sMaxX = 0, sMinY = 108, sMaxY = 0, sMaxR = 0;
+    for (final math.Point<double> p in sPts) {
+      sMinX = math.min(sMinX, p.x);
+      sMaxX = math.max(sMaxX, p.x);
+      sMinY = math.min(sMinY, p.y);
+      sMaxY = math.max(sMaxY, p.y);
+      sMaxR = math.max(
+        sMaxR,
+        math.sqrt(math.pow(p.x - 54, 2) + math.pow(p.y - 54, 2)),
+      );
+    }
+    expect((sMinX + sMaxX) / 2, closeTo(72.36, 0.75));
+    expect((sMinY + sMaxY) / 2, closeTo(33.6, 0.75));
+    expect(sMaxR, lessThanOrEqualTo(33.0), reason: '星芒超出 66dp 安全圆（maxR=$sMaxR）');
+    expect(sMaxR, greaterThan(29.0), reason: '品牌字形过小，未占满安全区（maxR=$sMaxR）');
   });
 
   test('旧版 Android 保留彩色 PNG：5 密度方形 + 圆形，尺寸与签名正确', () {

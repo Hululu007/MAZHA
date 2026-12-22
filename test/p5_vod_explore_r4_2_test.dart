@@ -323,9 +323,9 @@ void main() {
     expect(find.text('直播'), findsNothing);
     expect(find.text('外观'), findsNothing);
     expect(find.text('影视资源来源'), findsNothing);
-    // 左上外观按钮与搜索入口仍在（图标按钮语义标签）。
+    // R1.3：右上角只保留外观入口（图标按钮语义标签），搜索入口已删除。
     expect(find.byTooltip('外观'), findsOneWidget);
-    expect(find.byTooltip('搜索'), findsOneWidget);
+    expect(find.byTooltip('搜索'), findsNothing);
 
     // 两个分组标题 + 重新分组后的功能入口。
     expect(find.text('库'), findsOneWidget);

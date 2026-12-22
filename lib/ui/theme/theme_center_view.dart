@@ -18,14 +18,14 @@ import 'package:m3_catvod/ui/widgets/app_slider.dart';
 import 'package:m3_catvod/ui/widgets/choice_menu.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 外观中心（R1.1 单页化）：
+/// 外观中心（R1.1 单页化；R1.3 排序与文案修正）：
 ///
 /// 所有外观能力都在本页直接承载，不再跳转「自定义外观」二级页面。
-/// 分组顺序：实时预览 → 主题与配色（配色方案弹出菜单 + 配色元组 +
-/// 主题模式 + AMOLED 三档 + 对比度）→ 颜色来源（动态取色 / 图片取色 /
-/// Emoji 主色）→ 可访问性（色盲胶囊 + 反色）→ 图标形状 → 应用背景 →
-/// 边框阴影与主题库 → 导航栏样式 → 切换动画 → 液态玻璃 → 导航栏自定义 →
-/// 字体（弹出菜单）→ 文字大小 → 诊断 → 当前风格页脚。
+/// R1.3 分组顺序：实时预览 → 液态玻璃 → 导航栏样式 → 主题与配色
+/// （Simple variants 配色方案条 + 配色元组 + 主题模式 + AMOLED 三档 + 对比度）→
+/// 颜色来源（动态取色 / 图片取色 / Emoji 主色）→ 应用背景 → 可访问性 →
+/// 图标形状 → 边框阴影与主题库 → 切换动画 → 导航栏自定义 → 字体（吸附菜单）→
+/// 文字大小 → 诊断 → 当前风格页脚。段级/重复的解释字幕已删除。
 ///
 /// 每一项都直接驱动 appearanceProvider，改完立刻全站生效并落盘。
 class ThemeCenterView extends ConsumerWidget {
@@ -73,53 +73,21 @@ class ThemeCenterView extends ConsumerWidget {
                   const ThemeLivePreview(),
                   const SizedBox(height: 16),
 
-                  // 主题与配色：配色方案弹出菜单、配色元组、主题模式、AMOLED、对比度
-                  const ThemePaletteSection(),
-                  const SizedBox(height: 16),
-
-                  // 颜色来源：动态取色、图片取色、Emoji 主色
-                  const ThemeColorSourcesSection(),
-                  const SizedBox(height: 16),
-
-                  // 可访问性：色盲模拟、反色主题
-                  const ThemeAccessibilitySection(),
-                  const SizedBox(height: 16),
-
-                  // 应用背景（R1 的 AppBackground 系统）
-                  const ThemeBackgroundSection(),
-                  const SizedBox(height: 16),
-
-                  // 图标形状（Simple Variants 风格选项）
+                  // 液态玻璃（R1.3：使用频率最高的外观开关，排在预览之后）
                   ThemeSectionCard(
-                    title: appearanceR1String(s, 'itb.iconShape'),
-                    glyph: AppGlyphs.iconTile,
-                    subtitle: appearanceR1String(s, 'itb.iconShapeSubtitle'),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final shape in AppIconShape.values)
-                          ExpressiveChip(
-                            key: ValueKey<String>('itb-icon-shape-${shape.name}'),
-                            label: shape.label,
-                            role: ExpressiveChipRole.choice,
-                            selected: settings.iconShape == shape,
-                            onTap: () => notifier.setIconShape(shape),
-                          ),
-                      ],
+                    title: AppStrings.of(context).id('appearance.liquidGlass'),
+                    glyph: AppGlyphs.liquidGlass,
+                    child: LiquidGlassPicker(
+                      selected: settings.liquidGlassMode,
+                      onChanged: notifier.setLiquidGlassMode,
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // 边框与阴影、主屏标题、主题库
-                  const ThemeDetailsSection(),
-                  const SizedBox(height: 16),
-
-                  // 导航栏样式
+                  // 导航栏样式（R1.3：悬浮/停靠 + 内屏方向）
                   ThemeSectionCard(
                     title: AppStrings.of(context).id('appearance.navStyle'),
                     glyph: AppGlyphs.dashboard,
-                    subtitle: AppStrings.of(context).id('appearance.navFloatHint'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
@@ -148,11 +116,51 @@ class ThemeCenterView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
 
+                  // 主题与配色：简单变体选择条、配色元组、主题模式、AMOLED、对比度
+                  const ThemePaletteSection(),
+                  const SizedBox(height: 16),
+
+                  // 颜色来源：动态取色、图片取色、Emoji 主色
+                  const ThemeColorSourcesSection(),
+                  const SizedBox(height: 16),
+
+                  // 应用背景（R1 的 AppBackground 系统）
+                  const ThemeBackgroundSection(),
+                  const SizedBox(height: 16),
+
+                  // 可访问性：色盲模拟、反色主题
+                  const ThemeAccessibilitySection(),
+                  const SizedBox(height: 16),
+
+                  // 图标形状（Simple Variants 风格选项）
+                  ThemeSectionCard(
+                    title: appearanceR1String(s, 'itb.iconShape'),
+                    glyph: AppGlyphs.iconTile,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final shape in AppIconShape.values)
+                          ExpressiveChip(
+                            key: ValueKey<String>('itb-icon-shape-${shape.name}'),
+                            label: shape.label,
+                            role: ExpressiveChipRole.choice,
+                            selected: settings.iconShape == shape,
+                            onTap: () => notifier.setIconShape(shape),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 边框与阴影、主屏标题、主题库
+                  const ThemeDetailsSection(),
+                  const SizedBox(height: 16),
+
                   // 切换动画
                   ThemeSectionCard(
                     title: AppStrings.of(context).id('appearance.switchMotion'),
                     glyph: AppGlyphs.motion,
-                    subtitle: AppStrings.of(context).id('appearance.pageSwitch'),
                     child: CapsuleSegmented<TabAnimation>(
                       values: TabAnimation.values,
                       labels: <String>[
@@ -164,23 +172,10 @@ class ThemeCenterView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // 液态玻璃
-                  ThemeSectionCard(
-                    title: AppStrings.of(context).id('appearance.liquidGlass'),
-                    glyph: AppGlyphs.liquidGlass,
-                    subtitle: AppStrings.of(context).id('appearance.glassQuality'),
-                    child: LiquidGlassPicker(
-                      selected: settings.liquidGlassMode,
-                      onChanged: notifier.setLiquidGlassMode,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
                   // 导航栏自定义
                   ThemeSectionCard(
                     title: AppStrings.of(context).id('appearance.navCustom'),
                     glyph: AppGlyphs.dashboard,
-                    subtitle: AppStrings.of(context).id('appearance.navCustomHint'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
@@ -222,7 +217,6 @@ class ThemeCenterView extends ConsumerWidget {
                   ThemeSectionCard(
                     title: AppStrings.of(context).id('appearance.font'),
                     glyph: AppGlyphs.font,
-                    subtitle: fontFamilyLabel(settings.fontFamily),
                     child: Builder(
                       builder: (BuildContext anchor) {
                         return ChoiceMenuTile<String>(

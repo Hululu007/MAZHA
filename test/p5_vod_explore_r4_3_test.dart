@@ -596,7 +596,7 @@ void main() {
       // 1) 概览卡主数字是订阅源连通率（测试环境下探测函数返回 null → 未完成 →
       // 显示破折号而不是伪造 100%）；5 个订阅源 → 未检测 5。
       final Finder bigNumber = find.byWidgetPredicate(
-        (Widget w) => w is Text && w.data == '\u2014' && w.style?.fontSize == 40,
+        (Widget w) => w is Text && w.data == '\u2014' && w.style?.fontSize == 44,
       );
       expect(bigNumber, findsOneWidget);
       expect(find.text('订阅源概览'), findsOneWidget);
@@ -605,11 +605,14 @@ void main() {
       expect(find.text('正常连通'), findsOneWidget);
       expect(find.text('异常不可用'), findsOneWidget);
       expect(find.text('尚未检测'), findsOneWidget);
-      // R1.2：当前点播源卡片已删除；参考图的刻度三段标签出现。
+      // R1.3：当前点播源卡片已删除；刻度三段低/中/高解释标签已精简。
       expect(find.text('当前点播源'), findsNothing);
       expect(find.text('示例源'), findsNothing);
-      expect(find.text('较差'), findsOneWidget);
-      expect(find.text('优秀'), findsOneWidget);
+      expect(find.text('较差'), findsNothing);
+      expect(find.text('优秀'), findsNothing);
+      // R1.3：右上角只保留外观入口（工具提示），不再出现搜索入口。
+      expect(find.byTooltip('外观'), findsOneWidget);
+      expect(find.byTooltip('搜索'), findsNothing);
       // 整卡是 MotionPressable（可点击进订阅源管理）。
       expect(
         find.ancestor(of: bigNumber, matching: find.byType(MotionPressable)),

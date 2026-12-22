@@ -1,0 +1,6 @@
+﻿# SurfaceFlinger --latency of Flutter layer (last-128-frame ring; ~1s at 120fps)
+# display 0 inner 1856x2160 420dpi, refresh 120Hz, app build 2495, dark theme+AMOLED std
+[mine_active_before_home] frames=125 buffer_span_ms=1033.2 avg_ms=8.33 p95_ms=8.33 max_ms=8.33 fps=120
+[app_in_background_3s] frames=0 (no new frames in 3000ms)
+[mine_after_return] frames=0 (no new frames in 1500ms)
+[mine_after_resume (new layer #11603)] frames=125 buffer_span_ms=1033.3 avg_ms=8.33 p95_ms=8.33 max_ms=8.33 fps=120

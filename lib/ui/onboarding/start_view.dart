@@ -12,6 +12,7 @@ import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/start_flow_providers.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
+import 'package:m3_catvod/ui/brand/mazha_brand_mark.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart'
     hide ExpressiveIconButton;
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart';
@@ -825,28 +826,21 @@ class _WelcomeMarkPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: center, radius: shortest * 0.46)),
     );
 
-    // M 形主笔画（归一化坐标，随尺寸自适应）。
-    final Path m = Path()
-      ..moveTo(center.dx - 0.30 * shortest, center.dy + 0.24 * shortest)
-      ..lineTo(center.dx - 0.18 * shortest, center.dy - 0.24 * shortest)
-      ..lineTo(center.dx, center.dy + 0.05 * shortest)
-      ..lineTo(center.dx + 0.18 * shortest, center.dy - 0.24 * shortest)
-      ..lineTo(center.dx + 0.30 * shortest, center.dy + 0.24 * shortest);
+    // M 形主笔画（唯一几何定义见 MazhaBrandMark，与 Android 启动图标同源）。
+    final Path m = MazhaBrandMark.strokePath(center: center, unit: shortest);
     final Path visible = _trimPath(m, drawT);
     final Paint stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = shortest * 0.055 * (0.96 + 0.04 * settleT)
+      ..strokeWidth =
+          shortest * MazhaBrandMark.strokeWidth * (0.96 + 0.04 * settleT)
       ..color = scheme.primary;
     canvas.drawPath(visible, stroke);
 
     if (starT <= 0) return;
-    final Offset starCenter = Offset(
-      center.dx + 0.27 * shortest,
-      center.dy - 0.30 * shortest,
-    );
-    final double starSize = shortest * 0.085 * starT;
+    final Offset starCenter =
+        center + MazhaBrandMark.sparkleOffset * shortest;
     canvas.drawCircle(
       starCenter,
       shortest * 0.17,
@@ -860,33 +854,11 @@ class _WelcomeMarkPainter extends CustomPainter {
           Rect.fromCircle(center: starCenter, radius: shortest * 0.17),
         ),
     );
-    final Path star = Path()
-      ..moveTo(starCenter.dx, starCenter.dy - starSize)
-      ..quadraticBezierTo(
-        starCenter.dx + starSize * 0.18,
-        starCenter.dy - starSize * 0.18,
-        starCenter.dx + starSize,
-        starCenter.dy,
-      )
-      ..quadraticBezierTo(
-        starCenter.dx + starSize * 0.18,
-        starCenter.dy + starSize * 0.18,
-        starCenter.dx,
-        starCenter.dy + starSize,
-      )
-      ..quadraticBezierTo(
-        starCenter.dx - starSize * 0.18,
-        starCenter.dy + starSize * 0.18,
-        starCenter.dx - starSize,
-        starCenter.dy,
-      )
-      ..quadraticBezierTo(
-        starCenter.dx - starSize * 0.18,
-        starCenter.dy - starSize * 0.18,
-        starCenter.dx,
-        starCenter.dy - starSize,
-      )
-      ..close();
+    final Path star = MazhaBrandMark.sparklePath(
+      center: center,
+      unit: shortest,
+      sizeScale: starT,
+    );
     canvas.drawPath(star, Paint()..color = scheme.tertiary);
   }
 

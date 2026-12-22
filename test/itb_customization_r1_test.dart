@@ -747,15 +747,13 @@ void main() {
       await _pumpCustomization(tester, c);
 
       expect(find.byType(ThemeCenterView), findsOneWidget);
-      expect(find.text('配色方案'), findsOneWidget);
+      expect(find.text('简单变体'), findsOneWidget);
 
-      // 配色方案：FlClash 风格弹出选择菜单（点击设置项 → 菜单 → 立即生效 → 自动关闭）
-      final Finder styleTile =
-          find.byKey(const mui.ValueKey<String>('itb-color-style-tile'));
-      await _scrollTo(tester, styleTile);
-      await tester.tap(styleTile);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('表现力').last);
+      // 配色方案：ImageToolbox Simple variants 横向选择条（点按即生效，无弹出菜单）
+      final Finder styleVariant =
+          find.byKey(const mui.ValueKey<String>('color-style-variant-expressive'));
+      await _scrollTo(tester, styleVariant);
+      await tester.tap(styleVariant);
       await tester.pumpAndSettle();
       expect(c.read(appearanceProvider).colorStyle, ColorStyle.expressive);
 
@@ -882,7 +880,9 @@ void main() {
       expect(center, contains('ThemeBackgroundSection('));
       final String sections = read('lib/ui/theme/theme_center_sections.dart');
       expect(sections, contains('setAmoledLevel'));
-      expect(sections, contains('showChoiceMenu<ColorStyle>'));
+      expect(sections, contains('ColorStyleVariants('));
+      expect(read('lib/ui/theme/color_style_variants.dart'),
+          contains('color-style-variant-'));
       expect(sections, contains('AppColorSelectionRow('));
     });
 

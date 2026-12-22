@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MAZHA 品牌标识（R1.3 统一）：与 lib/ui/brand/mazha_brand_mark.dart 同一组归一化几何。
+     108dp 画布，中心 (54,54)，unit = 68dp：
+       M 折线 (−0.30,0.24)(−0.18,−0.24)(0,0.05)(0.18,−0.24)(0.30,0.24)，线宽 0.055 → 3.74dp
+       四尖星中心 (0.27,−0.30)，半径 0.085，控制点 0.18×半径
+     全部墨迹落在 66dp 安全圆内（最大半径 31.98dp）。同文件用于 adaptive 前景与 Android 13+
+     monochrome（系统按主题色着色，透明背景）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M 33.6 70.32 L 41.76 37.68 L 54 57.4 L 66.24 37.68 L 74.4 70.32"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.74"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M 72.36 27.82 Q 73.4004 32.5596 78.14 33.6 Q 73.4004 34.6404 72.36 39.38 Q 71.3196 34.6404 66.58 33.6 Q 71.3196 32.5596 72.36 27.82 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

@@ -471,7 +471,9 @@ class _LazyTabState extends State<_LazyTab> {
     if (!_built) {
       return const SizedBox.shrink();
     }
-    return widget.child;
+    // 非活动 tab 的 ticker 随 TickerMode 停表：液态背景 / 动效在页面不可见时暂停，
+    // 切回来时 TickerMode 重新启用，动画从当前相位继续。
+    return TickerMode(enabled: widget.active, child: widget.child);
   }
 }
 

@@ -42,26 +42,20 @@ import 'package:m3_catvod/ui/widgets/liquid_card_flow.dart';
 import 'package:m3_catvod/ui/inherited.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// R1.2「我的」页：紧凑化 + 参考红色 Body Report 状态卡的排版重构。
+/// R1.3「我的」页：紧凑化 + 信息重心明确的状态卡。
 ///
 /// 版式（自上而下）：
-/// 1. 顶栏：外观入口（左）→ 问候语 + 自定义标题 → 搜索入口（右），背景直接
-///    使用主题表面体系，不再有整页渐变 hero 或底层液态背景。
-/// 2. 新的紧凑状态卡：标题行（订阅源概览 + 数量）/ 大号真实连通率 + 独立 %
-///   + 右侧状态分级 / 不可用–一般–优秀三段刻度 + 刻度尺（端帽 + 当前值竖标）
-///   / 底部三组统计（正常连通、异常不可用、尚未检测），整卡点击进订阅源管理。
-///    卡片内部是独立渲染的主题液态流动层（[LiquidCardFlow]）。
-/// 3. 两个 FlClash 风格分组设置列表：库（数据与同步、网盘、订阅源）、
-///    偏好（语言、播放设置、站源运行时诊断、影视资料来源、关于）。
+/// 1. 顶栏：问候语 + 自定义标题（左），右上角只保留外观入口；搜索入口与左上
+///    外观按钮已移除。
+/// 2. 紧凑状态卡：订阅源概览 + 数量 / 大号真实连通率（% 独立）+ 状态分级 /
+///    细刻度尺 / 三组低权重统计（正常连通、异常不可用、尚未检测）。整卡点击
+///    进入订阅源管理，内部是双色主题液态流动层（[LiquidCardFlow]）。
+/// 3. FlClash 风格分组设置列表：库（数据与同步、网盘、订阅源）、偏好（语言、
+///    播放设置、站源运行时诊断、影视资料来源、关于）。
 ///
-/// 状态卡的颜色全部来自当前 `ColorScheme`（动态色 / Emoji 主色 / 配色方案 /
-/// 浅色 / 深色 / AMOLED 均自动跟随），没有独立写死的配色。
+/// 状态卡颜色全部来自当前 `ColorScheme`，不持有独立配色。
 class MineView extends ConsumerStatefulWidget {
   const MineView({super.key});
-
-  /// `app_shell.dart` 的 `_pages` 顺序里 SearchView 的下标（Home 0 / Discover 1 /
-  /// History 2 / Search 3 / Mine 4）；这里不反向 import shell，避免循环依赖。
-  static const int searchTabIndex = 3;
 
   @override
   ConsumerState<MineView> createState() => _MineViewState();
@@ -168,9 +162,6 @@ class _MineViewState extends ConsumerState<MineView> {
       percentText: percentText,
       percentUnit: '%',
       connectivityLabel: mineR11String(s, 'mineR11.connectivity'),
-      lowLabel: mineR11String(s, 'mineR11.gradePoor'),
-      midLabel: mineR11String(s, 'mineR11.gradeFair'),
-      highLabel: mineR11String(s, 'mineR11.gradeExcellent'),
       fraction: fraction,
       showMarker: summary.percent != null,
       stats: <_SourceStatData>[
@@ -200,23 +191,6 @@ class _MineViewState extends ConsumerState<MineView> {
             padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 0),
             child: Row(
               children: <Widget>[
-                ExpressiveIconButton(
-                  icon: const GlyphIcon(AppGlyphs.palette, size: 20),
-                  label: s.id('mine.appearance'),
-                  tooltip: s.id('mine.appearance'),
-                  foreground: cs.onSurface,
-                  containerColor: cs.surfaceContainerHighest,
-                  visualSize: 44,
-                  onPressed: () {
-                    ExpressiveHaptics.press();
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ThemeCenterView(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,16 +217,23 @@ class _MineViewState extends ConsumerState<MineView> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                // R1.3：右上角只保留外观入口（统一 MAZHA 图标系统），
+                // 原左上外观按钮与右上搜索按钮已移除。
                 ExpressiveIconButton(
-                  icon: const GlyphIcon(AppGlyphs.search, size: 20),
-                  label: s.id('nav.search'),
-                  tooltip: s.id('nav.search'),
+                  icon: const GlyphIcon(AppGlyphs.palette, size: 20),
+                  label: s.id('mine.appearance'),
+                  tooltip: s.id('mine.appearance'),
                   foreground: cs.onSurface,
                   containerColor: cs.surfaceContainerHighest,
                   visualSize: 44,
-                  onPressed: () => ref
-                      .read(shellProvider.notifier)
-                      .select(MineView.searchTabIndex),
+                  onPressed: () {
+                    ExpressiveHaptics.press();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ThemeCenterView(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -472,9 +453,6 @@ class _OverviewData {
     required this.percentText,
     required this.percentUnit,
     required this.connectivityLabel,
-    required this.lowLabel,
-    required this.midLabel,
-    required this.highLabel,
     required this.fraction,
     required this.showMarker,
     required this.stats,
@@ -486,20 +464,16 @@ class _OverviewData {
   final String percentText;
   final String percentUnit;
   final String connectivityLabel;
-  final String lowLabel;
-  final String midLabel;
-  final String highLabel;
   final double fraction;
   final bool showMarker;
   final List<_SourceStatData> stats;
 }
 
-/// 紧凑型订阅源状态卡：参照 Body Report 卡的信息层级重做。
+/// 紧凑型订阅源状态卡（R1.3）。
 ///
-/// 结构：标题行（概览标题 + 订阅源数量）→ 大号连通率数字（% 独立排版）+
-/// 右侧状态分级与「连通率」标签 → 低/中/高三段标签 → 细刻度尺（两端端帽
-/// 与当前值竖标）→ 三组真实统计。整卡是一个 [MotionPressable]，点击进入
-/// 订阅源管理，没有额外的管理按钮。
+/// 层级：标题行（概览 + 数量）→ 大号连通率（% 独立）与状态分级 → 细刻度尺 →
+/// 三组低权重统计。去掉重复的分级刻度标签与多余分隔，视觉重心只落在连通率数字
+/// 上；整卡是一个 [MotionPressable]，点击进入订阅源管理。
 class _SourceStatusCard extends StatelessWidget {
   const _SourceStatusCard({required this.data, required this.onTap});
 
@@ -512,7 +486,7 @@ class _SourceStatusCard extends StatelessWidget {
     final bool dark = cs.brightness == Brightness.dark;
     // 卡面基色由当前主题色与表面色混合：浅色取主色压暗后的深度卡面，
     // 深色取表面容器高一级再混入主色。AMOLED 档位时底色直接取纯黑 surface，
-    // 只让液体层以低强度叠在纯黑上，避免破坏纯黑视觉。
+    // 只让液态层以低强度叠在纯黑上，避免破坏纯黑视觉。
     final bool amoled = dark && cs.surface.toARGB32() == 0xFF000000;
     final Color base = amoled
         ? cs.surface
@@ -544,7 +518,7 @@ class _SourceStatusCard extends StatelessWidget {
           children: <Widget>[
             Positioned.fill(
               child: LiquidCardFlow(
-                colors: <Color>[cs.primary, cs.tertiary, cs.secondary],
+                colors: <Color>[cs.primary, cs.secondary],
                 base: base,
                 sheen: dark ? cs.onSurface : cs.onInverseSurface,
                 dark: dark,
@@ -553,7 +527,7 @@ class _SourceStatusCard extends StatelessWidget {
             ),
             DockTrailingInset(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -565,22 +539,22 @@ class _SourceStatusCard extends StatelessWidget {
                             data.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.headline
+                            style: AppTextStyle.caption1
                                 .of(context, emphasized: true)
-                                .copyWith(color: fg),
+                                .copyWith(color: fg.withValues(alpha: 0.78)),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           data.countText,
                           maxLines: 1,
-                          style: AppTextStyle.caption1
+                          style: AppTextStyle.caption2
                               .of(context)
                               .copyWith(color: quiet),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
@@ -598,10 +572,10 @@ class _SourceStatusCard extends StatelessWidget {
                                   style: AppTextStyle.display
                                       .of(context, emphasized: true)
                                       .copyWith(
-                                        fontSize: 40,
+                                        fontSize: 44,
                                         height: 1.0,
                                         fontWeight: FontWeight.w800,
-                                        letterSpacing: -1.4,
+                                        letterSpacing: -1.6,
                                         color: fg,
                                       ),
                                 ),
@@ -630,11 +604,11 @@ class _SourceStatusCard extends StatelessWidget {
                                   .of(context, emphasized: true)
                                   .copyWith(color: fg),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 1),
                             Text(
                               data.connectivityLabel,
                               maxLines: 1,
-                              style: AppTextStyle.footnote
+                              style: AppTextStyle.caption2
                                   .of(context)
                                   .copyWith(color: quiet),
                             ),
@@ -642,46 +616,9 @@ class _SourceStatusCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            data.lowLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.caption2
-                                .of(context)
-                                .copyWith(color: quiet),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            data.midLabel,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.caption2
-                                .of(context)
-                                .copyWith(color: quiet),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            data.highLabel,
-                            textAlign: TextAlign.end,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.caption2
-                                .of(context)
-                                .copyWith(color: quiet),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     SizedBox(
-                      height: 22,
+                      height: 18,
                       width: double.infinity,
                       child: CustomPaint(
                         painter: _ScaleRulerPainter(
@@ -691,9 +628,8 @@ class _SourceStatusCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         for (int i = 0; i < data.stats.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(width: 10),
@@ -714,7 +650,7 @@ class _SourceStatusCard extends StatelessWidget {
   }
 }
 
-/// 状态卡底部的一组统计：bullet 点 + 小标签，下方大数值（同卡内单位）。
+/// 状态卡底部的一组紧凑统计：数值 + 标签同一行（低权重，不与主数字竞争）。
 class _StatCell extends StatelessWidget {
   const _StatCell({required this.data, required this.color});
 
@@ -724,46 +660,30 @@ class _StatCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color quiet = color.withValues(alpha: 0.64);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.72),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                data.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption2.of(context).copyWith(color: quiet),
-              ),
-            ),
-          ],
+        Text(
+          data.value,
+          style: AppTextStyle.headline
+              .of(context, emphasized: true)
+              .copyWith(color: color),
         ),
-        const SizedBox(height: 3),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+        const SizedBox(width: 4),
+        Expanded(
           child: Text(
-            data.value,
-            style: AppTextStyle.title3
-                .of(context, emphasized: true)
-                .copyWith(color: color),
+            data.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.caption2.of(context).copyWith(color: quiet),
           ),
         ),
       ],
     );
   }
 }
+
 
 /// 细刻度尺：细密短刻度 + 两端端帽 + 当前连通率位置的高竖标。
 class _ScaleRulerPainter extends CustomPainter {
@@ -791,7 +711,7 @@ class _ScaleRulerPainter extends CustomPainter {
     for (int i = 0; i < tickCount; i++) {
       final double x = pad + innerW * (i / (tickCount - 1));
       final bool active = i <= activeIndex;
-      final double tickHeight = active ? 8.0 : 5.0;
+      final double tickHeight = size.height * (active ? 0.46 : 0.30);
       tickPaint.color = active
           ? color.withValues(alpha: 0.82)
           : color.withValues(alpha: 0.22);
@@ -818,7 +738,7 @@ class _ScaleRulerPainter extends CustomPainter {
           Rect.fromCenter(
             center: Offset(x, centerY),
             width: 2.4,
-            height: 16.0,
+            height: size.height * 0.88,
           ),
           const Radius.circular(1.2),
         ),
@@ -836,7 +756,7 @@ class _ScaleRulerPainter extends CustomPainter {
         Rect.fromCenter(
           center: Offset(markerX, centerY),
           width: 2.6,
-          height: 22.0,
+          height: size.height,
         ),
         const Radius.circular(1.3),
       ),
@@ -967,26 +887,39 @@ class _SettingsRow extends StatelessWidget {
                   ),
                   if (trailing.isNotEmpty) ...<Widget>[
                     const SizedBox(width: 10),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: trailingMax),
-                      child: Text(
-                        trailing,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: AppTextStyle.footnote
-                            .of(context)
-                            .copyWith(color: cs.onSurfaceVariant),
+                    ChoiceMenuValueAnchor(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: trailingMax),
+                            child: Text(
+                              trailing,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: AppTextStyle.footnote
+                                  .of(context)
+                                  .copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          GlyphIcon(
+                            AppGlyphs.chevronForward,
+                            size: 16,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                  ] else
+                  ] else ...<Widget>[
                     const SizedBox(width: 8),
-                  GlyphIcon(
-                    AppGlyphs.chevronForward,
-                    size: 16,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.85),
-                  ),
+                    GlyphIcon(
+                      AppGlyphs.chevronForward,
+                      size: 16,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                    ),
+                  ],
                 ],
               );
             },

@@ -63,14 +63,14 @@ void main() {
     expect(find.text('方案 B'), findsOneWidget);
     expect(find.text('方案 C'), findsOneWidget);
 
-    // 宽度统一：锚点文字很窄时仍按最小宽度（168）展开，菜单行 = 168 - 2*6 = 156。
+    // 宽度统一：锚点文字很窄时仍按最小宽度（200）展开，菜单行 = 200 - 2*6 = 188。
     final Finder selectedRow = find.ancestor(
       of: find.text('方案 A'),
       matching: find.byType(MotionPressable),
     );
     expect(selectedRow, findsOneWidget);
     final Rect rowRect = tester.getRect(selectedRow);
-    expect(rowRect.width, inInclusiveRange(150, 160));
+    expect(rowRect.width, inInclusiveRange(180, 196));
 
     // 菜单出现在触发控件下方，而不是屏幕顶部或遮住锚点。
     final Rect anchorRect = tester.getRect(find.text('打开菜单'));

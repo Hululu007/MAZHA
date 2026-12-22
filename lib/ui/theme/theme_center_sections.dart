@@ -18,6 +18,7 @@ import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/theme/color_editor_dialog.dart';
+import 'package:m3_catvod/ui/theme/color_style_variants.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/widgets/app_slider.dart';
 import 'package:m3_catvod/ui/widgets/choice_menu.dart';
@@ -221,37 +222,10 @@ class ThemePaletteSection extends ConsumerWidget {
     return ThemeSectionCard(
       title: '主题与配色',
       glyph: AppGlyphs.palette,
-      subtitle: '配色方案、配色元组、主题模式与纯黑档位',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Builder(
-            builder: (BuildContext anchor) {
-              return ChoiceMenuTile<ColorStyle>(
-                key: const ValueKey<String>('itb-color-style-tile'),
-                label: '配色方案',
-                caption: '点击弹出选择菜单，选中即生效',
-                valueLabel: settings.colorStyle.label,
-                leadingIcon: AppGlyphs.palette,
-                onTap: () async {
-                  final picked = await showChoiceMenu<ColorStyle>(
-                    context: anchor,
-                    anchorContext: anchor,
-                    options: <ChoiceMenuOption<ColorStyle>>[
-                      for (final style in ColorStyle.values)
-                        ChoiceMenuOption<ColorStyle>(
-                          value: style,
-                          label: style.label,
-                        ),
-                    ],
-                    selected: settings.colorStyle,
-                    title: '配色方案',
-                  );
-                  if (picked != null) notifier.setColorStyle(picked);
-                },
-              );
-            },
-          ),
+          const ColorStyleVariants(),
           const SizedBox(height: 10),
           const _GroupLabel('配色元组'),
           const SizedBox(height: 6),
@@ -361,7 +335,6 @@ class ThemeColorSourcesSection extends ConsumerWidget {
     return ThemeSectionCard(
       title: '颜色来源',
       glyph: AppGlyphs.eyedropper,
-      subtitle: '动态取色与 Emoji 主色会优先于配色方案的基础主色',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -429,7 +402,6 @@ class ThemeAccessibilitySection extends ConsumerWidget {
     return ThemeSectionCard(
       title: '可访问性',
       glyph: AppGlyphs.eye,
-      subtitle: '色盲模拟与反色主题',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -473,7 +445,6 @@ class ThemeBackgroundSection extends ConsumerWidget {
     return ThemeSectionCard(
       title: '应用背景',
       glyph: AppGlyphs.liquidGlass,
-      subtitle: 'ImageToolbox AppBackground：渐变 / 场景 / 透明度 / 模糊',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -600,7 +571,6 @@ class ThemeDetailsSection extends ConsumerWidget {
     return ThemeSectionCard(
       title: '边框、阴影与主题库',
       glyph: AppGlyphs.layers,
-      subtitle: '边框厚度 · 阴影开关 · 主屏标题 · 已保存主题',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
