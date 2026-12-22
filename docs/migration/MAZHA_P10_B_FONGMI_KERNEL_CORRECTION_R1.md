@@ -18,7 +18,7 @@
 | 自动化回归 | **PASS** | 全量 `flutter test --no-pub`：**+2797 ~9 All tests passed!** |
 | 静态分析 | **PASS（0 error）** | `flutter analyze --no-pub lib`：0 error / 90 warning / 293 info（383 条既有 lint） |
 | APK / Fold6 真机 | **PASS** | APK 2501 安装成功，观看记录起播 10s 真实视频；SHA-256 `28BC146C…D81AF0` |
-| Git 推送与三方核对 | 见 J 节 | 本地已有 B1..B4 + B3 追加修复，最终报告提交后推送并回填 |
+| Git 推送与三方核对 | **PASS** | 首次统一推送至 `1b0948d`，三方核验一致（见 J 节）；随后仅回填本报告的 docs 提交 |
 
 ## A. 开工基线及保护范围
 
@@ -175,10 +175,12 @@
 | `3084934` | `MAZHA-P10-B3-NETWORK-FORMAT-FIX` | 9 files, +797/−80 |
 | `98c47fe` | `MAZHA-P10-B4-KERNEL-PRODUCTION-AUDIT` | 1 file, +145 |
 | `cc667d2` | `MAZHA-P10-B3-HLS-PROXY-ROUTE-FIX` | 4 files, +84/−5 |
-| `<FINAL_REPORT_SHA>` | 本报告 + 证据提交 | 待报告提交后回填 |
+| `1b0948d` | `MAZHA-P10-B-FONGMI-KERNEL-CORRECTION-R1`（本报告 + 7 PNG 证据 + 证据 README） | 9 files, +258 |
 
-- 开工时 `origin/main = f56a5f1`；以上 5 个代码/审计提交均未推送，最终随本报告统一推送。
-- 推送后三方核对（`git rev-parse HEAD` / `git rev-parse origin/main` / `git ls-remote origin refs/heads/main`）与 P9 核验结果：**待推送后回填**。
+- 开工时 `origin/main = f56a5f1`；以上 5 个代码/审计提交与报告提交 `1b0948d` 随本次统一推送到 `origin/main`（推前 `git fetch origin` 显示 `origin/main...HEAD = 0 6`，远端无新提交）。
+- 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `1b0948dbe7d48ba0691d1c6f38c4cc8bada975eb`。
+- 推送后 P9 核验：`verify_p9.ps1` → `files=27 same=23 diff=4`（差异仍为 MainActivity.kt、navigation_dock.dart、ref_player_stage.dart、player_stage.dart，与开工基线一致）、`worktreeStatusLines=25`、`aheadBehind=0 0`、`head=1b0948d…`；`git status --short` 仅剩 P9 既有未提交修改/未跟踪文件，无本任务残留。
+- 随后仅执行本报告回填提交（`docs(p10-b): 回填最终报告 SHA、推送三方核验与 P9 检查结果`）；其提交 SHA 与再次推送后的最终三方核对结果记录在交付回复中，并再次核对 P9 保持 `files=27 same=23 diff=4`。
 
 ## K. 风险、限制与未决事项
 
