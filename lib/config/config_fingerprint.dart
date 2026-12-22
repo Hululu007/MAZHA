@@ -158,6 +158,7 @@ void _feedShared(_Sha256Builder hash, TvBoxConfig config) {
   hash.addField('doh', (List<String>.of(config.doh)..sort()).join('\u0001'));
   hash.addField('rules', (List<String>.of(config.rules)..sort()).join('\u0001'));
   hash.addField('ads', (List<String>.of(config.ads)..sort()).join('\u0001'));
+  hash.addField('flags', (List<String>.of(config.flags)..sort()).join('\u0001'));
 }
 
 /// 单个站点的规范化字节序列。

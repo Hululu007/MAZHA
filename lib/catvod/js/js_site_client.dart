@@ -147,11 +147,16 @@ class JsSiteClient {
     return parseVodDetail(raw);
   }
 
-  /// 播放地址：`playerContent [flag, id]`。
+  /// 播放地址：`playerContent [flag, id, vipFlags]`。
   ///
   /// 上游口径是 `{parse, url, header}`：`parse == 0` 当直链放，
   /// `parse == 1` 需要外部解析器。解析不出 url 时返回 null，不编地址。
-  Future<JsPlayUrl?> play(String flag, String vodId) async {
+  /// [vipFlags] 原样作为第三个参数传给蜘蛛（空列表也传，绝不省略参数位）。
+  Future<JsPlayUrl?> play(
+    String flag,
+    String vodId, [
+    List<String> vipFlags = const <String>[],
+  ]) async {
     final String id = vodId.trim();
     if (id.isEmpty) {
       return null;
@@ -159,6 +164,7 @@ class JsSiteClient {
     final String raw = await _engine.invokeWithHttp('playerContent', <Object?>[
       flag,
       id,
+      List<String>.of(vipFlags),
     ], fetcher: _fetch);
     return parsePlayerContent(raw);
   }

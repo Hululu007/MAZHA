@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -750,7 +751,39 @@ final class JsSpider extends Spider {
 
     @Override
     public String detailContent(List<String> ids) {
-        return call("detail", ids.isEmpty() ? "" : ids.get(0));
+        if (!ready) {
+            return "{}";
+        }
+        final List<String> normalized = SpiderPayloads.normalizeIds(ids);
+        if (normalized.isEmpty()) {
+            return "{}";
+        }
+        return onJsThread(() -> {
+            List<String> results = new ArrayList<>(normalized.size());
+            for (int i = 0; i < normalized.size(); i++) {
+                results.add(callDetailOnJsThread(normalized.get(i), i, normalized.size()));
+            }
+            String merged = SpiderPayloads.mergeDetailJson(normalized, results);
+            Log.i(TAG, "detail ids=" + normalized.size()
+                    + " items=" + SpiderPayloads.listSize(merged));
+            return merged;
+        }, "{}");
+    }
+
+    /** 单条 detail 调用；已在 worker 线程内。错误只影响当前 ID，不拖垮其它 ID。 */
+    private String callDetailOnJsThread(String id, int index, int total) {
+        try {
+            Object result = js.executeFunction2("detail", id);
+            if (result == null) {
+                return "{}";
+            }
+            String text = String.valueOf(result);
+            return text.isEmpty() ? "{}" : text;
+        } catch (Throwable error) {
+            Log.w(TAG, "detail[" + index + "/" + total + "] failed: "
+                    + error.getClass().getSimpleName());
+            return "{}";
+        }
     }
 
     @Override
@@ -760,7 +793,31 @@ final class JsSpider extends Spider {
 
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) {
-        return call("play", flag, id, "[]");
+        if (!ready) {
+            return "{}";
+        }
+        final List<String> flags = SpiderPayloads.normalizeVipFlags(vipFlags);
+        return onJsThread(() -> {
+            try {
+                JSArray flagArray = new JSArray(js);
+                for (String item : flags) {
+                    flagArray.push(item);
+                }
+                Object result = js.executeFunction2(
+                        "play",
+                        flag == null ? "" : flag,
+                        id == null ? "" : id,
+                        flagArray);
+                if (result == null) {
+                    return "{}";
+                }
+                String text = String.valueOf(result);
+                return text.isEmpty() ? "{}" : text;
+            } catch (Throwable error) {
+                Log.w(TAG, "play failed: " + error.getClass().getSimpleName());
+                return "{}";
+            }
+        }, "{}");
     }
 
     @Override

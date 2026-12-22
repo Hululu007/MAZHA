@@ -138,6 +138,15 @@ class CatVodRepository {
   /// 上一次 applyConfig 的站点表：内核加载失败时用它查 ext 里的站点域名。
   final Map<String, TvBoxSite> _sites = <String, TvBoxSite>{};
 
+  /// 上一次 applyConfig 下发的订阅级 VIP 标记（`flags`）。
+  ///
+  /// 只作为站源 `playerContent(flag, id, vipFlags)` 的输入数据；
+  /// 是否可用由站点自己决定，这里不做任何会员/授权判定。
+  List<String> _vipFlags = const <String>[];
+
+  /// 当前订阅级 VIP 标记（只读副本）。
+  List<String> get vipFlags => List<String>.unmodifiable(_vipFlags);
+
   CatVodApi get api => _api;
 
   /// 解析用户输入，返回配置与耗时（毫秒）。
@@ -246,6 +255,7 @@ class CatVodRepository {
     _sites
       ..clear()
       ..addEntries(config.sites.map((site) => MapEntry(site.key, site)));
+    _vipFlags = List<String>.unmodifiable(config.flags);
     final String kernelJson = _toKernelJson(config);
     final int count = await _api.setConfig(kernelJson, spider: config.spider);
     if (_routeMode != RouteMode.off) {
@@ -1048,12 +1058,15 @@ class CatVodRepository {
     required String flag,
     required String id,
     bool forceProxy = false,
+    List<String>? vipFlags,
   }) => _dispatch(siteKey, 'PLAY', () async {
+    // null/缺省 → 用订阅级 flags；显式传入（包括空列表）→ 以调用方为准。
+    final List<String> effectiveVipFlags = vipFlags ?? _vipFlags;
     // P4：JS 站源的播放地址由蜘蛛自己给（内核里这类站源根本跑不起来），
     // 先于网盘判定 —— 蜘蛛可能直接返回一条网盘分享链接，但那是它自己算好的。
     final TvBoxSite? jsSite = _jsSiteOrNull(siteKey);
     if (jsSite != null) {
-      return _playerWithJsSite(jsSite, flag, id);
+      return _playerWithJsSite(jsSite, flag, id, effectiveVipFlags);
     }
     // E-W1：先认网盘，再决定用哪个解析器。
     // 顺序很关键 —— 分享链接（`https://pan.baidu.com/s/…`、
@@ -1100,7 +1113,14 @@ class CatVodRepository {
       );
     }
     final content = PlayerContent.fromJson(
-      decodeKernelJson(await _api.player(siteKey: siteKey, flag: flag, id: id)),
+      decodeKernelJson(
+        await _api.player(
+          siteKey: siteKey,
+          flag: flag,
+          id: id,
+          vipFlags: effectiveVipFlags,
+        ),
+      ),
     );
     final url = content.url.isNotEmpty ? content.url : content.playUrl;
     sourceLog(
@@ -1540,11 +1560,12 @@ class CatVodRepository {
     TvBoxSite site,
     String flag,
     String id,
+    [List<String> vipFlags = const <String>[]]
   ) async {
     try {
       final JsSiteClient client = _jsClients[site.key] ??=
           await JsSiteClient.open(site: site, cache: _scriptCache);
-      final JsPlayUrl? play = await client.play(flag, id);
+      final JsPlayUrl? play = await client.play(flag, id, vipFlags);
       if (play == null) {
         throw JsSpiderException('站源 ${site.key} 没有返回播放地址');
       }
@@ -1717,6 +1738,7 @@ String kernelConfigJson(TvBoxConfig config) {
     if (config.doh.isNotEmpty) 'doh': config.doh,
     if (config.rules.isNotEmpty) 'rules': config.rules,
     if (config.ads.isNotEmpty) 'ads': config.ads,
+    if (config.flags.isNotEmpty) 'flags': config.flags,
     'sites': [
       for (final site in config.sites)
         {

@@ -23,6 +23,7 @@ class TvBoxConfig {
     this.doh = const [],
     this.rules = const [],
     this.ads = const [],
+    this.flags = const [],
   });
 
   /// 配置里自带的 jar / js 地址（CatVod 的 `spider` 字段），内核加载时要用。
@@ -50,6 +51,12 @@ class TvBoxConfig {
   /// 广告过滤规则（`ads` 字段，数组）。
   final List<String> ads;
 
+  /// 订阅级 VIP 解析标记（CatVod/FongMi 的 `flags` 字段）。
+  ///
+  /// 原样透传给内核，再由仓库传给 `playerContent(flag, id, vipFlags)`；
+  /// 它只是站源自己的提示数据，不代表任何会员/授权状态。
+  final List<String> flags;
+
   bool get isValid => sites.isNotEmpty;
 
   /// 订阅内容指纹（SOURCE-P2-06-1 起为强指纹）。
@@ -76,6 +83,7 @@ class TvBoxConfig {
       doh: _stringListOf(json['doh']),
       rules: _stringListOf(json['rules']),
       ads: _stringListOf(json['ads']),
+      flags: _stringListOf(json['flags']),
     );
   }
 
@@ -94,6 +102,7 @@ class TvBoxConfig {
       doh: _union(doh, other.doh),
       rules: _union(rules, other.rules),
       ads: _union(ads, other.ads),
+      flags: _union(flags, other.flags),
     );
   }
 
@@ -110,6 +119,7 @@ class TvBoxConfig {
     doh: doh,
     rules: rules,
     ads: ads,
+    flags: flags,
   );
 
   /// 只替换 spider（订阅里的相对路径要在拿到配置地址后才能解析成绝对地址）。
@@ -125,6 +135,7 @@ class TvBoxConfig {
     doh: doh,
     rules: rules,
     ads: ads,
+    flags: flags,
   );
 }
 

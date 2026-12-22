@@ -484,6 +484,7 @@ final subscriptionProvider = FutureProvider<TvBoxConfig?>((ref) async {
           parses: config.parses,
           lives: config.lives,
           hosts: config.hosts,
+          flags: config.flags,
         );
   // 注意：核对用的是**当前有效配置**（已去掉被禁用的站点），与指纹的输入一致。
   auditIsolationKeys(

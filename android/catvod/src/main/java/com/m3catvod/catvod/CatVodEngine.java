@@ -1093,7 +1093,21 @@ public final class CatVodEngine {
                 if (from.isEmpty() || !url.trim().isEmpty()) {
                     continue;
                 }
-                String share = panShareOf(siteRoot, firstId);
+                // P10-B1：多 ID 详情时每条缺 play_url 的 vod 应使用自己的 ID，
+                // 不能都拿 ids[0]。优先 vod_id（必须属于本次请求），否则按位置映射，
+                // 结果数不一致（部分失败）时退回首 ID 保持旧兼容。
+                String vodId = firstId;
+                if (vod.has("vod_id") && !vod.get("vod_id").isJsonNull()) {
+                    String candidate = vod.get("vod_id").getAsString();
+                    if (ids.contains(candidate)) {
+                        vodId = candidate;
+                    } else if (list.size() == ids.size()) {
+                        vodId = ids.get(i);
+                    }
+                } else if (list.size() == ids.size()) {
+                    vodId = ids.get(i);
+                }
+                String share = panShareOf(siteRoot, vodId);
                 StringBuilder sb = new StringBuilder();
                 String[] flags = from.split("\\$\\$\\$");
                 for (int f = 0; f < flags.length; f++) {
@@ -1106,7 +1120,7 @@ public final class CatVodEngine {
                     }
                     String label = flag.contains("#") ? flag.substring(0, flag.indexOf('#')) : flag;
                     // 真实分享链接优先；拿不到才退回占位 id（保持可点，但会走云盘兜底）
-                    sb.append(label).append('$').append(share != null ? share : firstId);
+                    sb.append(label).append('$').append(share != null ? share : vodId);
                 }
                 if (sb.length() > 0) {
                     vod.addProperty("vod_play_url", sb.toString());
