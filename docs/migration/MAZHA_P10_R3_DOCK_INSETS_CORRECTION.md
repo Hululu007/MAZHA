@@ -185,7 +185,20 @@ static double bottomReservedHeightOf(BuildContext context) =>
 
 ## H. Git 提交、推送和远端核对
 
-**待回填**（提交后由 0 节外的回填记录补充：commit SHA、提交文件清单、push 结果、HEAD/origin/main/ls-remote 三方一致、ahead/behind、工作区状态、verify_p9 结果）。
+**PASS**
+
+- 功能提交：`e09113ad4fb3275cef33ffb2231d0783c745ff38`（标题 `MAZHA-P10-A-DOCK-INSETS-CORRECTION-R3`），`71 files changed, 719 insertions(+), 252 deletions(-)`：
+  - R3 源文件 7 个修改（history_card、home_view、inherited、mine_row、mine_view、app_shell、shell_inset）+ 1 个删除（`lib/ui/widgets/dock_trailing_inset.dart`）
+  - 混合文件 `lib/ui/navigation_dock.dart`：以 HEAD 版 + R3 helper 组成新 blob `02857362b9bbdea3cc693a0fb52e4aee4441ffac` 入索引；提交 diff 仅 `bottomReservedHeightOf` 一处，**不含** P9 的 +28/-12 长按镜片 hunk
+  - 测试 8 个：6 个修改（p11_dock_gutter、p11_mine_row_gutter、p11_section_header_gutter、p5_vod_explore_r4_1、p5_vod_explore_r4_3、r1_1_mine_redesign）+ 2 个新增（p10_r3_dock_inset_policy、p10_r3_shell_fold_refresh）
+  - 证据 53 个文件（51 PNG + 2 MP4）与交付文档 1 份
+  - **未包含**任何 `android/**`、P9 文档/测试/桥接文件、两份 P10 报告
+- 提交方式：只用逐文件 `git add --`（禁用 add -A / add . / reset / clean）；`navigation_dock.dart` 走 `git hash-object -w` → `git update-index --add --cacheinfo 100644,<blob>,lib/ui/navigation_dock.dart`。
+- 推送：`git push origin main` → `0c14204..e09113a  main -> main`（PowerShell 将 git 进度输出记为 stderr，非失败；随后远端回查一致）。
+- 功能提交后核对：`HEAD = origin/main = git ls-remote origin refs/heads/main = e09113ad4fb3275cef33ffb2231d0783c745ff38`；`ahead/behind = 0 0`。
+- 功能提交后工作区：`git status --short` **25 行** = 10 个 P9 已修改文件 + 13 个 P9 未跟踪文件/目录 + 2 个未跟踪的 P10 审计报告（即 23 行 P9 WIP + 2 报告）。
+- 功能提交后 `verify_p9.ps1`：`files=27 same=23 diff=4`（DIFF：MainActivity.kt、ref_player_stage.dart、player_stage.dart 为既有 P9；`lib/ui/navigation_dock.dart` 因 R3 helper 进入 HEAD，对基线 manifest 呈 DIFF）。工作区 `git diff HEAD -- lib/ui/navigation_dock.dart` 仍为 `28 insertions(+), 12 deletions(-)` 的 P9 长按镜片 hunk（`_dropLift(force: true)`、`_held = false`、`onLongPress: null` 均原样保留）；工作树文件 = HEAD 中 R3 helper + 未提交 P9 改动，二者互不混入提交。
+- 回填提交：随后用仅改动本文件的 docs-only 提交记录本节（提交 SHA 见会话交付报告与 `git log`）；回填提交推送到 origin/main 后最终三方核对结果为 HEAD=origin/main=ls-remote，ahead/behind=0 0，工作区仍为上述 25 行。
 
 ## I. 未完成事项、风险及后续建议
 
