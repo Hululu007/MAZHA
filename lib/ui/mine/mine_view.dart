@@ -37,9 +37,7 @@ import 'package:m3_catvod/ui/system_overlay.dart';
 import 'package:m3_catvod/ui/theme/theme_center_view.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/widgets/choice_menu.dart';
-import 'package:m3_catvod/ui/widgets/dock_trailing_inset.dart';
 import 'package:m3_catvod/ui/widgets/liquid_card_flow.dart';
-import 'package:m3_catvod/ui/inherited.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// R1.3「我的」页：紧凑化 + 信息重心明确的状态卡。
@@ -525,10 +523,9 @@ class _SourceStatusCard extends StatelessWidget {
                 amoled: amoled,
               ),
             ),
-            DockTrailingInset(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Column(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -642,7 +639,6 @@ class _SourceStatusCard extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -813,8 +809,8 @@ class _SettingsGroup extends StatelessWidget {
 
 /// FlClash 风格设置行：左图标、标题（+ 可选说明）、右侧状态值、chevron。
 ///
-/// 按压走 [MotionPressable] 的形变反馈；右侧按 shell 的 [DockGutterScope]
-/// 避让浮动 Dock（只影响行内尾部内容，不给页面加整块底部空白）。
+/// 按压走 [MotionPressable] 的形变反馈；R3 起内屏竖挂 Dock 不参与避让，
+/// 行尾保持原本的右边距。
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.glyph,
@@ -833,7 +829,6 @@ class _SettingsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    final double gutter = DockGutterScope.of(context);
     return MotionPressable(
       onTap: onTap,
       restRadius: AppCorner.md,
@@ -844,7 +839,7 @@ class _SettingsRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(14, 10, 12 + gutter, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints row) {
               // 右侧状态值最多占行宽的 36%，按行的实际可用宽度约束而不是窗口宽度，

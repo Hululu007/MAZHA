@@ -1,41 +1,29 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3_catvod/ui/home/home_view.dart';
-import 'package:m3_catvod/ui/inherited.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// P11：浮条形态下导航栏贴在右侧，标题行尾部的按钮（分类带的「更多」）
-/// 会被压在浮条下面 —— 看得见、点不到。这里量它的右边界必须让开 gutter。
+/// R3：SectionHeader 的尾部按钮不再为内屏竖挂 Dock 让位。
+/// 历史（P11）这里曾按 DockGutterScope 把「更多」整体左推。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> pumpHeader(WidgetTester tester, double gutter) async {
+  testWidgets('标题行尾部按钮贴右内边距 16，不随 Dock 变化', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(600, 300));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
+        supportedLocales: <Locale>[Locale('zh'), Locale('en')],
         home: Scaffold(
-          body: DockGutterScope(
-            right: gutter,
-            child: const SectionHeader(title: '自检分类', trailing: Text('更多')),
-          ),
+          body: SectionHeader(title: '自检分类', trailing: Text('更多')),
         ),
       ),
     );
     await tester.pump();
-  }
 
-  testWidgets('没有浮条时按钮贴右；有浮条时让开 gutter', (WidgetTester tester) async {
-    await tester.binding.setSurfaceSize(const Size(600, 300));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await pumpHeader(tester, 0);
-    final double plainRight = tester.getRect(find.text('更多')).right;
-    expect(plainRight, lessThanOrEqualTo(600 - 16 + 1));
-
-    await pumpHeader(tester, 96);
-    final double dockedRight = tester.getRect(find.text('更多')).right;
-    expect(dockedRight, lessThanOrEqualTo(600 - 96 - 16 + 1));
-    // 真的让开了，不是碰巧。
-    expect(dockedRight, lessThan(plainRight - 80));
+    final double right = tester.getRect(find.text('更多')).right;
+    expect(right, lessThanOrEqualTo(600 - 16 + 1));
+    expect(right, greaterThan(600 - 16 - 60));
   });
 }

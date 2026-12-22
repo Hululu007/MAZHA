@@ -496,6 +496,13 @@ class NavigationDock extends StatelessWidget {
   static double insetOf(BuildContext context) =>
       heightOf(context) + _bottomMarginOf(context);
 
+  /// The whole strip a horizontal dock occupies from the window's bottom edge
+  /// to the top of its shadow: bar height, bottom margin (which already
+  /// includes the system padding) and the shadow room above. This is the
+  /// single source the shell uses for the bottom inset of normal pages.
+  static double bottomReservedHeightOf(BuildContext context) =>
+      _shadowRoom + heightOf(context) + _bottomMarginOf(context);
+
   /// The room content scrolling under a vertical dock leaves on its right.
   static double verticalInsetOf(BuildContext context) =>
       heightOf(context) + _trailingMarginOf(context);

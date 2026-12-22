@@ -754,7 +754,7 @@ void main() {
   });
 
   group('Dock 与底部滚动留白守卫', () {
-    test('R4.3 页面不加 DockGutterScope 避让、不叠 contentGap 留白', () {
+    test('R4.3 / R3 页面无 Dock gutter、内屏零 Dock 避让、不叠 contentGap 留白', () {
       const List<String> noDockFiles = <String>[
         'lib/ui/explore/vod_explore.dart',
         'lib/ui/explore/vod_all_view.dart',
@@ -768,16 +768,18 @@ void main() {
         expect(src.contains('shellBottomInset'), isFalse, reason: path);
         expect(contentGap.hasMatch(src), isFalse, reason: path);
       }
-      // R1.2：Mine 行级布局只使用统一的 DockGutterScope 右让位（浮条不遮内容），
-      // 不加整块 dock 底部留白、不引用 dock 细节常量。
+      // R3：内屏竖向 Dock 是浮层，页面一律不设右侧 Dock gutter，
+      // 也不直接引用 Dock 细节常量；底部占位统一由 Shell 的 BottomInsetScope 提供。
       final String mine = File('lib/ui/mine/mine_view.dart').readAsStringSync();
+      expect(mine.contains('DockGutterScope'), isFalse);
+      expect(mine.contains('DockTrailingInset'), isFalse);
       expect(mine.contains('NavigationDock'), isFalse);
       expect(mine.contains('shellBottomInset'), isFalse);
       expect(contentGap.hasMatch(mine), isFalse);
       final String home = File('lib/ui/home/home_view.dart').readAsStringSync();
-      // home 中仅剩的两处导航避让是历史遗留（SectionHeader / _NoSubscription）。
-      expect('DockGutterScope'.allMatches(home).length, 1);
-      expect('NavigationDock'.allMatches(home).length, 1);
+      expect(home.contains('DockGutterScope'), isFalse);
+      expect(home.contains('DockTrailingInset'), isFalse);
+      expect(home.contains('NavigationDock'), isFalse);
       expect(contentGap.hasMatch(home), isFalse);
     });
   });

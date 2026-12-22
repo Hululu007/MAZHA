@@ -39,40 +39,21 @@ class BottomInsetScope extends InheritedWidget {
     required super.child,
   });
 
-  static double of(BuildContext context) {
-    return context
-            .dependOnInheritedWidgetOfExactType<BottomInsetScope>()
-            ?.inset ??
-        0;
+  /// 当前子树是否由 Shell 安装了底部占位。外壳外的路由返回 null，
+  /// 由调用方回退到系统底部安全区（不把「没有外壳」误判成 0）。
+  static double? maybeOf(BuildContext context) {
+    final double? value = context
+        .dependOnInheritedWidgetOfExactType<BottomInsetScope>()
+        ?.inset;
+    if (value == null) return null;
+    return value.isFinite && value > 0 ? value : 0;
   }
+
+  static double of(BuildContext context) => maybeOf(context) ?? 0;
 
   @override
   bool updateShouldNotify(BottomInsetScope oldWidget) {
     return inset != oldWidget.inset;
-  }
-}
-
-/// 竖挂浮条占掉的右侧宽度（P11：宽窗口）。
-///
-/// 只有「内容整条贴到屏幕最右边」的组件需要读它（记录卡的大号百分比、
-/// 我的页卡片尾部的按钮）：给它们留出浮条宽度，内容就不会被压在浮条下面。
-/// 普通列表不吃这个值 —— 全局加右留白会画出一条空带。
-class DockGutterScope extends InheritedWidget {
-  /// 浮条自身宽度 + 它到右边缘的间距。
-  final double right;
-
-  const DockGutterScope({super.key, required this.right, required super.child});
-
-  static double of(BuildContext context) {
-    final double value =
-        context.dependOnInheritedWidgetOfExactType<DockGutterScope>()?.right ??
-        0;
-    return value.isFinite && value > 0 ? value : 0;
-  }
-
-  @override
-  bool updateShouldNotify(DockGutterScope oldWidget) {
-    return right != oldWidget.right;
   }
 }
 

@@ -1,27 +1,55 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
-/// 外壳底部要给页面让出的空间 —— P2 方向纠正后只剩「系统手势区」。
+import 'package:m3_catvod/ui/inherited.dart';
+import 'package:m3_catvod/ui/navigation_dock.dart';
+
+/// 外壳底部要给页面让出的「系统」空间 —— 只回答系统底部安全区。
 ///
-/// 为什么不再算导航条：
-/// - Dock 与浮条都是浮在页面上的控件（性质等同 FAB），它们盖住哪一块由自身
-///   位置决定。一旦把「导航条高度 + 角落间距」加进内容的底部 inset，页面末尾
-///   就会凭空多出 40–120dp 的空白，最后一项被人为推到一个空区域上方 ——
-///   这正是本轮要取消的产品层人为避让。
-/// - 系统手势区（home 条）不同：它属于平台，内容压到上面会被系统手势抢触点，
-///   所以仍然让出，并且只让出这一条。
-///
-/// 结果：`inset == MediaQuery.padding.bottom`，与窗口形态、Dock 高度无关。
+/// 内屏（展开态）的竖向悬浮 Dock 不参与页面布局占位，也不改变页面高度；
+/// 这里保持 P2 的语义不变：`inset == MediaQuery.padding.bottom`，与窗口
+/// 形态、Dock 高度无关。
 double shellBottomInset(BuildContext context) {
   final double bottom = MediaQuery.paddingOf(context).bottom;
   return bottom.isFinite && bottom > 0 ? bottom : 0;
 }
 
+/// 外屏底部横向 Dock 的全部占位（从窗口底边到阴影上沿）。
+///
+/// 单一来源是 [NavigationDock.bottomReservedHeightOf]：Dock 本体高度 +
+/// Dock 底部边距（已含 `max(21, padding.bottom)`）+ 上方阴影。
+/// 系统手势区若比整段 Dock 更高，页面还要让出更高的一截；两者取并集，
+/// 不相加。
+double shellHorizontalDockInset(BuildContext context) {
+  final double dock = NavigationDock.bottomReservedHeightOf(context);
+  final double gesture = MediaQuery.systemGestureInsetsOf(context).bottom;
+  final double safeGesture = gesture.isFinite && gesture > 0 ? gesture : 0;
+  return math.max(dock, safeGesture);
+}
+
+/// 页面实际使用的底部占位（由 Shell 安装进 [BottomInsetScope]）。
+///
+/// - `floatingDock == true`（内屏竖向悬浮 Dock）：零 Dock 占位，只剩系统安全区；
+/// - `floatingDock == false`（外屏底部横栏 / 其他横栏）：整段 Dock 占位。
+double shellPageBottomInset(
+  BuildContext context, {
+  required bool floatingDock,
+}) {
+  return floatingDock
+      ? shellBottomInset(context)
+      : shellHorizontalDockInset(context);
+}
+
 /// 列表/滚动容器**末尾**要留的全部空白 —— E1 的唯一出口。
 ///
-/// 一次只加两块钱：页面自己的内容间隙（`contentGap`）+ 系统手势区。
-/// Dock 是浮层，**不参与**这个计算：它随滚动收缩，靠"多留一百多 dp"去躲它
-/// 只会让最后一项被推到一个空气区上方（P2 之前的老毛病）。
+/// 外壳内：直接用 Shell 安装的 [BottomInsetScope]（内屏 = 系统安全区；
+/// 外屏 = 横向 Dock 占位）；外壳外（推入的路由）：回退到系统底部安全区。
+/// 这里不再叠加系统 padding —— 外屏的 Dock 占位本身已含底部边距，
+/// 再叠一层就会重复。
 double shellTailGap(BuildContext context, {double contentGap = 0}) {
   final double gap = contentGap.isFinite && contentGap > 0 ? contentGap : 0;
-  return gap + shellBottomInset(context);
+  final double inset =
+      BottomInsetScope.maybeOf(context) ?? shellBottomInset(context);
+  return gap + inset;
 }

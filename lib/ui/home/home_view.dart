@@ -18,8 +18,6 @@ import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/home/vod_page_merge.dart';
 import 'package:m3_catvod/diag/diag_log.dart';
-import 'package:m3_catvod/ui/inherited.dart';
-import 'package:m3_catvod/ui/navigation_dock.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
 import 'package:m3_catvod/ui/null_status.dart';
 import 'package:m3_catvod/ui/home/prefetch_window.dart';
@@ -767,13 +765,9 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 浮条形态下右侧会盖住内容：标题行的 trailing（「更多」等按钮）必须让开。
-    // 让开的距离比浮条的视觉宽度再多一截——浮条的可点区域比看上去宽，
-    // 只让到边缘时按钮仍会被它吃掉点击（真机实测点不动）。
-    final double gutter = DockGutterScope.of(context);
-    final double rightPad = gutter > 0 ? gutter + 20 : 16;
+    // R3：内屏右侧 Dock 零避让，标题行尾部保持原本的页面边距。
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 18, math.max(16, rightPad), 10),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
       child: Row(
         children: [
           Expanded(
@@ -782,7 +776,7 @@ class SectionHeader extends StatelessWidget {
               style: AppTextStyle.headline.of(context, emphasized: true),
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );
@@ -1392,7 +1386,8 @@ class _NoSubscription extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.only(
-            bottom: NavigationDock.insetOf(context) + 12,
+            // R3：内屏 = 系统手势区；外屏 = Shell 安装的整段 Dock 占位。
+            bottom: shellTailGap(context) + 12,
           ),
           child: Text(
             hasSubscription ? '订阅源在「我的」里管理' : '先去「我的」→ 订阅源 添加一条',

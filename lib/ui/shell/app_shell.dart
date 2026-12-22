@@ -74,7 +74,7 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static final List<Widget> _pages = <Widget>[
     const HomeView(),
     const DiscoverView(),
@@ -89,6 +89,7 @@ class _AppShellState extends ConsumerState<AppShell>
   );
 
   StreamSubscription<dynamic>? _foldEvents;
+  Timer? _foldRefreshTimer;
 
   /// Whether the window is the unfolded inner display. Decided by the same
   /// folding signal the rest of the app uses, never by a pixel width.
@@ -109,14 +110,53 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_watchFold());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _foldRefreshTimer?.cancel();
     _foldEvents?.cancel();
     _pageEnter.dispose();
     super.dispose();
+  }
+
+  /// 交替开关内/外屏时，某些机型不会再从 fold_probe 事件流发一帧新的布局信息；
+  /// 窗口指标变化（换屏、折叠、分屏）与回到前台时补查一次当前窗口的折叠快照，
+  /// 保证 Dock 形态跟着当前窗口切换。短防抖避免折叠过程中反复 setState/闪烁。
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    _scheduleFoldRefresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _scheduleFoldRefresh();
+    }
+  }
+
+  void _scheduleFoldRefresh() {
+    _foldRefreshTimer?.cancel();
+    _foldRefreshTimer = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) {
+        unawaited(_refreshFold());
+      }
+    });
+  }
+
+  Future<void> _refreshFold() async {
+    try {
+      final snapshot = await _foldProbe.invokeMapMethod<String, Object?>(
+        'snapshot',
+      );
+      _applyFold(snapshot);
+    } catch (_) {
+      // 没有折叠探针时维持现有形态（外屏横栏）。
+    }
   }
 
   Future<void> _watchFold() async {
@@ -278,32 +318,24 @@ class _AppShellState extends ConsumerState<AppShell>
               child: ColoredBox(color: SurfaceLevel.page.colorOf(colorScheme)),
             ),
             Positioned.fill(
-              // The turned dock floats over the page, so the content keeps the
-              // full width and simply scrolls beneath it; reserving a strip on
-              // the right only painted an empty band beside the page.
-              child: Padding(
-                padding: EdgeInsets.zero,
-                child: BottomInsetScope(
-                  // P2 方向纠正：底部只让「系统手势区」这一条，导航条高度不再
-                  // 参与内容高度。Dock 浮在页面之上，页面按自身布局自然结束。
-                  inset: shellBottomInset(context),
-                  child: DockGutterScope(
-                    // 只有贴到最右边的组件读它（记录卡百分比、我的页尾部按钮）。
-                    right: floating
-                        ? NavigationDock.verticalInsetOf(context)
-                        : 0,
-                    child: FadeTransition(
-                      opacity: _pageEnter,
-                      child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.99, end: 1).animate(
-                          CurvedAnimation(
-                            parent: _pageEnter,
-                            curve: Curves.easeOutCubic,
-                          ),
-                        ),
-                        child: page,
+              // R3：内屏竖向悬浮 Dock 完全浮在页面上（不占右侧、不占底部，
+              // 页面宽度/滚动范围不变）；外屏底部横栏由 Shell 统一给整段
+              // 占位（Dock 本体 + 底边距 + 阴影），页面只消费这一份 inset。
+              child: BottomInsetScope(
+                inset: shellPageBottomInset(
+                  context,
+                  floatingDock: floating,
+                ),
+                child: FadeTransition(
+                  opacity: _pageEnter,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.99, end: 1).animate(
+                      CurvedAnimation(
+                        parent: _pageEnter,
+                        curve: Curves.easeOutCubic,
                       ),
                     ),
+                    child: page,
                   ),
                 ),
               ),

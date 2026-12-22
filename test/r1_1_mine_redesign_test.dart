@@ -11,7 +11,6 @@ import 'package:m3_catvod/providers/subscription_providers.dart';
 import 'package:m3_catvod/theme/app_theme.dart';
 import 'package:m3_catvod/theme/color_tuple.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
-import 'package:m3_catvod/ui/inherited.dart';
 import 'package:m3_catvod/ui/mine/mine_view.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
 import 'package:m3_catvod/ui/widgets/dot_matrix_progress.dart';
@@ -151,21 +150,14 @@ void main() {
   });
 
   group('MineView R1.2 布局', () {
-    Widget host(
-      ProviderContainer container, {
-      ThemeData? theme,
-      double gutter = 0,
-    }) {
-      final Widget mine = gutter > 0
-          ? DockGutterScope(right: gutter, child: const MineView())
-          : const MineView();
+    Widget host(ProviderContainer container, {ThemeData? theme}) {
       return UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
           theme: theme,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
-          home: Scaffold(body: mine),
+          home: const Scaffold(body: MineView()),
         ),
       );
     }
@@ -406,7 +398,7 @@ void main() {
       }
     });
 
-    testWidgets('竖挂浮条占位时，状态卡内容与设置行让开浮条', (tester) async {
+    testWidgets('内屏竖挂浮条零避让：状态卡内容与设置行保持原右边距', (tester) async {
       tester.view.physicalSize = const Size(640, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -419,25 +411,24 @@ void main() {
       addTearDown(container.dispose);
       await container.read(subscriptionListProvider.notifier).load();
 
-      const double gutter = 96;
-      await tester.pumpWidget(host(container, gutter: gutter));
+      await tester.pumpWidget(host(container));
       for (int i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(tester.takeException(), isNull);
 
-      // 外层 Padding 16 + 卡内 Padding 16 + 浮条 96。
-      const double cardContentRight = 640 - 16 - 16 - gutter + 0.5;
+      // R3：内屏右侧 Dock 是浮层，不参与避让。状态卡内容右边距只剩页面 16 + 卡内 16。
+      const double cardContentRight = 640 - 16 - 16 + 0.5;
       for (final String label in <String>['正常连通', '异常不可用', '尚未检测']) {
         expect(
           tester.getRect(find.text(label)).right,
           lessThanOrEqualTo(cardContentRight),
         );
       }
-      // 设置行：外层 16 + 行右内边距 12 + 浮条 96。
+      // 设置行：页面 16 + 行右内边距 12，不再叠加 Dock gutter。
       expect(
         tester.getRect(find.text('数据与同步')).right,
-        lessThanOrEqualTo(640 - 16 - 12 - gutter + 0.5),
+        lessThanOrEqualTo(640 - 16 - 12 + 0.5),
       );
 
       await tester.pumpWidget(const SizedBox.shrink());

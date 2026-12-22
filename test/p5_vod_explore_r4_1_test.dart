@@ -13,7 +13,7 @@ import 'package:m3_catvod/ui/shell/shell_inset.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// P5-VOD-EXPLORE-R4.1：Dock 约束（不参与避让）+ 站源名原样展示。
+/// P5-VOD-EXPLORE-R4.1 / P10-R3：Shell 底部占位单源（内屏零 Dock 避让）+ 站源名原样展示。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -22,11 +22,12 @@ void main() {
     ExpressiveHaptics.resetForTest();
   });
 
-  testWidgets('DockGutterScope 不影响页面尾部留白（仅系统手势区 + 内容间隙）', (tester) async {
-    double? withGutter;
-    double? withoutGutter;
+  testWidgets('shellTailGap 只读 Shell 安装的底部占位单源，不再叠加系统 padding', (tester) async {
+    double? noScope;
+    double? sameAsSystem;
+    double? outerDock;
 
-    Future<void> measure({required bool gutter, required void Function(double) capture}) async {
+    Future<void> measure({double? scope, required void Function(double) capture}) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -43,8 +44,8 @@ void main() {
                       return const SizedBox.shrink();
                     },
                   );
-                  if (gutter) {
-                    child = DockGutterScope(right: 96, child: child);
+                  if (scope != null) {
+                    child = BottomInsetScope(inset: scope, child: child);
                   }
                   return child;
                 },
@@ -55,11 +56,16 @@ void main() {
       );
     }
 
-    await measure(gutter: false, capture: (double v) => withoutGutter = v);
-    await measure(gutter: true, capture: (double v) => withGutter = v);
+    await measure(capture: (double v) => noScope = v);
+    await measure(scope: 12, capture: (double v) => sameAsSystem = v);
+    await measure(scope: 96, capture: (double v) => outerDock = v);
 
-    expect(withoutGutter, 36);
-    expect(withGutter, 36);
+    // 无 Shell scope：回退到系统底部安全区，12 + 24。
+    expect(noScope, 36);
+    // 内屏 scope 等于系统安全区：只取一次，不出现 12 + 12 + 24。
+    expect(sameAsSystem, 36);
+    // 外屏 scope = 整段 Dock 占位：替换系统 padding，96 + 24 而不是 96 + 12 + 24。
+    expect(outerDock, 120);
   });
 
   testWidgets('VodExploreHero 原样展示含尾部 ┃ 与 <…> 的站源名，按钮不因 Dock 避让缩小', (tester) async {
@@ -70,23 +76,20 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: DockGutterScope(
-            right: 96,
-            child: MediaQuery(
-              data: const MediaQueryData(
-                padding: EdgeInsets.only(top: 64),
-                size: Size(390, 844),
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: 390,
-                  child: VodExploreHero(
-                    siteName: '片单┃<修复所有>',
-                    posters: const <Vod>[],
-                    onChangeSource: () {},
-                    onSeeAll: () {},
-                  ),
+          body: MediaQuery(
+            data: const MediaQueryData(
+              padding: EdgeInsets.only(top: 64),
+              size: Size(390, 844),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: 390,
+                child: VodExploreHero(
+                  siteName: '片单┃<修复所有>',
+                  posters: const <Vod>[],
+                  onChangeSource: () {},
+                  onSeeAll: () {},
                 ),
               ),
             ),
