@@ -41,11 +41,20 @@ class ProxyDiagBridge(private val messenger: BinaryMessenger) : EventChannel.Str
             payload["ct"] = ctClass
             main.post { current.success(payload) }
         }
+        ProxyDiag.setTraceSink { evt, fields ->
+            val current = sink ?: return@setTraceSink
+            val payload = HashMap<String, Any>(fields.size + 2)
+            payload["contract"] = "proxy_trace.v1"
+            payload["evt"] = evt
+            payload.putAll(fields)
+            main.post { current.success(payload) }
+        }
     }
 
     override fun onCancel(arguments: Any?) {
         sink = null
         ProxyDiag.setSink(null)
+        ProxyDiag.setTraceSink(null)
     }
 
     companion object {

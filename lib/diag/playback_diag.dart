@@ -255,6 +255,103 @@ class PlaybackDiag {
     return record;
   }
 
+  /// P10-D：原生 `proxy_trace.v1` 事件入库。
+  ///
+  /// 原生已经通过 request_id / parent_request_id 串起一条媒体请求链，
+  /// 这里只做白名单过滤与五态归一；sid 仍按 ± 窗口近似，超出窗口记 '-'，
+  /// 不伪造会话归属（请求链本身由 request_id 串起来）。
+  DiagRecord? emitProxyTrace(
+    String wire,
+    Map<String, Object?> fields, {
+    DateTime? at,
+  }) {
+    if (!enabled) {
+      skippedWhenDisabled++;
+      return null;
+    }
+    final DiagEvent? evt = DiagEvent.fromWire(wire);
+    if (evt == null || !kDiagEventKeys.containsKey(wire)) {
+      return null;
+    }
+    final DateTime when = at ?? _clock();
+    final DateTime? last = _lastEventAt;
+    final bool matched = _sid.isNotEmpty &&
+        last != null &&
+        when.difference(last).inMilliseconds.abs() <=
+            correlationWindow.inMilliseconds;
+
+    final Map<String, Object?> payload = <String, Object?>{};
+    fields.forEach((String key, Object? value) {
+      if (key == 'evt' || key == 'contract' || value == null) {
+        return;
+      }
+      final String normalizedKey = switch (key) {
+        'host' => 'host_domain',
+        'ct' => 'ct_class',
+        _ => key,
+      };
+      Object? normalized = value;
+      if (value is String) {
+        final String text = value.trim();
+        if (text == 'true') {
+          normalized = true;
+        } else if (text == 'false') {
+          normalized = false;
+        } else {
+          final int? number = int.tryParse(text);
+          normalized = number ?? value;
+        }
+      }
+      if (normalizedKey == 'outcome') {
+        return; // outcome 是公共列，由下面统一归一。
+      }
+      payload[normalizedKey] = normalized;
+    });
+
+    final String rawOutcome =
+        '${fields['outcome'] ?? ''}'.trim().toLowerCase();
+    final DiagOutcome outcome;
+    switch (rawOutcome) {
+      case 'success':
+        outcome = DiagOutcome.success;
+        break;
+      case 'failed':
+      case 'blocked':
+        outcome = DiagOutcome.failed;
+        break;
+      case 'not_applicable':
+        outcome = DiagOutcome.notApplicable;
+        break;
+      case 'not_tested':
+        outcome = DiagOutcome.notTested;
+        break;
+      default:
+        outcome = DiagOutcome.unobserved;
+    }
+
+    final DiagRecord record = DiagRecord(
+      evt: evt,
+      sid: matched ? _sid : '-',
+      ep: _ep,
+      stage: DiagStage.proxy,
+      outcome: outcome,
+      ts: when,
+      site: _site,
+      flag: _flag,
+      app: appVersion,
+      cfg: configVersion,
+      payload: payload,
+    );
+    droppedKeys += record.droppedKeys;
+    final Map<String, Object?> json = record.toJson();
+    _recent.add(json);
+    if (_recent.length > maxMemory) {
+      _recent.removeRange(0, _recent.length - maxMemory);
+    }
+    unawaited(store.append(jsonEncode(json)));
+    return record;
+  }
+
   /// 代理事件（B1 无 sid）：按 `host_domain + ±[correlationWindow]` 近似归并。
   ///
   /// 返回的每条都带上 `corr=time`，调用方必须把它当**近似**关联，

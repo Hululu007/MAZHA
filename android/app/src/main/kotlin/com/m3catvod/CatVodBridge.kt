@@ -131,21 +131,75 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 )
             }
 
+            // P10-D：唯一可信的代理决策入口（含 SSRF 校验）。
+            // DNS/安全解析放到私有线程池，避免任何主机名解析占住主线程。
+            "proxyDecision" -> runAsync(result) {
+                try {
+                    val target = requireArg(call, "url")
+                    val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
+                    val kind = call.argument<String>("kind") ?: ""
+                    val forceProxy = call.argument<Boolean>("force_proxy") ?: false
+                    val decision = com.m3catvod.proxy.ProxyDecisionEngine.decide(
+                        com.m3catvod.proxy.ProxyRuntime.get(),
+                        target, headers, kind, forceProxy,
+                    )
+                    // 决策引擎内部已生成 request_id 并发出 proxy_decision trace。
+                    decision.toMap()
+                } catch (error: Throwable) {
+                    var failedRequestId = ""
+                    try {
+                        failedRequestId = com.m3catvod.proxy.ProxyDiag.beginRequest(null)
+                        val f = com.m3catvod.proxy.ProxyDiag.fields()
+                        f["action"] = com.m3catvod.proxy.ProxyDecisionEngine.BLOCKED_BY_SECURITY
+                        f["reason"] = "security_check_failed"
+                        f["decision_reason"] = "security_check_failed"
+                        f["kind"] = ""
+                        f["host_domain"] = "-"
+                        f["fallback_allowed"] = "false"
+                        f["outcome"] = "failed"
+                        com.m3catvod.proxy.ProxyDiag.trace("proxy_decision", f)
+                    } catch (_: Throwable) {
+                    } finally {
+                        com.m3catvod.proxy.ProxyDiag.endRequest()
+                    }
+                    mapOf(
+                        "action" to com.m3catvod.proxy.ProxyDecisionEngine.BLOCKED_BY_SECURITY,
+                        "reason" to "security_check_failed",
+                        "kind" to "",
+                        "fallback_allowed" to false,
+                        "host" to "",
+                        "request_id" to failedRequestId,
+                    )
+                }
+            }
+
             // C1：把一个需要请求头的媒体地址换成 127.0.0.1 代理地址。
             // 代理没起/能力没注册时返回 null，调用方退回直连并记录原因。
-            "proxyMediaUrl" -> {
+            "proxyMediaUrl" -> runAsync(result) {
                 val target = requireArg(call, "url")
                 val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
                 val kind = call.argument<String>("kind")?.lowercase() ?: ""
+                val parentRequestId = call.argument<String>("parent_request_id") ?: ""
                 val runtime = com.m3catvod.proxy.ProxyRuntime.get()
                 val proxied = if (runtime.isReady()) {
                     try {
-                        if (kind == "hls") {
-                            // HLS 必须走清单重写入口：直接返回上游原始 m3u8 会让
-                            // Media3 把相对分片地址解析到本地代理根路径（400）。
-                            com.m3catvod.proxy.ProxyUrls.manifestUrl(runtime, target, headers)
-                        } else {
-                            com.m3catvod.proxy.ProxyUrls.mediaUrl(runtime, target, headers)
+                        when (kind) {
+                            "hls" -> {
+                                // HLS 必须走清单重写入口：直接返回上游原始 m3u8 会让
+                                // Media3 把相对分片地址解析到本地代理根路径（400）。
+                                com.m3catvod.proxy.ProxyUrls.manifestUrl(
+                                    runtime, target, headers, parentRequestId,
+                                )
+                            }
+                            "dash" -> {
+                                // DASH MPD 走与 HLS 同级的清单改写入口。
+                                com.m3catvod.proxy.ProxyUrls.dashManifestUrl(
+                                    runtime, target, headers, parentRequestId,
+                                )
+                            }
+                            else -> com.m3catvod.proxy.ProxyUrls.mediaUrl(
+                                runtime, target, headers, parentRequestId,
+                            )
                         }
                     } catch (error: Throwable) {
                         android.util.Log.w(
@@ -157,7 +211,7 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 } else {
                     null
                 }
-                result.success(proxied)
+                proxied
             }
 
             "dispose" -> runAsync(result) {

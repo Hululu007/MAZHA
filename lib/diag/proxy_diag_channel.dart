@@ -44,6 +44,19 @@ class ProxyDiagChannel {
     }
     received++;
     final String name = '${raw['evt'] ?? ''}';
+    if (raw['contract'] == 'proxy_trace.v1') {
+      final Map<String, Object?> fields = <String, Object?>{};
+      raw.forEach((Object? k, Object? v) {
+        if (k is String && v != null) {
+          fields[k] = v;
+        }
+      });
+      fields.remove('contract');
+      fields.remove('evt');
+      // P10-D：proxy_trace.v1 名称就是 DiagEvent.wire；未知事件不落盘。
+      PlaybackDiag.instance.emitProxyTrace(name, fields);
+      return;
+    }
     final DiagEvent evt;
     if (name == 'master') {
       evt = DiagEvent.hlsMasterReceived;

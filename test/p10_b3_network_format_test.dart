@@ -18,14 +18,37 @@ import 'package:m3_catvod/catvod/playback_recovery.dart';
 import 'package:m3_catvod/ui/player/controller/player_facade.dart';
 
 class _FakeApi extends CatVodApi {
-  _FakeApi({this.playerJson = '{}', this.proxied, this.proxyThrows = false});
+  _FakeApi({
+    this.playerJson = '{}',
+    this.proxied,
+    this.proxyThrows = false,
+    this.decision,
+    this.decisionThrows = false,
+  });
 
   String playerJson;
   String? proxied;
   bool proxyThrows;
+  ProxyDecision? decision;
+  bool decisionThrows;
   final List<String> proxyUrls = <String>[];
   final List<Map<String, String>> proxyHeaders = <Map<String, String>>[];
   final List<String?> proxyKinds = <String?>[];
+  final List<String?> decisionKinds = <String?>[];
+
+  @override
+  Future<ProxyDecision?> proxyDecision(
+    String url, {
+    Map<String, String> headers = const <String, String>{},
+    String kind = '',
+    bool forceProxy = false,
+  }) async {
+    decisionKinds.add(kind);
+    if (decisionThrows) {
+      throw StateError('decision down');
+    }
+    return decision;
+  }
 
   @override
   Future<String> player({
@@ -267,6 +290,13 @@ void main() {
     test('直链 HLS：代理成功 → URL 换成代理地址且 proxyActive', () async {
       final _FakeApi api = _FakeApi(
         proxied: 'http://127.0.0.1:9978/proxy?do=m3u8&u=x',
+        decision: const ProxyDecision(
+          action: ProxyDecision.required,
+          reason: 'hls-rewrite',
+          kind: 'hls',
+          fallbackAllowed: false,
+          host: 'cdn.example',
+        ),
       );
       final CatVodRepository repo = CatVodRepository(
         api: api,
@@ -284,9 +314,19 @@ void main() {
       expect(content.transport?.url, content.url);
     });
 
-    test('直链 HLS：代理失败/抛异常 → 保留直链并标注降级', () async {
+    test('直链 HLS：决策允许降级且代理失败/抛异常 → 保留直链并标注降级', () async {
       for (final bool throws in <bool>[false, true]) {
-        final _FakeApi api = _FakeApi(proxied: null, proxyThrows: throws);
+        final _FakeApi api = _FakeApi(
+          proxied: null,
+          proxyThrows: throws,
+          decision: const ProxyDecision(
+            action: ProxyDecision.unavailable,
+            reason: 'proxy_not_ready',
+            kind: 'hls',
+            fallbackAllowed: true,
+            host: 'cdn.example',
+          ),
+        );
         final CatVodRepository repo = CatVodRepository(
           api: api,
           routeMode: RouteMode.off,
@@ -301,7 +341,7 @@ void main() {
         expect(content.url, origin);
         expect(content.transport?.needsProxy, isTrue);
         expect(content.transport?.proxyActive, isFalse);
-        expect(content.transport?.proxyFallbackReason, 'proxy-unavailable');
+        expect(content.transport?.proxyFallbackReason, 'proxy_not_ready');
         expect(content.transport?.summary().contains('proxy=degraded'), isTrue);
       }
     });
@@ -319,6 +359,13 @@ void main() {
       expect(direct.transport?.proxyActive, isFalse);
 
       api.proxied = 'http://127.0.0.1:9978/proxy?do=segment&u=y';
+      api.decision = const ProxyDecision(
+        action: ProxyDecision.preferred,
+        reason: 'direct-low-speed',
+        kind: 'directfile',
+        fallbackAllowed: true,
+        host: 'cdn.example',
+      );
       final forced = await repo.player(
         siteKey: 'demo',
         flag: 'f',
@@ -326,16 +373,23 @@ void main() {
         forceProxy: true,
       );
       expect(api.proxyUrls, <String>[origin]);
-      expect(api.proxyKinds, <String?>['directFile']);
+      expect(api.proxyKinds, <String?>['directfile']);
       expect(forced.url, api.proxied);
       expect(forced.transport?.needsProxy, isTrue);
       expect(forced.transport?.proxyReason, 'direct-low-speed');
       expect(forced.transport?.proxyActive, isTrue);
     });
 
-    test('直链 DASH：本地代理无清单重写能力，保留直链并标注降级', () async {
+    test('直链 DASH：经本地代理重写 → URL 换成 do=mpd 且 proxyActive', () async {
       final _FakeApi api = _FakeApi(
-        proxied: 'http://127.0.0.1:9978/proxy?do=segment&u=mpd',
+        proxied: 'http://127.0.0.1:9978/proxy?do=mpd&u=mpd',
+        decision: const ProxyDecision(
+          action: ProxyDecision.required,
+          reason: 'dash-rewrite',
+          kind: 'dash',
+          fallbackAllowed: false,
+          host: 'cdn.example',
+        ),
       );
       final CatVodRepository repo = CatVodRepository(
         api: api,
@@ -348,14 +402,126 @@ void main() {
         id: origin,
         forceProxy: true,
       );
-      expect(api.proxyUrls, isEmpty);
-      expect(content.url, origin);
+      expect(api.proxyUrls, <String>[origin]);
+      expect(api.proxyKinds, <String?>['dash']);
+      expect(content.url, 'http://127.0.0.1:9978/proxy?do=mpd&u=mpd');
       expect(content.transport?.kind, MediaKind.dash);
       expect(content.transport?.needsProxy, isTrue);
-      expect(content.transport?.proxyActive, isFalse);
+      expect(content.transport?.proxyActive, isTrue);
+      expect(content.transport?.proxyFallbackReason, '');
+    });
+
+    test('安全阻断：HLS 目标被拒绝时不直连、不探测、不请求代理地址', () async {
+      final _FakeApi api = _FakeApi(
+        proxied: 'http://127.0.0.1:9978/proxy?do=m3u8&u=x',
+        decision: const ProxyDecision(
+          action: ProxyDecision.blocked,
+          reason: 'blocked_address',
+          kind: 'hls',
+          fallbackAllowed: false,
+          host: '127.0.0.1',
+        ),
+      );
+      final CatVodRepository repo = CatVodRepository(
+        api: api,
+        routeMode: RouteMode.off,
+      );
+      await expectLater(
+        repo.player(
+          siteKey: 'demo',
+          flag: 'f',
+          id: 'http://127.0.0.1/private.m3u8',
+        ),
+        throwsA(isA<SourcePlayException>()),
+      );
+      expect(api.proxyUrls, isEmpty);
+      expect(api.decisionKinds, isNotEmpty);
+    });
+
+    test('需要代理但决策不可降级 → 失败而不是静默直连', () async {
+      final _FakeApi api = _FakeApi(
+        decision: const ProxyDecision(
+          action: ProxyDecision.unavailable,
+          reason: 'proxy_not_ready',
+          kind: 'dash',
+          fallbackAllowed: false,
+          host: 'cdn.example',
+        ),
+      );
+      final CatVodRepository repo = CatVodRepository(
+        api: api,
+        routeMode: RouteMode.off,
+      );
+      await expectLater(
+        repo.player(
+          siteKey: 'demo',
+          flag: 'f',
+          id: 'https://cdn.example/v/manifest.mpd',
+        ),
+        throwsA(isA<SourcePlayException>()),
+      );
+      expect(api.proxyUrls, isEmpty);
+    });
+
+    test('非 Android 环境下需要代理的地址按 fail-closed 处理', () async {
+      final _FakeApi api = _FakeApi();
+      final CatVodRepository repo = CatVodRepository(
+        api: api,
+        routeMode: RouteMode.off,
+      );
+      await expectLater(
+        repo.player(
+          siteKey: 'demo',
+          flag: 'f',
+          id: 'https://cdn.example/live.m3u8',
+        ),
+        throwsA(isA<SourcePlayException>()),
+      );
+      expect(api.proxyUrls, isEmpty);
+    });
+
+    test('CatVodApi.proxyDecision 透传 url/headers/kind/forceProxy 并解析结果', () async {
+      const MethodChannel channel = MethodChannel('com.m3catvod/catvod');
+      final List<MethodCall> calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            calls.add(call);
+            return <String, Object?>{
+              'action': 'BLOCKED_BY_SECURITY',
+              'reason': 'blocked_address',
+              'kind': 'hls',
+              'fallback_allowed': false,
+              'host': '127.0.0.1',
+              'request_id': 'px-7',
+            };
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+      final ProxyDecision? result = await CatVodApi(channel: channel)
+          .proxyDecision(
+            'http://127.0.0.1/private.m3u8',
+            headers: const <String, String>{'Referer': 'https://site.example/'},
+            kind: 'hls',
+            forceProxy: true,
+          );
+      expect(result?.isBlocked, isTrue);
+      expect(result?.action, ProxyDecision.blocked);
+      expect(result?.reason, 'blocked_address');
+      expect(result?.kind, 'hls');
+      expect(result?.fallbackAllowed, isFalse);
+      expect(result?.host, '127.0.0.1');
+      expect(result?.requestId, 'px-7');
+      expect(calls.single.method, 'proxyDecision');
+      final Map<Object?, Object?> args =
+          calls.single.arguments as Map<Object?, Object?>;
+      expect(args['url'], 'http://127.0.0.1/private.m3u8');
+      expect(args['kind'], 'hls');
+      expect(args['force_proxy'], isTrue);
       expect(
-        content.transport?.proxyFallbackReason,
-        'dash-proxy-unsupported',
+        (args['headers'] as Map<Object?, Object?>)['Referer'],
+        'https://site.example/',
       );
     });
 
@@ -382,6 +548,34 @@ void main() {
           calls.single.arguments as Map<Object?, Object?>;
       expect(args['kind'], 'hls');
       expect(args['url'], 'https://cdn.example/live.m3u8');
+    });
+
+    test('CatVodApi.proxyMediaUrlForDecision 把决策 request_id 作为父请求透传', () async {
+      const MethodChannel channel = MethodChannel('com.m3catvod/catvod');
+      final List<MethodCall> calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            calls.add(call);
+            return 'http://127.0.0.1:9978/proxy?do=mpd&url=x&pr=px-7';
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+      final String? result = await CatVodApi(channel: channel)
+          .proxyMediaUrlForDecision(
+            'https://cdn.example/manifest.mpd',
+            headers: const <String, String>{'Referer': 'https://site.example/'},
+            kind: 'dash',
+            parentRequestId: 'px-7',
+          );
+      expect(result, 'http://127.0.0.1:9978/proxy?do=mpd&url=x&pr=px-7');
+      expect(calls.single.method, 'proxyMediaUrl');
+      final Map<Object?, Object?> args =
+          calls.single.arguments as Map<Object?, Object?>;
+      expect(args['kind'], 'dash');
+      expect(args['url'], 'https://cdn.example/manifest.mpd');
+      expect(args['parent_request_id'], 'px-7');
     });
 
     test('内核媒体地址：探测到的 403 与 HTML 类型写进 transport', () async {

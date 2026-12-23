@@ -166,10 +166,39 @@ class CatVodApi {
     }
   }
 
-  /// C1：把需要请求头的媒体地址换成 `127.0.0.1` 代理地址。
+  /// P10-D：统一代理决策（SSRF 校验 + 能力检查都在原生侧完成）。
+  Future<ProxyDecision?> proxyDecision(
+    String url, {
+    Map<String, String> headers = const <String, String>{},
+    String kind = '',
+    bool forceProxy = false,
+  }) async {
+    try {
+      final Map<String, Object?>? raw = await _channel
+          .invokeMapMethod<String, Object?>('proxyDecision', {
+            'url': url,
+            'headers': headers,
+            'kind': kind,
+            'force_proxy': forceProxy,
+          });
+      if (raw == null) return null;
+      return ProxyDecision(
+        action: (raw['action'] as String?) ?? 'BLOCKED_BY_SECURITY',
+        reason: (raw['reason'] as String?) ?? 'missing_decision',
+        kind: (raw['kind'] as String?) ?? '',
+        fallbackAllowed: raw['fallback_allowed'] == true,
+        host: (raw['host'] as String?) ?? '',
+        requestId: (raw['request_id'] as String?) ?? '',
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// 把需要请求头/清单改写的媒体地址换成 `127.0.0.1` 代理地址。
   ///
-  /// 代理没起来 / 能力未注册 / 通道不可用时返回 null —— 调用方必须退回直连，
-  /// 不能因为代理不可用就让播放失败。
+  /// 代理没起来 / 能力未注册 / 通道不可用时返回 null；是否允许退回直连由
+  /// [proxyDecision] 的 `fallbackAllowed` 决定，安全阻断场景不得直连。
   Future<String?> proxyMediaUrl(
     String url, {
     Map<String, String> headers = const <String, String>{},
@@ -180,6 +209,29 @@ class CatVodApi {
         'url': url,
         'headers': headers,
         'kind': ?kind,
+      });
+    } on Object {
+      return null;
+    }
+  }
+
+  /// 与 [proxyMediaUrl] 相同，但把统一决策的 request_id 作为首跳 `pr` 传给原生代理，
+  /// 让决策、清单、分片与重定向共享同一条可观测链路。
+  Future<String?> proxyMediaUrlForDecision(
+    String url, {
+    Map<String, String> headers = const <String, String>{},
+    String? kind,
+    String parentRequestId = '',
+  }) async {
+    if (parentRequestId.isEmpty) {
+      return proxyMediaUrl(url, headers: headers, kind: kind);
+    }
+    try {
+      return await _channel.invokeMethod<String>('proxyMediaUrl', {
+        'url': url,
+        'headers': headers,
+        'kind': ?kind,
+        'parent_request_id': parentRequestId,
       });
     } on Object {
       return null;
@@ -209,11 +261,43 @@ class ProxyStatus {
 
   bool get hasSegment => caps.contains('segment_proxy');
   bool get hasHls => caps.contains('hls_proxy');
+  bool get hasDash => caps.contains('dash_proxy');
 
   String summary() =>
       'ready=$ready port=$port caps=${caps.join('|')} '
       'streams=$streams conns=$connections'
       '${reason.isEmpty ? '' : ' reason=$reason'}';
+}
+
+/// 统一代理决策结果（P10-D）。
+class ProxyDecision {
+  const ProxyDecision({
+    required this.action,
+    required this.reason,
+    required this.kind,
+    required this.fallbackAllowed,
+    required this.host,
+    this.requestId = '',
+  });
+
+  static const direct = 'DIRECT';
+  static const required = 'PROXY_REQUIRED';
+  static const preferred = 'PROXY_PREFERRED';
+  static const unavailable = 'PROXY_UNAVAILABLE';
+  static const blocked = 'BLOCKED_BY_SECURITY';
+
+  final String action;
+  final String reason;
+  final String kind;
+  final bool fallbackAllowed;
+  final String host;
+  final String requestId;
+
+  bool get isBlocked => action == blocked;
+  bool get isProxyRequired => action == required;
+  bool get isProxyPreferred => action == preferred;
+  bool get isUnavailable => action == unavailable;
+  bool get isDirect => action == direct;
 }
 
 /// 内核返回的 JSON 偶尔带 BOM 或前后空白，统一在这里清一遍。

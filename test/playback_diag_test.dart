@@ -47,12 +47,12 @@ void main() {
     );
   }
 
-  // 1. 13 类事件的字段完整性
-  test('T01 13 类事件都存在且字段集合等于白名单', () {
-    expect(DiagEvent.values.length, 13);
+  // 1. 28 类事件的字段完整性（原 13 类 + P10-D 新增 15 类）
+  test('T01 28 类事件都存在且字段集合等于白名单', () {
+    expect(DiagEvent.values.length, 28);
     final Set<String> wires =
         DiagEvent.values.map((DiagEvent e) => e.wire).toSet();
-    expect(wires.length, 13);
+    expect(wires.length, 28);
     expect(
       wires,
       containsAll(<String>[
@@ -69,6 +69,21 @@ void main() {
         'player_initialized',
         'playback_error',
         'playback_released',
+        'proxy_decision',
+        'proxy_security_check',
+        'manifest_request',
+        'manifest_response',
+        'manifest_rewrite',
+        'variant_request',
+        'segment_request',
+        'segment_response',
+        'redirect_received',
+        'redirect_rejected',
+        'range_request',
+        'range_response',
+        'cookie_scope_check',
+        'proxy_fallback',
+        'media_pipeline_error',
       ]),
     );
 
@@ -667,6 +682,103 @@ void main() {
       (Map<String, dynamic> r) => r['sid'] == sid2,
     );
     expect(newSessionIndex, greaterThan(releaseIndex));
+  });
+
+  test('T23 proxy_trace.v1 白名单过滤、五态归一并按 request_id 串联', () async {
+    final PlaybackDiag diag = buildDiag(name: 'trace_chain');
+    PlaybackDiag.instance = diag;
+    addTearDown(() => PlaybackDiag.instance = PlaybackDiag());
+    final String sid = diag.startSession(site: '视界', flag: 'FF有广');
+    diag.emit(DiagEvent.playerInitialized, at: DateTime.now());
+
+    final int before = ProxyDiagChannel.received;
+    ProxyDiagChannel.handle(<String, Object?>{
+      'contract': 'proxy_trace.v1',
+      'evt': 'proxy_decision',
+      'action': 'PROXY_REQUIRED',
+      'kind': 'hls',
+      'reason': 'hls-rewrite',
+      'fallback_allowed': 'false',
+      'host': 'cdn.example',
+      'outcome': 'success',
+      'request_id': 'px-1',
+      'parent_request_id': '-',
+      // 原生或历史调用误传的敏感键必须在入库前丢弃。
+      'url': 'https://cdn.example/live.m3u8?token=SECRET',
+      'token': 'SECRET',
+    });
+    ProxyDiagChannel.handle(<String, Object?>{
+      'contract': 'proxy_trace.v1',
+      'evt': 'manifest_request',
+      'host': 'cdn.example',
+      'outcome': 'unobserved',
+      'request_id': 'px-2',
+      'parent_request_id': 'px-1',
+    });
+    ProxyDiagChannel.handle(<String, Object?>{
+      'contract': 'proxy_trace.v1',
+      'evt': 'media_pipeline_error',
+      'host': 'cdn.example',
+      'status': '502',
+      'outcome': 'failed',
+      'error_category': 'transport',
+      'reason': 'timeout',
+      'request_id': 'px-3',
+      'parent_request_id': 'px-2',
+    });
+    ProxyDiagChannel.handle(<String, Object?>{
+      'contract': 'proxy_trace.v1',
+      'evt': 'proxy_security_check',
+      'host': 'evil.example',
+      'blocked': 'true',
+      'reason': 'blocked_address',
+      'outcome': 'blocked',
+      'request_id': 'px-4',
+      'parent_request_id': 'px-1',
+    });
+    ProxyDiagChannel.handle(<String, Object?>{
+      'contract': 'proxy_trace.v1',
+      'evt': 'unknown_trace_event',
+      'host': 'cdn.example',
+    });
+    await diag.flush();
+
+    expect(ProxyDiagChannel.received, before + 5);
+    final List<Map<String, dynamic>> rows = _jsonRows(pathOf('trace_chain'))
+        .where((Map<String, dynamic> r) => r['stage'] == 'proxy')
+        .toList();
+    expect(rows.length, 4, reason: '未知事件不得落盘');
+    final Map<String, dynamic> decision = rows[0];
+    expect(decision['evt'], 'proxy_decision');
+    expect(decision['stage'], 'proxy');
+    expect(decision['sid'], sid);
+    expect(decision['outcome'], 'success');
+    expect(decision['action'], 'PROXY_REQUIRED');
+    expect(decision['fallback_allowed'], isFalse);
+    expect(decision['host_domain'], 'cdn.example');
+    expect(decision['request_id'], 'px-1');
+    expect(decision['parent_request_id'], '-');
+
+    expect(rows[1]['evt'], 'manifest_request');
+    expect(rows[1]['outcome'], 'unobserved');
+    expect(rows[1]['request_id'], 'px-2');
+    expect(rows[1]['parent_request_id'], 'px-1');
+
+    expect(rows[2]['evt'], 'media_pipeline_error');
+    expect(rows[2]['status'], 502);
+    expect(rows[2]['outcome'], 'failed');
+    expect(rows[2]['error_category'], 'transport');
+    expect(rows[2]['reason'], 'timeout');
+
+    expect(rows[3]['evt'], 'proxy_security_check');
+    expect(rows[3]['blocked'], isTrue);
+    expect(rows[3]['outcome'], 'failed');
+
+    final String raw = _read(pathOf('trace_chain'));
+    expect(raw.contains('SECRET'), isFalse);
+    expect(raw.contains('://'), isFalse);
+    expect(raw.contains('"url"'), isFalse);
+    expect(raw.contains('"token"'), isFalse);
   });
 }
 

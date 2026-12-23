@@ -1066,7 +1066,18 @@ class CatVodRepository {
     // 先于网盘判定 —— 蜘蛛可能直接返回一条网盘分享链接，但那是它自己算好的。
     final TvBoxSite? jsSite = _jsSiteOrNull(siteKey);
     if (jsSite != null) {
-      return _playerWithJsSite(jsSite, flag, id, effectiveVipFlags);
+      final PlayerContent content = await _playerWithJsSite(
+        jsSite,
+        flag,
+        id,
+        effectiveVipFlags,
+      );
+      return _finalizeJsPlayback(
+        content,
+        siteKey: jsSite.key,
+        flag: flag,
+        forceProxy: forceProxy,
+      );
     }
     // E-W1：先认网盘，再决定用哪个解析器。
     // 顺序很关键 —— 分享链接（`https://pan.baidu.com/s/…`、
@@ -1193,15 +1204,44 @@ class CatVodRepository {
   /// 收口：探测一次（只为分类与记录，不作为拦截依据）→ 生成传输计划 →
   /// 需要代理时换成本地代理地址。
   ///
-  /// 约定：**代理不可用不等于播放失败**。拿不到代理地址就退回直连，并把降级原因
-  /// 写进计划与日志（`SOURCE_03_C proxy.fallback`），由 C2 的错误分类决定后续动作。
+  /// 安全边界：原生决策为 `BLOCKED_BY_SECURITY` 时立即停止，绝不退回直连。
+  /// 只有当决策显式允许 `fallbackAllowed`（例如代理暂不可用）时才可记录
+  /// `SOURCE_03_C proxy.fallback` 并直连降级；否则按不可播放处理。
   Future<PlayerContent> _finalizePlayback(
     PlayerContent content,
     String url, {
     bool forceProxy = false,
     required MediaRefreshSource refresh,
   }) async {
-    final _MediaProbe probe = await _probeMedia(url);
+    final MediaTransportPlan prePlan = MediaPlanBuilder.build(
+      url: url,
+      headers: content.header,
+      refresh: refresh,
+      forceProxy: forceProxy,
+    );
+    if (url.trim().isEmpty) {
+      // 空地址没有可校验/可代理的目标，保留旧行为交给上层给出播放失败提示。
+      sourceLog('SOURCE_03_C media.plan ${prePlan.summary()}');
+      return content.withTransport(prePlan);
+    }
+    // P10-D：在任何直连探测之前先走统一决策（含 SSRF 校验）。
+    final ProxyDecision? preDecision = await _api.proxyDecision(
+      url,
+      headers: content.header,
+      kind: prePlan.kind.name,
+      forceProxy: forceProxy,
+    );
+    _logProxyDecision(preDecision, prePlan, url);
+    if (preDecision != null && preDecision.isBlocked) {
+      throw SourcePlayException(
+        '媒体地址未通过安全校验（${preDecision.reason}），已停止加载。',
+      );
+    }
+    // 需要代理的地址（header/HLS/DASH/forceProxy）不做 Dart 直连探测，
+    // 避免绕过代理层的 SSRF 检查；探测只服务于无头直链的格式判定。
+    final _MediaProbe probe = prePlan.needsProxy
+        ? const _MediaProbe()
+        : await _probeMedia(url);
     final MediaTransportPlan plan =
         MediaPlanBuilder.build(
           url: url,
@@ -1216,59 +1256,133 @@ class CatVodRepository {
           probeStatusCode: probe.reached ? probe.statusCode : null,
         );
     sourceLog('SOURCE_03_C media.plan ${plan.summary()}');
-    return _attachProxy(content, url, plan);
+    final ProxyDecision? decision =
+        preDecision != null &&
+            preDecision.kind.toLowerCase() == plan.kind.name.toLowerCase()
+        ? preDecision
+        : null;
+    return _attachProxy(content, url, plan, decision: decision);
   }
 
-  /// 需要代理时的唯一出口：成功换成本地代理 URL；失败保留直连并标注降级原因。
+  /// 需要代理时的唯一出口：成功换成本地代理 URL；仅在安全决策允许时标注降级。
   ///
-  /// 计划与实际传输保持一致：失败时 transport.needsProxy 仍为 true（确实需要），
+  /// 计划与实际传输保持一致：降级时 transport.needsProxy 仍为 true（确实需要），
   /// 但 `proxyActive == false` 且 `proxyFallbackReason == 'proxy-unavailable'`。
   Future<PlayerContent> _attachProxy(
     PlayerContent content,
     String url,
-    MediaTransportPlan plan,
-  ) async {
-    if (!plan.needsProxy) {
-      return content.withTransport(plan);
+    MediaTransportPlan plan, {
+    ProxyDecision? decision,
+  }) async {
+    final String host = Uri.tryParse(url)?.host ?? '-';
+    final ProxyDecision effective =
+        decision ??
+        await _api.proxyDecision(
+          url,
+          headers: content.header,
+          kind: plan.kind.name,
+          forceProxy: plan.proxyReason == 'direct-low-speed',
+        ) ??
+        _localProxyDecision(plan);
+    _logProxyDecision(effective, plan, url);
+    if (effective.isBlocked) {
+      // 安全阻断：绝不走直连降级。
+      throw SourcePlayException('媒体地址未通过安全校验（${effective.reason}），已停止加载。');
     }
-    if (plan.kind == MediaKind.dash) {
-      final MediaTransportPlan degraded = plan.withProxyUnavailable(
-        'dash-proxy-unsupported',
-      );
+    if (effective.isDirect) {
+      if (!plan.needsProxy) {
+        return content.withTransport(plan);
+      }
+      // 原生决策为 DIRECT 但本地计划仍认为需要代理时，以本地计划继续评估，
+      // 避免出现“计划 needsProxy=true、实际 URL=直链且无说明”的不一致。
       sourceLog(
-        'SOURCE_03_C proxy.fallback why=${plan.proxyReason} '
-        'reason=${degraded.proxyFallbackReason} '
-        'host=${Uri.tryParse(url)?.host ?? '-'}',
+        'SOURCE_03_C proxy.decision.mismatch action=${effective.action} '
+        'plan=${plan.summary()}',
       );
-      return content.withTransport(degraded);
+    }
+    if (effective.isUnavailable && !effective.fallbackAllowed) {
+      throw SourcePlayException('代理暂不可用（${effective.reason}），当前线路要求代理加载。');
+    }
+    if (!plan.needsProxy && (effective.isProxyRequired || effective.isProxyPreferred)) {
+      // 原生侧按 kind/headers 判定需要代理（例如扩展名缺失但 URL 查询提示格式）。
+      // 用同一份 builder 生成“需要代理”的计划，保持两条记录一致。
+      sourceLog(
+        'SOURCE_03_C proxy.decision.elevate action=${effective.action} '
+        'reason=${effective.reason} kind=${effective.kind}',
+      );
     }
     String? proxied;
     try {
-      proxied = await _api.proxyMediaUrl(
+      proxied = await _api.proxyMediaUrlForDecision(
         url,
         headers: content.header,
-        kind: plan.kind.name,
+        kind: effective.kind.isNotEmpty ? effective.kind : plan.kind.name,
+        parentRequestId: effective.requestId,
       );
     } catch (_) {
       proxied = null;
     }
-    final String host = Uri.tryParse(url)?.host ?? '-';
     if (proxied == null || proxied.isEmpty) {
       final MediaTransportPlan degraded = plan.withProxyUnavailable(
-        'proxy-unavailable',
+        effective.reason.isEmpty ? 'proxy-unavailable' : effective.reason,
       );
       sourceLog(
         'SOURCE_03_C proxy.fallback why=${plan.proxyReason} '
-        'reason=${degraded.proxyFallbackReason} host=$host',
+        'reason=${degraded.proxyFallbackReason} host=$host '
+        'fallback_allowed=${effective.fallbackAllowed}',
       );
+      if (!effective.fallbackAllowed) {
+        throw SourcePlayException('代理暂不可用（${effective.reason}），已停止加载。');
+      }
       return content.withTransport(degraded);
     }
     sourceLog(
       'SOURCE_03_C proxy.on why=${plan.proxyReason} '
-      'host=$host '
-      'via=${Uri.tryParse(proxied)?.host ?? '-'}',
+      'host=$host via=${Uri.tryParse(proxied)?.host ?? '-'} '
+      'decision=${effective.action}',
     );
     return content.withTransport(plan).withProxiedUrl(proxied);
+  }
+
+  ProxyDecision _localProxyDecision(MediaTransportPlan plan) {
+    if (!plan.needsProxy) {
+      return ProxyDecision(
+        action: ProxyDecision.direct,
+        reason: 'direct',
+        kind: plan.kind.name,
+        fallbackAllowed: true,
+        host: '',
+      );
+    }
+    // 原生决策通道不可用时不能判断目标地址是否安全，也不确定代理能力：
+    // 对“确实需要代理”的地址按 fail-closed 处理，禁止静默直连。
+    return ProxyDecision(
+      action: ProxyDecision.unavailable,
+      reason: 'proxy_decision_unavailable',
+      kind: plan.kind.name,
+      fallbackAllowed: false,
+      host: '',
+    );
+  }
+
+  void _logProxyDecision(
+    ProxyDecision? decision,
+    MediaTransportPlan plan,
+    String url,
+  ) {
+    if (decision == null) {
+      sourceLog(
+        'SOURCE_03_C proxy.decision unavailable kind=${plan.kind.name} '
+        'host=${Uri.tryParse(url)?.host ?? '-'}',
+      );
+      return;
+    }
+    sourceLog(
+      'SOURCE_03_C proxy.decision action=${decision.action} '
+      'reason=${decision.reason} kind=${decision.kind} '
+      'host=${Uri.tryParse(url)?.host ?? '-'} '
+      'fallback=${decision.fallbackAllowed}',
+    );
   }
 
   /// 播放地址探测（P3 / C1）。
@@ -1536,9 +1650,53 @@ class CatVodRepository {
   bool _looksLikeMedia(String url) {
     final lower = url.toLowerCase();
     return lower.contains('.m3u8') ||
+        lower.contains('.mpd') ||
         lower.contains('.mp4') ||
         lower.contains('.flv') ||
         lower.contains('.m4s');
+  }
+
+  /// P10-D：JS 站源同样经过统一的播放解析、代理决策与安全检查。
+  ///
+  /// 过去 JS 站直接返回 `PlayerContent`，导致 HLS/DASH/带 Header 的地址
+  /// 绕过本地代理、SSRF 校验和统一诊断。现在与原生内核共享 `_finalizePlayback`。
+  Future<PlayerContent> _finalizeJsPlayback(
+    PlayerContent content, {
+    required String siteKey,
+    required String flag,
+    required bool forceProxy,
+  }) async {
+    final String url = content.url.isNotEmpty ? content.url : content.playUrl;
+    sourceLog(
+      'SOURCE_03_B media.resolve site=$siteKey flag=$flag parse=${content.parse} '
+      'hdr=${content.header.length} source=js '
+      'url.host=${Uri.tryParse(url)?.host ?? '-'} url.len=${url.length}',
+    );
+    if (content.parse == 0 || url.isEmpty || _looksLikeMedia(url)) {
+      return _finalizePlayback(
+        content,
+        url,
+        refresh: MediaRefreshSource.siteSource,
+        forceProxy: forceProxy,
+      );
+    }
+    final String? media = await _api.sniff(url, timeoutMs: 15000);
+    sourceLog(
+      'SOURCE_03_B media.sniff ${media == null || media.isEmpty ? 'fail' : 'ok'} '
+      'page.host=${Uri.tryParse(url)?.host ?? '-'} '
+      'media.host=${media == null || media.isEmpty ? '-' : (Uri.tryParse(media)?.host ?? '-')}',
+    );
+    if (media == null || media.isEmpty) {
+      throw SourcePlayException(
+        '这条线路需要解析，但自动解析没有取到播放地址（${Uri.tryParse(url)?.host ?? '未知站点'}），先换一条线路试试。',
+      );
+    }
+    return _finalizePlayback(
+      content.withResolvedUrl(media),
+      media,
+      refresh: MediaRefreshSource.siteSource,
+      forceProxy: forceProxy,
+    );
   }
 
   // ── JS 站源（进程内 QuickJS）────────────────────────────────────
