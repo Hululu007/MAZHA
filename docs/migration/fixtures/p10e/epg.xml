@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv generator-info-name="M3CatVod-P10E">
+  <channel id="p10e1">
+    <display-name>P10E 直播一</display-name>
+  </channel>
+  <channel id="p10e2">
+    <display-name>P10E 直播二</display-name>
+  </channel>
+  <programme start="20260101000000 +0800" stop="20271231235959 +0800" channel="p10e1">
+    <title>P10E EPG 测试节目一</title>
+    <desc>P10E XMLTV EPG fixture for the first live channel.</desc>
+  </programme>
+  <programme start="20260101000000 +0800" stop="20271231235959 +0800" channel="p10e2">
+    <title>P10E EPG 测试节目二</title>
+    <desc>P10E XMLTV EPG fixture for the second live channel.</desc>
+  </programme>
+</tv>
