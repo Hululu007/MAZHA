@@ -121,6 +121,7 @@ class CatVodApi {
       'timeoutMs': timeoutMs,
     });
   }
+
   Future<String> player({
     required String siteKey,
     required String flag,
@@ -136,6 +137,39 @@ class CatVodApi {
         '{}';
   }
 
+  /// P10-E6: 直播 Spider 入口。返回 JSON/M3U/TXT 原文，由 LiveSourceManager 解析。
+  Future<String> liveContent({
+    required String siteKey,
+    String flag = '',
+  }) async {
+    return await _channel.invokeMethod<String>('liveContent', {
+          'site': siteKey,
+          'flag': flag,
+        }) ??
+        '';
+  }
+
+  /// P10-E5: JAR 扩展解析器（type 2 Json / type 3 Mix）。
+  /// [jxs] 是 FongMi 约定的解析器映射；返回原始 JSON 文本。
+  Future<String> parseJsonExt({
+    required String key,
+    required String url,
+    required Map<String, Object?> jxs,
+    bool mix = false,
+    String name = '',
+    String flag = '',
+  }) async {
+    return await _channel.invokeMethod<String>('parseExt', {
+          'key': key,
+          'url': url,
+          'jxs': jsonEncode(jxs),
+          'mix': mix,
+          'name': name,
+          'flag': flag,
+        }) ??
+        '';
+  }
+
   /// 释放内核（退出/切换订阅时调用）。
   Future<void> dispose() async {
     await _channel.invokeMethod<void>('dispose');
@@ -144,8 +178,8 @@ class CatVodApi {
   /// C1：本地代理状态。非 Android / 未注册通道时返回 null（调用方按直连处理）。
   Future<ProxyStatus?> proxyStatus() async {
     try {
-      final Map<String, Object?>? raw =
-          await _channel.invokeMapMethod<String, Object?>('proxyStatus');
+      final Map<String, Object?>? raw = await _channel
+          .invokeMapMethod<String, Object?>('proxyStatus');
       if (raw == null) {
         return null;
       }

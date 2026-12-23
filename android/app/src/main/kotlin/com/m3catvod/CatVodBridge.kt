@@ -106,6 +106,24 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 )
             }
 
+            "liveContent" -> runAsync(result) {
+                engine.liveContent(
+                    requireArg(call, "site"),
+                    call.argument<String>("flag") ?: "",
+                )
+            }
+
+            "parseExt" -> runAsync(result) {
+                engine.parseJsonExt(
+                    requireArg(call, "key"),
+                    call.argument<String>("flag") ?: "",
+                    call.argument<String>("name") ?: "",
+                    requireArg(call, "url"),
+                    call.argument<String>("jxs") ?: "{}",
+                    call.argument<Boolean>("mix") ?: false,
+                )
+            }
+
             "sniff" -> {
                 val pageUrl = requireArg(call, "url")
                 val timeoutMs = call.argument<Any>("timeoutMs")?.toString()?.toLongOrNull()

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:m3_catvod/catvod/live/live_parser.dart';
 import 'package:m3_catvod/catvod/live/live_probe.dart';
+import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
 import 'package:m3_catvod/ui/live/live_view.dart';
 
@@ -18,6 +21,20 @@ http://live.local/2.m3u8
 http://live.local/hunan.m3u8
 #EXTINF:-1 group-title="卫视",浙江卫视
 http://live.local/zj.m3u8
+''';
+  return LiveLoad(
+    playlist: parseLivePlaylist(text),
+    bytes: text.length,
+    format: 'm3u',
+  );
+}
+
+LiveLoad _loadNamed(String channel) {
+  final String text =
+      '''
+#EXTM3U
+#EXTINF:-1 group-title="测试组",$channel
+http://live.local/named.m3u8
 ''';
   return LiveLoad(
     playlist: parseLivePlaylist(text),
@@ -124,5 +141,108 @@ void main() {
     expect(find.text('这份直播源解析不出频道'), findsOneWidget);
     expect(find.textContaining('2191'), findsOneWidget);
     expect(find.textContaining('unknown'), findsOneWidget);
+  });
+
+  testWidgets('拉取超时时给出友好提示，点重试可恢复', (WidgetTester tester) async {
+    int calls = 0;
+    await _pump(
+      tester,
+      loader: () async {
+        calls++;
+        if (calls == 1) {
+          throw TimeoutException(
+            'Future not completed',
+            const Duration(seconds: 15),
+          );
+        }
+        return _load();
+      },
+    );
+
+    expect(find.text('直播源读取失败'), findsOneWidget);
+    expect(find.text('请求超时，请检查网络连接后重试。'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.textContaining('TimeoutException'), findsNothing);
+
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('CCTV-1'), findsOneWidget);
+    expect(find.text('直播源读取失败'), findsNothing);
+  });
+
+  testWidgets('加载中可切换直播源，慢请求结果不会覆盖新源', (WidgetTester tester) async {
+    final Completer<LiveLoad?> slow = Completer<LiveLoad?>();
+    const List<TvBoxLive> lives = <TvBoxLive>[
+      TvBoxLive(name: '慢源', url: 'http://live.local/slow'),
+      TvBoxLive(name: '快源', url: 'http://live.local/fast'),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
+          home: LiveView(
+            sources: lives,
+            sourceLoader: (int index) {
+              if (index == 0) {
+                return slow.future;
+              }
+              return Future<LiveLoad?>.value(_loadNamed('快频道'));
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('慢源'), findsOneWidget);
+    expect(find.text('快源'), findsOneWidget);
+    await tester.tap(find.text('快源'));
+    await tester.pumpAndSettle();
+    expect(find.text('快频道'), findsOneWidget);
+
+    slow.complete(_loadNamed('慢频道'));
+    await tester.pumpAndSettle();
+    expect(find.text('快频道'), findsOneWidget);
+    expect(find.text('慢频道'), findsNothing);
+  });
+
+  testWidgets('失败态保留源 chips，可直接切到可用源', (WidgetTester tester) async {
+    const List<TvBoxLive> lives = <TvBoxLive>[
+      TvBoxLive(name: '坏源', url: 'http://live.local/bad'),
+      TvBoxLive(name: '好源', url: 'http://live.local/good'),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
+          home: LiveView(
+            sources: lives,
+            sourceLoader: (int index) {
+              if (index == 0) {
+                throw TimeoutException(
+                  'Future not completed',
+                  const Duration(seconds: 30),
+                );
+              }
+              return Future<LiveLoad?>.value(_loadNamed('好频道'));
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('直播源读取失败'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.text('坏源'), findsOneWidget);
+    expect(find.text('好源'), findsOneWidget);
+
+    await tester.tap(find.text('好源'));
+    await tester.pumpAndSettle();
+    expect(find.text('好频道'), findsOneWidget);
+    expect(find.text('直播源读取失败'), findsNothing);
   });
 }

@@ -628,8 +628,8 @@ void main() {
         findsNothing,
       );
 
-      // 2) R1.2 精简：直播入口与重复外观入口移除，其它必要功能入口保留。
-      expect(find.text('直播'), findsNothing);
+      // 2) P10-E 恢复直播入口；重复外观入口仍移除，其它必要功能入口保留。
+      expect(find.text('直播'), findsOneWidget);
       expect(find.text('外观'), findsNothing);
       expect(find.text('数据与同步'), findsOneWidget);
       expect(find.text('网盘'), findsOneWidget);

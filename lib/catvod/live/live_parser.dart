@@ -200,9 +200,39 @@ LivePlaylist _parseM3u(String text) {
       groups.add(LiveGroup(name: groupName, channels: <LiveChannel>[channel]));
       index = groups.length - 1;
     } else {
-      groups[index] = groups[index].copyWith(
-        channels: <LiveChannel>[...groups[index].channels, channel],
+      final List<LiveChannel> current = groups[index].channels;
+      final int duplicate = current.indexWhere(
+        (LiveChannel existing) => existing.name == channel.name,
       );
+      if (duplicate < 0) {
+        groups[index] = groups[index].copyWith(
+          channels: <LiveChannel>[...current, channel],
+        );
+      } else {
+        // Some providers repeat an EXTINF block for the same channel to add
+        // backup URLs. Merge them instead of showing duplicate channel cards.
+        final LiveChannel existing = current[duplicate];
+        final List<String> mergedUrls = <String>[...existing.urls];
+        for (final String url in channel.urls) {
+          if (!mergedUrls.contains(url)) mergedUrls.add(url);
+        }
+        final LiveChannel merged = existing.copyWith(
+          number: existing.number.isNotEmpty ? existing.number : channel.number,
+          logo: existing.logo.isNotEmpty ? existing.logo : channel.logo,
+          tvgId: existing.tvgId.isNotEmpty ? existing.tvgId : channel.tvgId,
+          tvgName: existing.tvgName.isNotEmpty
+              ? existing.tvgName
+              : channel.tvgName,
+          userAgent: existing.userAgent.isNotEmpty
+              ? existing.userAgent
+              : channel.userAgent,
+          urls: mergedUrls,
+          headers: <String, String>{...existing.headers, ...channel.headers},
+        );
+        final List<LiveChannel> mergedChannels = <LiveChannel>[...current];
+        mergedChannels[duplicate] = merged;
+        groups[index] = groups[index].copyWith(channels: mergedChannels);
+      }
     }
     pending = null;
   }
@@ -240,19 +270,65 @@ LivePlaylist _parseM3u(String text) {
       continue;
     }
     if (line.startsWith('#EXTVLCOPT:') || line.startsWith('#EXTHTTP:')) {
-      final String rest = line.substring(line.indexOf(':') + 1);
-      final int eq = rest.indexOf('=');
-      final String key = (eq > 0 ? rest.substring(0, eq) : rest).trim();
-      final String value = eq > 0 ? rest.substring(eq + 1).trim() : '';
+      final bool isHttp = line.startsWith('#EXTHTTP:');
+      final String rest = line.substring(line.indexOf(':') + 1).trim();
       final LiveChannel? channel = pending;
       if (channel == null) {
         continue;
       }
-      if (key.toLowerCase() == 'http-user-agent') {
-        pending = channel.copyWith(userAgent: value);
-      } else if (key.isNotEmpty && value.isNotEmpty) {
-        pending = channel.copyWith(
-          headers: <String, String>{...channel.headers, key: value},
+      final Map<String, String> extra = <String, String>{};
+      String? userAgent;
+      if (rest.startsWith('{')) {
+        try {
+          final Object? decoded = jsonDecode(rest);
+          if (decoded is Map) {
+            decoded.forEach((key, value) {
+              if (key is String && value != null) {
+                if (key.toLowerCase() == 'user-agent') {
+                  userAgent = value.toString();
+                } else {
+                  extra[key] = value.toString();
+                }
+              }
+            });
+          }
+        } on Object {
+          // 头写坏了就当没有，地址本身仍然可用。
+        }
+      } else if (isHttp && rest.contains('&')) {
+        for (final String pair in rest.split('&')) {
+          final int eq = pair.indexOf('=');
+          if (eq <= 0) continue;
+          final String key = pair.substring(0, eq).trim();
+          final String value = pair.substring(eq + 1).trim();
+          if (key.isNotEmpty && value.isNotEmpty) extra[key] = value;
+        }
+      } else {
+        final int eq = rest.indexOf('=');
+        final String key = (eq > 0 ? rest.substring(0, eq) : rest).trim();
+        final String value = eq > 0 ? rest.substring(eq + 1).trim() : '';
+        if (key.isNotEmpty && value.isNotEmpty) extra[key] = value;
+      }
+      if (userAgent != null) {
+        pending = channel.copyWith(userAgent: userAgent);
+      } else if (extra.isNotEmpty) {
+        final Map<String, String> headers = <String, String>{
+          ...channel.headers,
+        };
+        extra.forEach((key, value) {
+          final String lower = key.toLowerCase();
+          if (lower == 'http-user-agent') {
+            pending = (pending ?? channel).copyWith(userAgent: value);
+          } else if (lower == 'http-referrer' || lower == 'http-referer') {
+            headers['Referer'] = value;
+          } else if (lower == 'http-origin') {
+            headers['Origin'] = value;
+          } else {
+            headers[key] = value;
+          }
+        });
+        pending = (pending ?? channel).copyWith(
+          headers: <String, String>{...headers},
         );
       }
       continue;
@@ -268,11 +344,15 @@ LivePlaylist _parseM3u(String text) {
       continue;
     }
     final _SplitUrl split = _splitUrlAndHeaders(line);
+    final List<String> urls = channel.urls.contains(split.url)
+        ? channel.urls
+        : <String>[...channel.urls, split.url];
     pending = channel.copyWith(
-      urls: <String>[...channel.urls, split.url],
+      urls: urls,
       headers: <String, String>{...channel.headers, ...split.headers},
     );
-    flush();
+    // Keep collecting until the next #EXTINF/EOF so a channel with several
+    // address lines is represented as one channel with multiple URLs.
   }
   flush();
   return LivePlaylist(epg: epg, groups: groups);

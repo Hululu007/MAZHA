@@ -262,7 +262,7 @@ void main() {
     expect(hero.siteKey, 's1');
   });
 
-  testWidgets('我的页：R1.2 精简分组列表（直播/重复外观/当前点播源已移除，必要入口保留）', (
+  testWidgets('我的页：P10-E 直播入口回归（重复外观/当前点播源移除，必要入口保留）', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 1000);
@@ -319,8 +319,8 @@ void main() {
       findsNothing,
     );
 
-    // 快捷卡区已移除：直播与下方重复外观入口不再出现。
-    expect(find.text('直播'), findsNothing);
+    // P10-E 恢复直播入口；快捷卡区与下方重复外观入口仍不出现。
+    expect(find.text('直播'), findsOneWidget);
     expect(find.text('外观'), findsNothing);
     expect(find.text('影视资源来源'), findsNothing);
     // R1.3：右上角只保留外观入口（图标按钮语义标签），搜索入口已删除。

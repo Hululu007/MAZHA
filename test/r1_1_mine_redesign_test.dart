@@ -236,8 +236,9 @@ void main() {
       expect(find.text('解析耗时'), findsNothing);
       expect(find.text('内核'), findsNothing);
       expect(find.text('已就绪'), findsNothing);
-      // 直播与下方重复的外观入口已移除。
-      expect(find.text('直播'), findsNothing);
+      // P10-E：直播入口重新展示，用于进入 LiveSourceManager 的频道清单；
+      // 重复的外观入口已移除。
+      expect(find.text('直播'), findsOneWidget);
       expect(find.text('外观'), findsNothing);
 
       // 整卡是一个 MotionPressable（大数字在它内部）。

@@ -31,7 +31,7 @@ class EpgProgramme {
 
 /// 一份节目单。频道 id 用 XMLTV 里的 `channel` 属性（多数源等于 `tvg-id`）。
 class EpgTable {
-  EpgTable({required this.displayNames, required this.byChannel});
+  const EpgTable({required this.displayNames, required this.byChannel});
 
   /// channel id → display-name，用来做 id 对不上时按台名兜底匹配。
   final Map<String, String> displayNames;
@@ -93,9 +93,9 @@ class EpgTable {
 }
 
 /// 空表，供「没有节目单」的调用方直接返回，避免到处判 null。
-final EpgTable emptyEpg = EpgTable(
-  displayNames: const <String, String>{},
-  byChannel: const <String, List<EpgProgramme>>{},
+const EpgTable emptyEpg = EpgTable(
+  displayNames: <String, String>{},
+  byChannel: <String, List<EpgProgramme>>{},
 );
 
 final RegExp _channelRe = RegExp(

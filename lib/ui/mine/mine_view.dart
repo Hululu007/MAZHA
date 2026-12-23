@@ -25,6 +25,7 @@ import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
+import 'package:m3_catvod/ui/live/live_view.dart';
 import 'package:m3_catvod/ui/pan/pan_accounts_view.dart';
 import 'package:m3_catvod/ui/settings/player_settings_view.dart';
 import 'package:m3_catvod/ui/settings/site_runtime_view.dart';
@@ -82,7 +83,10 @@ class _MineViewState extends ConsumerState<MineView> {
     unawaited(ref.read(mineConnectivityProvider.notifier).probe(urls));
   }
 
-  Future<void> _pickLanguage(BuildContext context, BuildContext anchorContext) async {
+  Future<void> _pickLanguage(
+    BuildContext context,
+    BuildContext anchorContext,
+  ) async {
     unawaited(ExpressiveHaptics.press());
     final AppearanceNotifier notifier = ref.read(appearanceProvider.notifier);
     final String current = _effectiveLanguageCode(context);
@@ -151,8 +155,9 @@ class _MineViewState extends ConsumerState<MineView> {
         ? '\u2014'
         : '${summary.percent}';
     final String sourceUnit = mineR11String(s, 'mineR11.sourceUnit');
-    final double fraction =
-        summary.percent == null ? 0.0 : summary.percent! / 100.0;
+    final double fraction = summary.percent == null
+        ? 0.0
+        : summary.percent! / 100.0;
     final _OverviewData overview = _OverviewData(
       title: mineR11String(s, 'mineR11.sourcesOverview'),
       countText: '${summary.total} $sourceUnit',
@@ -198,9 +203,9 @@ class _MineViewState extends ConsumerState<MineView> {
                         mineR11String(s, 'mineR11.welcome'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.footnote.of(context).copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                        style: AppTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: cs.onSurfaceVariant),
                       ),
                       Text(
                         customTitle ?? s.id('nav.mine'),
@@ -252,6 +257,18 @@ class _MineViewState extends ConsumerState<MineView> {
                 const SizedBox(height: 8),
                 _SettingsGroup(
                   children: <Widget>[
+                    _SettingsRow(
+                      glyph: AppGlyphs.liveTv,
+                      title: mineR43String(s, 'mine.live'),
+                      onTap: () {
+                        ExpressiveHaptics.press();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const LiveView(),
+                          ),
+                        );
+                      },
+                    ),
                     _SettingsRow(
                       glyph: AppGlyphs.dashboard,
                       title: mineR12String(s, 'mineR12.dataHub'),
@@ -351,7 +368,9 @@ class _MineViewState extends ConsumerState<MineView> {
                       },
                     ),
                     // 仅验收构建开启的图片探针入口。
-                    if (const bool.fromEnvironment('TMDB_PROBE_UI')) ...<Widget>[
+                    if (const bool.fromEnvironment(
+                      'TMDB_PROBE_UI',
+                    )) ...<Widget>[
                       _SettingsRow(
                         glyph: AppGlyphs.sparkle,
                         title: 'TMDB detail (Inception 27205)',
@@ -526,119 +545,119 @@ class _SourceStatusCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            data.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.caption1
-                                .of(context, emphasized: true)
-                                .copyWith(color: fg.withValues(alpha: 0.78)),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          data.countText,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          data.title,
                           maxLines: 1,
-                          style: AppTextStyle.caption2
-                              .of(context)
-                              .copyWith(color: quiet),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: <Widget>[
-                                Text(
-                                  data.percentText,
-                                  style: AppTextStyle.display
-                                      .of(context, emphasized: true)
-                                      .copyWith(
-                                        fontSize: 44,
-                                        height: 1.0,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -1.6,
-                                        color: fg,
-                                      ),
-                                ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  data.percentUnit,
-                                  style: AppTextStyle.title3
-                                      .of(context, emphasized: true)
-                                      .copyWith(
-                                        color: fg.withValues(alpha: 0.86),
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              data.status,
-                              maxLines: 1,
-                              style: AppTextStyle.title3
-                                  .of(context, emphasized: true)
-                                  .copyWith(color: fg),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              data.connectivityLabel,
-                              maxLines: 1,
-                              style: AppTextStyle.caption2
-                                  .of(context)
-                                  .copyWith(color: quiet),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    SizedBox(
-                      height: 18,
-                      width: double.infinity,
-                      child: CustomPaint(
-                        painter: _ScaleRulerPainter(
-                          fraction: data.fraction,
-                          showMarker: data.showMarker,
-                          color: fg,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.caption1
+                              .of(context, emphasized: true)
+                              .copyWith(color: fg.withValues(alpha: 0.78)),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: <Widget>[
-                        for (int i = 0; i < data.stats.length; i++) ...<Widget>[
-                          if (i > 0) const SizedBox(width: 10),
-                          Expanded(
-                            child: _StatCell(data: data.stats[i], color: fg),
+                      const SizedBox(width: 8),
+                      Text(
+                        data.countText,
+                        maxLines: 1,
+                        style: AppTextStyle.caption2
+                            .of(context)
+                            .copyWith(color: quiet),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: <Widget>[
+                              Text(
+                                data.percentText,
+                                style: AppTextStyle.display
+                                    .of(context, emphasized: true)
+                                    .copyWith(
+                                      fontSize: 44,
+                                      height: 1.0,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -1.6,
+                                      color: fg,
+                                    ),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                data.percentUnit,
+                                style: AppTextStyle.title3
+                                    .of(context, emphasized: true)
+                                    .copyWith(
+                                      color: fg.withValues(alpha: 0.86),
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            data.status,
+                            maxLines: 1,
+                            style: AppTextStyle.title3
+                                .of(context, emphasized: true)
+                                .copyWith(color: fg),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            data.connectivityLabel,
+                            maxLines: 1,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(color: quiet),
                           ),
                         ],
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 18,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _ScaleRulerPainter(
+                        fraction: data.fraction,
+                        showMarker: data.showMarker,
+                        color: fg,
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: <Widget>[
+                      for (int i = 0; i < data.stats.length; i++) ...<Widget>[
+                        if (i > 0) const SizedBox(width: 10),
+                        Expanded(
+                          child: _StatCell(data: data.stats[i], color: fg),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -679,7 +698,6 @@ class _StatCell extends StatelessWidget {
     );
   }
 }
-
 
 /// 细刻度尺：细密短刻度 + 两端端帽 + 当前连通率位置的高竖标。
 class _ScaleRulerPainter extends CustomPainter {

@@ -24,6 +24,7 @@ class TvBoxConfig {
     this.rules = const [],
     this.ads = const [],
     this.flags = const [],
+    this.extra = const <String, dynamic>{},
   });
 
   /// 配置里自带的 jar / js 地址（CatVod 的 `spider` 字段），内核加载时要用。
@@ -57,7 +58,10 @@ class TvBoxConfig {
   /// 它只是站源自己的提示数据，不代表任何会员/授权状态。
   final List<String> flags;
 
-  bool get isValid => sites.isNotEmpty;
+  /// P10-E：未建模字段原样保留，供兼容层与后续内核升级透传。
+  final Map<String, dynamic> extra;
+
+  bool get isValid => sites.isNotEmpty || parses.isNotEmpty || lives.isNotEmpty;
 
   /// 订阅内容指纹（SOURCE-P2-06-1 起为强指纹）。
   ///
@@ -76,7 +80,11 @@ class TvBoxConfig {
       sites: _listOf(json['sites'], TvBoxSite.fromJson),
       parses: _listOf(json['parses'], TvBoxParse.fromJson),
       lives: _listOf(json['lives'], TvBoxLive.fromJson),
-      hosts: [for (final h in (json['hosts'] is List ? json['hosts'] as List : const [])) h.toString()],
+      hosts: [
+        for (final h
+            in (json['hosts'] is List ? json['hosts'] as List : const []))
+          h.toString(),
+      ],
       headers: json['headers'] is Map
           ? (json['headers'] as Map).cast<String, dynamic>()
           : null,
@@ -84,8 +92,26 @@ class TvBoxConfig {
       rules: _stringListOf(json['rules']),
       ads: _stringListOf(json['ads']),
       flags: _stringListOf(json['flags']),
+      extra: _extraOf(json, _configKeys),
     );
   }
+
+  /// P10-E：把模型重新序列化回 TVBox 配置。未知字段不被丢弃。
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...extra,
+    if (spider != null) 'spider': spider,
+    if (wallpaper != null) 'wallpaper': wallpaper,
+    if (logo != null) 'logo': logo,
+    'sites': <Object?>[for (final site in sites) site.toJson()],
+    'parses': <Object?>[for (final parse in parses) parse.toJson()],
+    'lives': <Object?>[for (final live in lives) live.toJson()],
+    if (hosts.isNotEmpty) 'hosts': hosts,
+    if (headers != null) 'headers': headers,
+    if (doh.isNotEmpty) 'doh': doh,
+    if (rules.isNotEmpty) 'rules': rules,
+    if (ads.isNotEmpty) 'ads': ads,
+    if (flags.isNotEmpty) 'flags': flags,
+  };
 
   /// 多个订阅源合并：同名站点保留先到的（原网页顺序即优先级）。
   TvBoxConfig merge(TvBoxConfig other) {
@@ -103,6 +129,7 @@ class TvBoxConfig {
       rules: _union(rules, other.rules),
       ads: _union(ads, other.ads),
       flags: _union(flags, other.flags),
+      extra: <String, dynamic>{...other.extra, ...extra},
     );
   }
 
@@ -120,6 +147,7 @@ class TvBoxConfig {
     rules: rules,
     ads: ads,
     flags: flags,
+    extra: extra,
   );
 
   /// 只替换 spider（订阅里的相对路径要在拿到配置地址后才能解析成绝对地址）。
@@ -136,8 +164,77 @@ class TvBoxConfig {
     rules: rules,
     ads: ads,
     flags: flags,
+    extra: extra,
   );
 }
+
+const Set<String> _configKeys = <String>{
+  'spider',
+  'wallpaper',
+  'logo',
+  'sites',
+  'parses',
+  'lives',
+  'hosts',
+  'headers',
+  'doh',
+  'rules',
+  'ads',
+  'flags',
+};
+
+const Set<String> _siteKeys = <String>{
+  'key',
+  'name',
+  'type',
+  'api',
+  'ext',
+  'searchable',
+  'quickSearch',
+  'filterable',
+  'playerType',
+  'jar',
+  'timeout',
+  'changeable',
+  'click',
+  'playUrl',
+  'style',
+  'hide',
+  'header',
+  'categories',
+  'homePage',
+  'land',
+  'extUrl',
+  'indexs',
+};
+
+const Set<String> _parseKeys = <String>{
+  'name',
+  'type',
+  'url',
+  'ext',
+  'host',
+  'flag',
+  'header',
+};
+
+const Set<String> _liveKeys = <String>{
+  'name',
+  'url',
+  'type',
+  'api',
+  'epg',
+  'ua',
+  'origin',
+  'referer',
+  'header',
+  'ext',
+  'groups',
+  'timeout',
+  'channel',
+  'logo',
+  'playerType',
+};
 
 class TvBoxSite {
   const TvBoxSite({
@@ -150,12 +247,22 @@ class TvBoxSite {
     this.quickSearch = 0,
     this.filterable = 0,
     this.playerType = 0,
+    this.jar,
+    this.timeout = 0,
+    this.changeable = 0,
+    this.click,
+    this.playUrl,
+    this.style,
+    this.hide = 0,
+    this.header,
+    this.categories = const <String>[],
+    this.extra = const <String, dynamic>{},
   });
 
   final String key;
   final String name;
 
-  /// 0 = xml 源，1 = json 源，3 = 内置 spider（`csp_XXX`），4 = js 源。
+  /// 0 = XML HTTP 采集，1 = JSON HTTP 采集，3 = Spider/JAR，4 = 扩展 HTTP / JS。
   final int type;
   final String? api;
   final String? ext;
@@ -164,7 +271,49 @@ class TvBoxSite {
   final int filterable;
   final int playerType;
 
+  /// P10-E：站点独立 JAR 覆盖全局 spider。
+  final String? jar;
+
+  /// 站点请求超时（毫秒，0 表示使用宿主默认值）。
+  final int timeout;
+  final int changeable;
+  final String? click;
+  final String? playUrl;
+  final Object? style;
+  final int hide;
+
+  /// Header 原样保留（可能是字符串，也可能是 JSON 对象）；网络层负责白名单。
+  final Object? header;
+
+  /// 站点分类；保留原始条目，兼容字符串或对象。
+  final List<String> categories;
+
+  /// 未建模字段，供新运行时透传。
+  final Map<String, dynamic> extra;
+
   bool get canSearch => searchable == 1;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...extra,
+    'key': key,
+    'name': name,
+    'type': type,
+    if (api != null) 'api': api,
+    if (ext != null) 'ext': ext,
+    'searchable': searchable,
+    'quickSearch': quickSearch,
+    'filterable': filterable,
+    'playerType': playerType,
+    if (jar != null) 'jar': jar,
+    if (timeout > 0) 'timeout': timeout,
+    if (changeable != 0) 'changeable': changeable,
+    if (click != null) 'click': click,
+    if (playUrl != null) 'playUrl': playUrl,
+    if (style != null) 'style': style,
+    if (hide != 0) 'hide': hide,
+    if (header != null) 'header': header,
+    if (categories.isNotEmpty) 'categories': categories,
+  };
 
   /// 替换 api（js 源的相对路径要按订阅地址解析成绝对地址）。
   TvBoxSite withApi(String value) => TvBoxSite(
@@ -177,6 +326,16 @@ class TvBoxSite {
     quickSearch: quickSearch,
     filterable: filterable,
     playerType: playerType,
+    jar: jar,
+    timeout: timeout,
+    changeable: changeable,
+    click: click,
+    playUrl: playUrl,
+    style: style,
+    hide: hide,
+    header: header,
+    categories: categories,
+    extra: extra,
   );
 
   /// 替换 ext（drpy 这类 JS 源要靠 ext 指到规则文件，相对路径要解析成绝对地址）。
@@ -190,6 +349,39 @@ class TvBoxSite {
     quickSearch: quickSearch,
     filterable: filterable,
     playerType: playerType,
+    jar: jar,
+    timeout: timeout,
+    changeable: changeable,
+    click: click,
+    playUrl: playUrl,
+    style: style,
+    hide: hide,
+    header: header,
+    categories: categories,
+    extra: extra,
+  );
+
+  /// 替换站点独立 JAR 地址（相对路径解析后保留其它字段）。
+  TvBoxSite copyWithJar(String? value) => TvBoxSite(
+    key: key,
+    name: name,
+    type: type,
+    api: api,
+    ext: ext,
+    searchable: searchable,
+    quickSearch: quickSearch,
+    filterable: filterable,
+    playerType: playerType,
+    jar: value,
+    timeout: timeout,
+    changeable: changeable,
+    click: click,
+    playUrl: playUrl,
+    style: style,
+    hide: hide,
+    header: header,
+    categories: categories,
+    extra: extra,
   );
 
   /// 是否由 CatVodSpider 内核自己的类/脚本实现。
@@ -218,12 +410,18 @@ class TvBoxSite {
   /// 不能当作导入成功。
   factory TvBoxSite.singleFile(String url, {String? name}) {
     final uri = Uri.tryParse(url);
-    final file = (uri?.pathSegments.isNotEmpty ?? false) ? uri!.pathSegments.last : url;
-    final base = file.contains('.') ? file.substring(0, file.lastIndexOf('.')) : file;
+    final file = (uri?.pathSegments.isNotEmpty ?? false)
+        ? uri!.pathSegments.last
+        : url;
+    final base = file.contains('.')
+        ? file.substring(0, file.lastIndexOf('.'))
+        : file;
     final slug = base.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
     return TvBoxSite(
       key: 'file_${slug.isEmpty ? 'source' : slug}',
-      name: (name == null || name.trim().isEmpty) ? (base.isEmpty ? '单文件源' : base) : name.trim(),
+      name: (name == null || name.trim().isEmpty)
+          ? (base.isEmpty ? '单文件源' : base)
+          : name.trim(),
       type: 4,
       api: url,
       searchable: 1,
@@ -247,47 +445,188 @@ class TvBoxSite {
     return 'unsupported';
   }
 
-  factory TvBoxSite.fromJson(Map<String, dynamic> json) {    return TvBoxSite(
-      key: (json['key'] ?? '').toString(),
+  factory TvBoxSite.fromJson(Map<String, dynamic> json) => TvBoxSite(
+    key: (json['key'] ?? '').toString(),
+    name: (json['name'] ?? '').toString(),
+    type: _asInt(json['type']),
+    api: json['api']?.toString(),
+    // ext 可能是字符串，也可能是对象（`{"json":"https://…"}`）。
+    // 对象必须用 jsonEncode 保住引号，否则 toString() 会给出 `{json: …}`
+    // 这种非法 JSON，内核再当 URL 就报 `no scheme`。
+    ext: _extToText(json['ext']),
+    searchable: _asInt(json['searchable']),
+    quickSearch: _asInt(json['quickSearch']),
+    filterable: _asInt(json['filterable']),
+    playerType: _asInt(json['playerType']),
+    jar: json['jar']?.toString(),
+    timeout: _asInt(json['timeout']),
+    changeable: _asInt(json['changeable']),
+    click: json['click']?.toString(),
+    playUrl: json['playUrl']?.toString(),
+    style: json['style'],
+    hide: _asInt(json['hide']),
+    header: json['header'],
+    categories: _stringListOf(json['categories']),
+    extra: _extraOf(json, _siteKeys),
+  );
+}
+
+class TvBoxParse {
+  const TvBoxParse({
+    required this.name,
+    required this.type,
+    required this.url,
+    this.host = '',
+    this.flag = const <String>[],
+    this.ext = const <String, dynamic>{},
+    this.header,
+    this.extra = const <String, dynamic>{},
+  });
+
+  final String name;
+
+  /// 0 = WebView 嗅探，1 = JSON API，2 = JAR JSON 扩展，3 = JAR 聚合，4 = 并行超级解析。
+  final int type;
+  final String url;
+  final String host;
+  final List<String> flag;
+
+  /// 解析器扩展配置，保留对象结构（type 2/3/4 由 Spider 读取）。
+  final Map<String, dynamic> ext;
+  final Object? header;
+  final Map<String, dynamic> extra;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...extra,
+    'name': name,
+    'type': type,
+    'url': url,
+    if (host.isNotEmpty) 'host': host,
+    if (flag.isNotEmpty) 'flag': flag,
+    if (ext.isNotEmpty) 'ext': ext,
+    if (header != null) 'header': header,
+  };
+
+  factory TvBoxParse.fromJson(Map<String, dynamic> json) {
+    final Object? rawExt = json['ext'];
+    Map<String, dynamic> ext = const <String, dynamic>{};
+    if (rawExt is Map) {
+      ext = rawExt.cast<String, dynamic>();
+    } else if (rawExt is String && rawExt.trim().isNotEmpty) {
+      try {
+        final Object? decoded = jsonDecode(rawExt);
+        if (decoded is Map) {
+          ext = decoded.cast<String, dynamic>();
+        }
+      } catch (_) {
+        // 非 JSON 字符串对 parse 的 ext 无结构化语义；原值仍在 extra 不行，
+        // 因此放入 flag 之外的 extText 不必要——调用方按 type 与 url 处理。
+      }
+    }
+    return TvBoxParse(
       name: (json['name'] ?? '').toString(),
       type: _asInt(json['type']),
-      api: json['api']?.toString(),
-      // ext 可能是字符串，也可能是对象（`{"json":"https://…"}`）。
-      // 对象必须用 jsonEncode 保住引号，否则 toString() 会给出 `{json: …}`
-      // 这种非法 JSON，内核再当 URL 用就报 `no scheme`。
-      ext: _extToText(json['ext']),
-      searchable: _asInt(json['searchable']),
-      quickSearch: _asInt(json['quickSearch']),
-      filterable: _asInt(json['filterable']),
-      playerType: _asInt(json['playerType']),
+      url: (json['url'] ?? '').toString(),
+      host: json['host']?.toString() ?? '',
+      flag: _stringListOf(json['flag'] ?? ext['flag']),
+      ext: ext,
+      header: json['header'] ?? ext['header'],
+      extra: _extraOf(json, _parseKeys),
     );
   }
 }
 
-class TvBoxParse {
-  const TvBoxParse({required this.name, required this.type, required this.url});
+class TvBoxLive {
+  const TvBoxLive({
+    required this.name,
+    required this.url,
+    this.type = '',
+    this.api = '',
+    this.epg = '',
+    this.ua = '',
+    this.origin = '',
+    this.referer = '',
+    this.header,
+    this.ext = const <String, dynamic>{},
+    this.groups = const <Map<String, dynamic>>[],
+    this.timeout = 0,
+    this.extra = const <String, dynamic>{},
+  });
 
   final String name;
-  final int type;
   final String url;
+  final String type;
+  final String api;
+  final String epg;
+  final String ua;
+  final String origin;
+  final String referer;
+  final Object? header;
+  final Map<String, dynamic> ext;
+  final List<Map<String, dynamic>> groups;
+  final int timeout;
+  final Map<String, dynamic> extra;
 
-  factory TvBoxParse.fromJson(Map<String, dynamic> json) => TvBoxParse(
-    name: (json['name'] ?? '').toString(),
-    type: _asInt(json['type']),
-    url: (json['url'] ?? '').toString(),
-  );
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...extra,
+    'name': name,
+    'url': url,
+    if (type.isNotEmpty) 'type': type,
+    if (api.isNotEmpty) 'api': api,
+    if (epg.isNotEmpty) 'epg': epg,
+    if (ua.isNotEmpty) 'ua': ua,
+    if (origin.isNotEmpty) 'origin': origin,
+    if (referer.isNotEmpty) 'referer': referer,
+    if (header != null) 'header': header,
+    if (ext.isNotEmpty) 'ext': ext,
+    if (groups.isNotEmpty) 'groups': groups,
+    if (timeout > 0) 'timeout': timeout,
+  };
+
+  factory TvBoxLive.fromJson(Map<String, dynamic> json) {
+    final Object? rawExt = json['ext'];
+    Map<String, dynamic> ext = const <String, dynamic>{};
+    if (rawExt is Map) {
+      ext = rawExt.cast<String, dynamic>();
+    } else if (rawExt is String && rawExt.trim().isNotEmpty) {
+      try {
+        final Object? decoded = jsonDecode(rawExt);
+        if (decoded is Map) ext = decoded.cast<String, dynamic>();
+      } catch (_) {}
+    }
+    final Object? rawGroups = json['groups'];
+    final groups = <Map<String, dynamic>>[];
+    if (rawGroups is List) {
+      for (final Object? item in rawGroups) {
+        if (item is Map) groups.add(item.cast<String, dynamic>());
+      }
+    }
+    return TvBoxLive(
+      name: (json['name'] ?? '').toString(),
+      url: (json['url'] ?? '').toString(),
+      type: (json['type'] ?? '').toString(),
+      api: (json['api'] ?? '').toString(),
+      epg: (json['epg'] ?? '').toString(),
+      ua: (json['ua'] ?? '').toString(),
+      origin: (json['origin'] ?? '').toString(),
+      referer: (json['referer'] ?? '').toString(),
+      header: json['header'],
+      ext: ext,
+      groups: groups,
+      timeout: _asInt(json['timeout']),
+      extra: _extraOf(json, _liveKeys),
+    );
+  }
 }
 
-class TvBoxLive {
-  const TvBoxLive({required this.name, required this.url});
-
-  final String name;
-  final String url;
-
-  factory TvBoxLive.fromJson(Map<String, dynamic> json) => TvBoxLive(
-    name: (json['name'] ?? '').toString(),
-    url: (json['url'] ?? '').toString(),
-  );
+Map<String, dynamic> _extraOf(Map<String, dynamic> json, Set<String> known) {
+  final out = <String, dynamic>{};
+  for (final entry in json.entries) {
+    if (!known.contains(entry.key) && entry.value != null) {
+      out[entry.key] = entry.value;
+    }
+  }
+  return out;
 }
 
 List<T> _listOf<T>(Object? value, T Function(Map<String, dynamic>) build) {

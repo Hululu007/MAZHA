@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,7 @@ import 'package:m3_catvod/catvod/live/live_probe.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/diag/diag_log.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
-import 'package:m3_catvod/ui/context.dart';
+import 'package:m3_catvod/tvbox/live_source_manager.dart';
 import 'package:m3_catvod/ui/player/player_view.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/typography.dart';
@@ -30,11 +31,20 @@ class LiveView extends ConsumerStatefulWidget {
     this.loader,
     this.epgLoader,
     this.onPlay,
+    this.urlSelector,
     this.clock,
+    this.sources,
+    this.sourceLoader,
   });
 
   /// 取数入口。缺省取订阅第一条直播源；测试注入假数据，不碰网络。
   final Future<LiveLoad?> Function()? loader;
+
+  /// 可选直播源清单：测试或嵌入场景注入；缺省读取当前订阅的 lives。
+  final List<TvBoxLive>? sources;
+
+  /// 按源下标取数的测试入口；给了它，切换源时用新下标重新取数。
+  final Future<LiveLoad?> Function(int index)? sourceLoader;
 
   /// 节目单入口（`x-tvg-url`）。缺省走仓库；测试注入假表，不碰网络。
   final Future<EpgTable> Function(String url)? epgLoader;
@@ -46,6 +56,9 @@ class LiveView extends ConsumerStatefulWidget {
     LiveChannel channel,
   )?
   onPlay;
+
+  /// 直播地址选择入口：缺省探测备用线路，跳过不可达线路。
+  final Future<String> Function(LiveChannel channel)? urlSelector;
 
   /// 当前时间入口。缺省 `DateTime.now`；测试注入可推进的假时钟。
   final DateTime Function()? clock;
@@ -61,8 +74,10 @@ class _LiveViewState extends ConsumerState<LiveView> {
   LiveLoad? _load;
   String? _error;
   bool _loading = true;
+  int _liveIndex = 0;
   int _groupIndex = 0;
   String _filter = '';
+  int _loadGeneration = 0;
 
   /// 节目单。取不到就是空表：频道照列，副标题退回地址形态。
   EpgTable _epg = emptyEpg;
@@ -92,29 +107,78 @@ class _LiveViewState extends ConsumerState<LiveView> {
   }
 
   Future<void> _start() async {
+    final int generation = ++_loadGeneration;
     try {
-      final LiveLoad? load = await (widget.loader ?? _nativeLoad)();
-      if (!mounted) {
+      final Future<LiveLoad?> Function() loadCall = widget.sourceLoader != null
+          ? () => widget.sourceLoader!(_liveIndex)
+          : (widget.loader ?? _nativeLoad);
+      final LiveLoad? load = await loadCall();
+      if (!mounted || generation != _loadGeneration) {
         return;
       }
+      final EpgTable loadedEpg = load?.epg ?? emptyEpg;
       setState(() {
         _load = load;
         _loading = false;
+        _error = null;
+        if (!loadedEpg.isEmpty) {
+          _epg = loadedEpg;
+        }
       });
       final String epgUrl = load?.playlist.epg ?? '';
-      if (epgUrl.isNotEmpty) {
+      final bool allowNativeEpg =
+          widget.loader == null || widget.epgLoader != null;
+      if (loadedEpg.isEmpty && epgUrl.isNotEmpty && allowNativeEpg) {
         // 节目单单独拉：慢一点不影响频道先出来。
-        unawaited(_loadEpg(epgUrl));
+        unawaited(_loadEpg(epgUrl, generation: generation));
       }
     } on Object catch (error) {
-      if (!mounted) {
+      if (!mounted || generation != _loadGeneration) {
         return;
       }
       setState(() {
-        _error = '$error';
+        _error = _friendlyLiveError(error);
         _loading = false;
       });
     }
+  }
+
+  String _friendlyLiveError(Object error) {
+    final String raw = '$error';
+    if (error is TimeoutException || raw.contains('TimeoutException')) {
+      return '请求超时，请检查网络连接后重试。';
+    }
+    if (raw.contains('SocketException') || raw.contains('Failed host lookup')) {
+      return '网络不可用，请检查连接后重试。';
+    }
+    if (error is LiveLoadError) {
+      switch (error.kind) {
+        case 'http':
+          return '直播源服务器返回错误（${error.message}）。';
+        case 'empty':
+          return '直播源里没有可用频道。';
+        case 'format':
+          return '直播源内容格式不正确：${error.message}';
+        case 'spider':
+          return '直播 Spider 返回异常：${error.message}';
+        case 'fetch':
+          return '拉取直播源失败，请重试。';
+      }
+    }
+    return raw;
+  }
+
+  Future<void> _reload() async {
+    if (_loading) return;
+    setState(() {
+      _load = null;
+      _error = null;
+      _loading = true;
+      _epg = emptyEpg;
+      _groupIndex = 0;
+      _filter = '';
+    });
+    await _start();
   }
 
   Future<LiveLoad?> _nativeLoad() async {
@@ -122,21 +186,46 @@ class _LiveViewState extends ConsumerState<LiveView> {
     if (config == null || config.lives.isEmpty) {
       return null;
     }
+    final int index = _liveIndex.clamp(0, config.lives.length - 1);
     final CatVodRepository repository = ref.read(catVodRepositoryProvider);
-    final LiveLoad load = await repository.loadLive(config.lives.first);
+    final LiveLoad load = await repository.loadLive(config.lives[index]);
     sourceLog(
-      'LIVE page load groups=${load.playlist.groups.length} '
+      'LIVE page load source=${config.lives[index].name} '
+      'groups=${load.playlist.groups.length} '
       'channels=${load.playlist.channelCount} format=${load.format}',
     );
     return load;
   }
 
-  Future<void> _loadEpg(String url) async {
-    final EpgTable table = await (widget.epgLoader ?? _nativeEpg)(url);
-    if (!mounted) {
+  Future<void> _switchLive(int index) async {
+    if (widget.loader != null && widget.sourceLoader == null) {
       return;
     }
-    setState(() => _epg = table);
+    if (index == _liveIndex && _error == null) {
+      return;
+    }
+    setState(() {
+      _liveIndex = index;
+      _load = null;
+      _error = null;
+      _loading = true;
+      _epg = emptyEpg;
+      _groupIndex = 0;
+      _filter = '';
+    });
+    await _start();
+  }
+
+  Future<void> _loadEpg(String url, {required int generation}) async {
+    try {
+      final EpgTable table = await (widget.epgLoader ?? _nativeEpg)(url);
+      if (!mounted || generation != _loadGeneration) {
+        return;
+      }
+      setState(() => _epg = table);
+    } on Object {
+      // 节目单只是附加信息，失败不能把频道页打成错误态。
+    }
   }
 
   Future<EpgTable> _nativeEpg(String url) {
@@ -171,11 +260,33 @@ class _LiveViewState extends ConsumerState<LiveView> {
       hook(context, group, channel);
       return;
     }
-    final String url = channel.urls.first;
+    unawaited(_playResolved(group, channel));
+  }
+
+  Future<void> _playResolved(LiveGroup group, LiveChannel channel) async {
+    final Future<String> Function(LiveChannel channel) selector =
+        widget.urlSelector ?? _nativeSelectLiveUrl;
+    String url = channel.urls.first;
+    try {
+      final String selected = (await selector(channel)).trim();
+      if (selected.isNotEmpty) {
+        url = selected;
+      }
+    } on Object catch (error) {
+      sourceLog('LIVE play select failed channel=${channel.name} error=$error');
+    }
+    if (!mounted) {
+      return;
+    }
     sourceLog(
-      'LIVE play group=${group.name} channel=${channel.name} urls=${channel.urls.length}',
+      'LIVE play group=${group.name} channel=${channel.name} '
+      'urls=${channel.urls.length} selected=$url',
     );
-    unawaited(_openPlayer(group, channel, url));
+    await _openPlayer(group, channel, url);
+  }
+
+  Future<String> _nativeSelectLiveUrl(LiveChannel channel) {
+    return ref.read(catVodRepositoryProvider).selectLiveUrl(channel);
   }
 
   /// 当前分组里**界面上看得到的**频道（搜索框过滤后），用于「下一个频道」。
@@ -237,7 +348,7 @@ class _LiveViewState extends ConsumerState<LiveView> {
     sourceLog(
       'LIVE play.next from=${channel.name} to=${next.name} of=${group.name}',
     );
-    await _openPlayer(group, next, next.urls.first);
+    await _playResolved(group, next);
   }
 
   @override
@@ -249,24 +360,91 @@ class _LiveViewState extends ConsumerState<LiveView> {
     );
   }
 
+  List<TvBoxLive> _sources() {
+    if (widget.sources != null) {
+      return widget.sources!;
+    }
+    if (widget.loader != null && widget.sourceLoader == null) {
+      return const <TvBoxLive>[];
+    }
+    return ref.read(subscriptionProvider).value?.lives ?? const <TvBoxLive>[];
+  }
+
+  Widget _sourceChips(List<TvBoxLive> lives) {
+    if (lives.length <= 1) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: ExpressiveChipGroup<int>(
+        scrollable: false,
+        values: List<int>.generate(lives.length, (int i) => i),
+        labelOf: (int i) {
+          final String name = lives[i].name.trim();
+          return name.isEmpty ? '直播源 ${i + 1}' : name;
+        },
+        selected: <int>{_liveIndex < lives.length ? _liveIndex : 0},
+        onChanged: (Set<int> selected) {
+          if (selected.isNotEmpty) {
+            unawaited(_switchLive(selected.first));
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _stateBody(List<TvBoxLive> lives, Widget child) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _sourceChips(lives),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   Widget _body(ThemeData theme) {
+    final List<TvBoxLive> lives = _sources();
     if (_loading) {
-      return const Center(child: ExpressiveLoadingIndicator(size: 28));
+      return _stateBody(
+        lives,
+        const Center(child: ExpressiveLoadingIndicator(size: 28)),
+      );
     }
     if (_error != null) {
-      return _hint(theme, '直播源读取失败', _error!);
+      return _stateBody(
+        lives,
+        _hint(
+          theme,
+          '直播源读取失败',
+          _error!,
+          action: ExpressiveButton(
+            label: '重试',
+            variant: ExpressiveButtonVariant.tonal,
+            size: ExpressiveButtonSize.small,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            onPressed: () => unawaited(_reload()),
+          ),
+        ),
+      );
     }
     final LiveLoad? load = _load;
     if (load == null) {
-      return _hint(theme, '还没有直播源', '订阅里没有写直播源（lives）。到「订阅」里换一份带直播的配置再来。');
+      return _stateBody(
+        lives,
+        _hint(theme, '还没有直播源', '订阅里没有写直播源（lives）。到「订阅」里换一份带直播的配置再来。'),
+      );
     }
     final LivePlaylist playlist = load.playlist;
     if (playlist.groups.isEmpty) {
-      return _hint(
-        theme,
-        '这份直播源解析不出频道',
-        '取到 ${load.bytes} 字节，形态 ${load.format.isEmpty ? 'unknown' : load.format}，'
-            '既没有分组也没有频道。',
+      return _stateBody(
+        lives,
+        _hint(
+          theme,
+          '这份直播源解析不出频道',
+          '取到 ${load.bytes} 字节，形态 ${load.format.isEmpty ? 'unknown' : load.format}，'
+              '既没有分组也没有频道。',
+        ),
       );
     }
     final int index = _groupIndex.clamp(0, playlist.groups.length - 1);
@@ -295,6 +473,7 @@ class _LiveViewState extends ConsumerState<LiveView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        _sourceChips(lives),
         SizedBox(
           height: 48,
           child: ListView.separated(
@@ -401,7 +580,7 @@ class _LiveViewState extends ConsumerState<LiveView> {
     );
   }
 
-  Widget _hint(ThemeData theme, String title, String body) {
+  Widget _hint(ThemeData theme, String title, String body, {Widget? action}) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -426,6 +605,7 @@ class _LiveViewState extends ConsumerState<LiveView> {
                     height: 1.5,
                   ),
             ),
+            if (action != null) ...<Widget>[const SizedBox(height: 16), action],
           ],
         ),
       ),

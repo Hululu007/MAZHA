@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
 import 'package:m3_catvod/common/idna.dart';
@@ -32,6 +34,12 @@ import 'package:m3_catvod/config/subscription_crawl.dart';
 import 'package:m3_catvod/config/subscription_envelope.dart';
 import 'package:m3_catvod/catvod/runtime_capability.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
+import 'package:m3_catvod/tvbox/live_source_manager.dart';
+import 'package:m3_catvod/tvbox/parse_engine.dart';
+import 'package:m3_catvod/tvbox/site_registry.dart';
+import 'package:m3_catvod/tvbox/spider_ext_resolver.dart';
+import 'package:m3_catvod/tvbox/tvbox_config_repository.dart';
+import 'package:m3_catvod/tvbox/tvbox_http_runtime.dart';
 
 /// 一次订阅解析的结果（配置 + 耗时 + 实际使用的地址），供「订阅源」页展示。
 class ParsedConfig {
@@ -62,7 +70,14 @@ class CatVodRepository {
     KernelRouteClient? routeClient,
     SiteRouteStore? routeStore,
     RouteMode? routeMode,
-  }) : _dio =
+    TvBoxHttpSiteRuntime? httpSiteRuntime,
+    ParseEngine? parseEngine,
+    LiveSourceManager? liveSourceManager,
+    SpiderExtResolver? extResolver,
+    bool? preferNativeJs,
+  }) : _preferNativeJs = preferNativeJs ?? Platform.isAndroid,
+       _extResolver = extResolver ?? SpiderExtResolver(),
+       _dio =
            dio ??
            Dio(
              BaseOptions(
@@ -74,8 +89,15 @@ class CatVodRepository {
            ),
        _api = api ?? CatVodApi.instance,
        _routeClient = routeClient ?? KernelRouteClient.instance,
-       _routeMode = routeMode ?? routeModeFromEnv() {
+       _routeMode = routeMode ?? routeModeFromEnv(),
+       _httpRuntime = httpSiteRuntime ?? TvBoxHttpSiteRuntime(),
+       _parseEngine =
+           parseEngine ?? ParseEngine(api: api ?? CatVodApi.instance),
+       _providedLiveManager = liveSourceManager {
     _routeStore = routeStore;
+    _liveManager =
+        _providedLiveManager ??
+        LiveSourceManager(spiderLoader: _loadLiveSpider);
   }
 
   static const _ua =
@@ -83,7 +105,16 @@ class CatVodRepository {
       '(KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 
   final Dio _dio;
+  final bool _preferNativeJs;
   final CatVodApi _api;
+  final TvBoxHttpSiteRuntime _httpRuntime;
+  final ParseEngine _parseEngine;
+  final SpiderExtResolver _extResolver;
+  final SiteRegistry _siteRegistry = SiteRegistry();
+  late final LiveSourceManager _liveManager;
+  final LiveSourceManager? _providedLiveManager;
+  List<TvBoxParse> _parsers = const <TvBoxParse>[];
+  TvBoxConfigRepository? _configRepository;
   final MacCmsClient _macCms = MacCmsClient();
 
   // ── P2 S8/S9：统一路由（off 时完全不碰通道，行为与旧链路逐字节一致） ──
@@ -170,6 +201,22 @@ class CatVodRepository {
     // 中文域名要先转 punycode（饭太硬.cc 这类），否则 DNS 一定失败
     final text = normalizeSubscriptionUrl(raw);
 
+    // P10-E7：单份配置地址先走带版本缓存/条件请求/依赖解析的仓库。
+    // 索引页、HTML 发现页或依赖列表仍交给下面的订阅发现层处理。
+    try {
+      final ConfigLoadResult cached = await (await _configRepo()).load(text);
+      if (cached.snapshot.config.isValid) {
+        sourceLog(
+          'SOURCE_03_C config.cache version=${cached.snapshot.version.substring(0, cached.snapshot.version.length > 12 ? 12 : cached.snapshot.version.length)} '
+          'fromCache=${cached.fromCache} stale=${cached.stale} '
+          'dependencies=${cached.snapshot.dependencies.length}',
+        );
+        return _finish(cached.snapshot.config, text, watch);
+      }
+    } on Object catch (error) {
+      sourceLog('SOURCE_03_C config.cache fallback=$error');
+    }
+
     // ② 配置地址：先走「发现层」——识别格式、展开 urls/proxy 子配置、
     //    收集 spider/js/解析器依赖，最后把各层站点合并成一份。
     //    单条子配置失败只记在节点上，不影响其它分支。
@@ -248,16 +295,36 @@ class CatVodRepository {
 
   /// 把配置交给内核，返回可用站点数。spider jar 由内核下载 + DexClassLoader 加载。
   Future<int> applyConfig(TvBoxConfig config) async {
+    final TvBoxConfig effective = await _resolveSiteExts(config);
     sourceLog(
-      'SOURCE_03_B site.initialize sites=${config.sites.length} '
-      'lives=${config.lives.length} parses=${config.parses.length}',
+      'SOURCE_03_B site.initialize sites=${effective.sites.length} '
+      'lives=${effective.lives.length} parses=${effective.parses.length}',
     );
+    final Map<String, TvBoxSite> previousSites = Map<String, TvBoxSite>.from(
+      _sites,
+    );
+    final List<String> previousFlags = _vipFlags;
+    final List<TvBoxParse> previousParsers = _parsers;
     _sites
       ..clear()
-      ..addEntries(config.sites.map((site) => MapEntry(site.key, site)));
-    _vipFlags = List<String>.unmodifiable(config.flags);
-    final String kernelJson = _toKernelJson(config);
-    final int count = await _api.setConfig(kernelJson, spider: config.spider);
+      ..addEntries(effective.sites.map((site) => MapEntry(site.key, site)));
+    _vipFlags = List<String>.unmodifiable(effective.flags);
+    _parsers = List<TvBoxParse>.unmodifiable(effective.parses);
+    _siteRegistry.update(effective.sites);
+    final String kernelJson = _toKernelJson(effective);
+    final int count;
+    try {
+      count = await _api.setConfig(kernelJson, spider: effective.spider);
+    } on Object catch (error) {
+      _sites
+        ..clear()
+        ..addAll(previousSites);
+      _vipFlags = previousFlags;
+      _parsers = previousParsers;
+      _siteRegistry.update(previousSites.values.toList());
+      sourceLog('SOURCE_03_B config.apply failed=$error restored=true');
+      rethrow;
+    }
     if (_routeMode != RouteMode.off) {
       // 路由是影子能力：不阻塞订阅解析，失败只打日志；
       // 但业务入口会等这一次算完（_applying），避免首个观测落成 missing。
@@ -272,6 +339,54 @@ class CatVodRepository {
       );
     }
     return count;
+  }
+
+  /// P10-E4: every site sees a normalized [TvBoxSite.ext].
+  ///
+  /// Config files commonly store ext as a JSON object, a base64 document, or a
+  /// URL relative to the subscription. The repository resolves URL/base64 ext
+  /// once before handing the config to the native kernel, so the spider never
+  /// has to guess a working directory. Plain JSON and opaque strings stay
+  /// byte-for-byte unchanged; a failed external read keeps the original value
+  /// and leaves the site visible instead of dropping the whole config.
+  Future<TvBoxConfig> _resolveSiteExts(TvBoxConfig config) async {
+    if (config.sites.isEmpty) return config;
+    final List<TvBoxSite> resolved = await Future.wait(
+      config.sites.map(_resolveSiteExt),
+    );
+    return config.withSites(resolved);
+  }
+
+  Future<TvBoxSite> _resolveSiteExt(TvBoxSite site) async {
+    final String ext = site.ext?.trim() ?? '';
+    if (ext.isEmpty) return site;
+    final bool external =
+        ext.startsWith('http://') ||
+        ext.startsWith('https://') ||
+        ext.startsWith('file://') ||
+        ext.startsWith('data:') ||
+        ext.startsWith('base64://') ||
+        RegExp(r'^[A-Za-z0-9+/=_-]{8,}$').hasMatch(ext);
+    if (!external) return site;
+    try {
+      final ResolvedSpiderExt value = await _extResolver.resolve(site);
+      if (value.text.isNotEmpty && value.text != ext) {
+        sourceLog(
+          'SOURCE_03_B ext.resolved site=${site.key} '
+          'fetched=${value.fetched} deps=${value.dependencies.length} '
+          'bytes=${value.text.length}',
+        );
+        debugPrint(
+          'EXT site=${site.key} resolved fetched=${value.fetched} '
+          'bytes=${value.text.length}',
+        );
+        return site.withExt(value.text);
+      }
+    } on Object catch (error) {
+      sourceLog('SOURCE_03_B ext.resolve site=${site.key} failed=$error');
+      debugPrint('EXT site=${site.key} resolve failed: $error');
+    }
+    return site;
   }
 
   /// 把同一份配置交给路由核心，拿回站点轨道判定并落盘。
@@ -313,6 +428,27 @@ class CatVodRepository {
   /// 然后把请求原样交给现有链路；`on` 未获授权，原生桥会拒绝并把模式退回 off。
   /// 永远不会因为观测失败而吞掉业务异常（[run] 的异常原样向上抛）。
   Future<T> _dispatch<T>(
+    String siteKey,
+    String stage,
+    Future<T> Function() run,
+  ) {
+    if (_siteRegistry.of(siteKey) == null) {
+      return _dispatchObserved(siteKey, stage, run);
+    }
+    return _siteRegistry.run(
+      siteKey,
+      (_) => _dispatchObserved(siteKey, stage, run),
+    );
+  }
+
+  Future<T> _runWithSite<T>(String siteKey, Future<T> Function() action) {
+    if (_siteRegistry.of(siteKey) == null) {
+      return action();
+    }
+    return _siteRegistry.run(siteKey, (_) => action());
+  }
+
+  Future<T> _dispatchObserved<T>(
     String siteKey,
     String stage,
     Future<T> Function() run,
@@ -463,40 +599,110 @@ class CatVodRepository {
   /// 只做「取文本 + 解析」，不解码、不播放：诊断页用它给出真实频道数，
   /// 免得「直播源加载成功」变成一句没有内容的空话。
   Future<LiveLoad> loadLive(TvBoxLive live) async {
-    final String text = decodeLiveText(await _getBytes(live.url));
-    final LivePlaylist playlist = parseLivePlaylist(text);
-    final String format = looksLikeM3u(text)
-        ? 'm3u'
-        : (text.contains('#genre#') ? 'txt' : 'unknown');
-    final int bytes = utf8.encode(text).length;
-    final String preview = _previewOf(text);
+    final LiveLoadResult loaded = await _liveManager.load(live);
+    final LivePlaylist playlist = loaded.playlist;
     sourceLog(
-      'SOURCE_03_C live.list name=${live.name} url=${live.url} format=$format '
-      'bytes=$bytes groups=${playlist.groups.length} '
-      'channels=${playlist.channelCount} epg=${playlist.epg.isEmpty ? 0 : 1} '
-      'head=$preview',
+      'SOURCE_03_C live.list name=${live.name} url=${live.url} format=${loaded.format} '
+      'bytes=${loaded.bytes} groups=${playlist.groups.length} '
+      'channels=${playlist.channelCount} epg=${loaded.epg.isEmpty ? 0 : 1} '
+      'head=${loaded.preview}',
     );
     return LiveLoad(
       playlist: playlist,
-      bytes: bytes,
-      format: format,
-      preview: preview,
+      bytes: loaded.bytes,
+      format: loaded.format,
+      preview: loaded.preview,
+      epg: loaded.epg,
     );
+  }
+
+  Future<String> _loadLiveSpider(String api, String ext, String flag) async {
+    String siteKey = api;
+    if (!_sites.containsKey(siteKey)) {
+      for (final TvBoxSite site in _sites.values) {
+        if (site.api?.trim() == api) {
+          siteKey = site.key;
+          break;
+        }
+      }
+    }
+    return _api.liveContent(siteKey: siteKey, flag: flag);
   }
 
   /// 拉节目单（P4：XMLTV，可能是 `epg.xml.gz`）。
   ///
   /// 节目单是锦上添花：取不到就返回空表，直播页照旧能列频道，不把整页拖挂。
+  /// 依次探测直播频道的备用地址，返回第一条可达且不是 HTML 页面的流。
+  ///
+  /// 直播源经常给多条线路，第一条失效时只报播放错误很浪费。这里用受保护的
+  /// HTTP 客户端发一个小范围请求，跳过 4xx/5xx 与网页占位；全部失败时回退到
+  /// 第一条，交给播放器展示真实错误，不在仓库层吞掉。
+  Future<String> selectLiveUrl(
+    LiveChannel channel, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final List<String> urls = channel.urls
+        .map((String url) => url.trim())
+        .where((String url) => url.isNotEmpty)
+        .toList();
+    if (urls.isEmpty) {
+      return '';
+    }
+    for (final String url in urls) {
+      final Uri? uri = Uri.tryParse(url);
+      if (uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https') ||
+          uri.host.isEmpty) {
+        continue;
+      }
+      final Map<String, String> headers = <String, String>{
+        ...LiveHeaderRegistry.of(url),
+        ...channel.headers,
+        if (channel.userAgent.trim().isNotEmpty)
+          'User-Agent': channel.userAgent.trim(),
+        'Accept': '*/*',
+        'Range': 'bytes=0-0',
+      };
+      try {
+        final HttpResponseData response = await _httpRuntime.client.get(
+          uri,
+          siteKey: 'live:${channel.name}',
+          headers: headers,
+          timeout: timeout,
+          maxBytes: 2048,
+        );
+        final int status = response.statusCode;
+        final String contentType =
+            (response.headers.value(HttpHeaders.contentTypeHeader) ?? '')
+                .toLowerCase();
+        final bool reachable =
+            ((status >= 200 && status < 400) || status == 416) &&
+            !contentType.startsWith('text/html');
+        sourceLog(
+          'LIVE probe channel=${channel.name} status=$status '
+          'type=$contentType ok=$reachable url=$url',
+        );
+        if (reachable) {
+          return url;
+        }
+      } on Object catch (error) {
+        sourceLog('LIVE probe channel=${channel.name} failed=$error url=$url');
+      }
+    }
+    sourceLog(
+      'LIVE probe fallback channel=${channel.name} urls=${urls.length}',
+    );
+    return urls.first;
+  }
+
   Future<EpgTable> loadEpg(String url) async {
     if (url.isEmpty) {
       return emptyEpg;
     }
     try {
-      final List<int> bytes = await _getBytes(url);
-      final EpgTable table = epgFromBytes(bytes);
+      final EpgTable table = await _liveManager.fetchEpg(url);
       sourceLog(
-        'SOURCE_03_C live.epg url=$url bytes=${bytes.length} '
-        'gz=${looksLikeGzip(bytes) ? 1 : 0} channels=${table.channelCount} '
+        'SOURCE_03_C live.epg url=$url channels=${table.channelCount} '
         'programmes=${table.programmeCount}',
       );
       return table;
@@ -506,13 +712,24 @@ class CatVodRepository {
     }
   }
 
-  /// 认不出格式时用来判断对方给的是什么（空白折叠后取前 80 字）。
-  String _previewOf(String text) {
-    final String flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (flat.length <= 80) {
-      return flat;
+  /// P10-E7 composition root: one cache-backed repository per app repository.
+  Future<TvBoxConfigRepository> _configRepo() async {
+    final TvBoxConfigRepository? existing = _configRepository;
+    if (existing != null) return existing;
+    ConfigCacheStore cache;
+    try {
+      final Directory support = await getApplicationSupportDirectory();
+      cache = FileConfigCacheStore(
+        Directory('${support.path}${Platform.pathSeparator}tvbox_config'),
+      );
+    } on Object {
+      // Widget tests and headless hosts have no path_provider channel; the
+      // same cache semantics are kept in memory for that lifetime.
+      cache = MemoryConfigCacheStore();
     }
-    return '${flat.substring(0, 80)}…';
+    final TvBoxConfigRepository created = TvBoxConfigRepository(cache: cache);
+    _configRepository = created;
+    return created;
   }
 
   /// 按字节取回（带一次重试）。直播源与订阅信封共用这条底层通路，
@@ -614,41 +831,8 @@ class CatVodRepository {
       if (!config.isValid) {
         return null;
       }
-      // 订阅里的 spider 通常是相对路径（"./fty.jar;md5;xxx"），要相对配置地址解析。
-      final spider = resolveSpider(config.spider, baseUrl);
-      // js 源（drpy 之类）的 api 可能是 `js:./libs/js/drpy2.min.js`，
-      // 也可能只是 `./libs/js/drpy2.min.js`（靠 .js 后缀识别），统一解析成绝对地址。
-      final sites = <TvBoxSite>[];
-      for (final site in config.sites) {
-        final api = site.api;
-        if (api != null && api.isNotEmpty) {
-          final lower = api.toLowerCase();
-          final isJs =
-              api.startsWith('js:') ||
-              api.startsWith('js_') ||
-              lower.endsWith('.js');
-          if (isJs) {
-            final prefixed = api.startsWith('js:');
-            final raw = prefixed ? api.substring(3) : api;
-            final path = raw.split(';').first;
-            if (!path.startsWith('http')) {
-              final resolved = Uri.parse(baseUrl).resolve(path).toString();
-              // drpy 这类 JS 源是 `api`（引擎）+ `ext`（规则）成对出现的，
-              // 只解析 api 会把 `ext` 留成 `./libs/js/007.js`，内核按 URL 抓
-              // 规则时必然失败 —— 这是「站源看着加载成功、实际跑不起来」的
-              // 典型来源。这里把相对 ext 一并按订阅地址解析。
-              sites.add(
-                site
-                    .withApi(prefixed ? 'js:$resolved' : resolved)
-                    .withExt(resolveExt(site.ext, baseUrl)),
-              );
-              continue;
-            }
-          }
-        }
-        sites.add(site);
-      }
-      return config.replacedSpider(spider).withSites(sites);
+      // 与 TvBoxConfigRepository 共用同一套相对路径归一化（spider/jar/site/ext/live/parse）。
+      return TvBoxConfigRepository.normalizeConfig(config, baseUrl);
     } on Object {
       return null;
     }
@@ -800,9 +984,13 @@ class CatVodRepository {
     // （真机上就是「点进站源一片空白」）。这条分流与搜索/分类/详情/播放同口径。
     final TvBoxSite? jsSite = _jsSiteOrNull(siteKey);
     if (jsSite != null) {
-      return _homeWithJsSite(jsSite);
+      return _runWithSite(siteKey, () => _homeWithJsSite(jsSite));
     }
     return _dispatch(siteKey, 'HOME', () async {
+      final TvBoxSite? httpSite = _httpSiteOrNull(siteKey);
+      if (httpSite != null) {
+        return _httpRuntime.home(httpSite);
+      }
       final root = _macCmsRoot(siteKey);
       if (root != null && _guardBroken(siteKey)) {
         final viaMac = await _tryMacCms(() => _macCms.home(root));
@@ -834,6 +1022,15 @@ class CatVodRepository {
     final TvBoxSite? jsSite = _jsSiteOrNull(siteKey);
     if (jsSite != null) {
       return _categoryWithJsSite(jsSite, tid, page, filters: filters);
+    }
+    final TvBoxSite? httpSite = _httpSiteOrNull(siteKey);
+    if (httpSite != null) {
+      return _httpRuntime.category(
+        httpSite,
+        typeId: tid,
+        page: page,
+        filters: filters,
+      );
     }
     final CategoryContent content = CategoryContent.fromJson(
       decodeKernelJson(
@@ -880,6 +1077,15 @@ class CatVodRepository {
             final Vod? viaJs = await _detailWithJsSite(jsSite, vodId);
             diagOk = viaJs != null;
             return viaJs;
+          }
+          final TvBoxSite? httpSite = _httpSiteOrNull(siteKey);
+          if (httpSite != null) {
+            final List<Vod> vods = await _httpRuntime.detail(httpSite, vodId);
+            if (vods.isEmpty) {
+              return null;
+            }
+            diagOk = true;
+            return await _expandPanShare(vods.first);
           }
           final root = _macCmsRoot(siteKey);
           if (root != null && _guardBroken(siteKey)) {
@@ -1022,6 +1228,10 @@ class CatVodRepository {
     if (jsSite != null) {
       return _searchWithJsSite(jsSite, keyword);
     }
+    final TvBoxSite? httpSite = _httpSiteOrNull(siteKey);
+    if (httpSite != null) {
+      return _httpRuntime.search(httpSite, keyword);
+    }
     final String raw = await _api.search(
       siteKey: siteKey,
       keyword: keyword,
@@ -1062,6 +1272,16 @@ class CatVodRepository {
   }) => _dispatch(siteKey, 'PLAY', () async {
     // null/缺省 → 用订阅级 flags；显式传入（包括空列表）→ 以调用方为准。
     final List<String> effectiveVipFlags = vipFlags ?? _vipFlags;
+    // P10-E6: 直播频道 URL 的 Header 来自 LiveSourceManager 的注册表，
+    // 必须回灌到统一播放链路（代理、Range、Cookie 策略继续生效）。
+    if (siteKey == 'live') {
+      return _resolvePlaybackContent(
+        PlayerContent(parse: 0, url: id, header: LiveHeaderRegistry.of(id)),
+        flag: flag,
+        siteKey: siteKey,
+        forceProxy: forceProxy,
+      );
+    }
     // P4：JS 站源的播放地址由蜘蛛自己给（内核里这类站源根本跑不起来），
     // 先于网盘判定 —— 蜘蛛可能直接返回一条网盘分享链接，但那是它自己算好的。
     final TvBoxSite? jsSite = _jsSiteOrNull(siteKey);
@@ -1076,6 +1296,16 @@ class CatVodRepository {
         content,
         siteKey: jsSite.key,
         flag: flag,
+        forceProxy: forceProxy,
+      );
+    }
+    final TvBoxSite? httpSite = _httpSiteOrNull(siteKey);
+    if (httpSite != null) {
+      final PlayerContent content = _httpRuntime.play(httpSite, id);
+      return _resolvePlaybackContent(
+        content,
+        flag: flag,
+        siteKey: siteKey,
         forceProxy: forceProxy,
       );
     }
@@ -1109,9 +1339,13 @@ class CatVodRepository {
         '${pan.providerLabel}的解析器还没实现，不会借用夸克接口硬播。',
       );
     }
-    if (id.startsWith('http://') || id.startsWith('https://')) {
+    if (!_sites.containsKey(siteKey) &&
+        (id.startsWith('http://') || id.startsWith('https://'))) {
       // C3：网盘（夸克自有盘 / 阿里云盘）取到的 CDN 直链本身就是媒体地址。
       // 过去这里会把直链当成站点 id 再交给内核，内核里没有这个站点 → 必然失败。
+      // P10-E：配置里已声明的站源（JAR / 原生 JS / 其它内核 Spider）即便
+      // 选集 id 形如 http(s)，也可能只是待解析页；必须由 Spider 的
+      // playerContent 决定 parse/直链，不能绕过内核直接当成媒体地址。
       return _directMediaContent(id, forceProxy: forceProxy);
     }
     if (_looksLikeUnsupportedPan(id)) {
@@ -1133,7 +1367,24 @@ class CatVodRepository {
         ),
       ),
     );
-    final url = content.url.isNotEmpty ? content.url : content.playUrl;
+    return _resolvePlaybackContent(
+      content,
+      flag: flag,
+      siteKey: siteKey,
+      forceProxy: forceProxy,
+    );
+  });
+
+  /// Shared playback hand-off for HTTP/kernel sites. Addresses returned by a
+  /// parser or sniffer go through the same ProxyDecision/SSRF path as direct
+  /// media URLs; a parser failure never downgrades to an unvalidated fetch.
+  Future<PlayerContent> _resolvePlaybackContent(
+    PlayerContent content, {
+    required String flag,
+    required String siteKey,
+    required bool forceProxy,
+  }) async {
+    final String url = content.url.isNotEmpty ? content.url : content.playUrl;
     sourceLog(
       'SOURCE_03_B media.resolve site=$siteKey flag=$flag parse=${content.parse} '
       'hdr=${content.header.length} url.host=${Uri.tryParse(url)?.host ?? '-'} '
@@ -1143,7 +1394,7 @@ class CatVodRepository {
       'SOURCE_03_B header.extract n=${content.header.length} '
       'keys=${content.header.keys.join('|')}',
     );
-    if (content.parse == 0 || url.isEmpty) {
+    if (content.parse == 0 || url.isEmpty || _looksLikeMedia(url)) {
       return _finalizePlayback(
         content,
         url,
@@ -1151,24 +1402,36 @@ class CatVodRepository {
         forceProxy: forceProxy,
       );
     }
-    if (_looksLikeMedia(url)) {
-      return _finalizePlayback(
-        content,
-        url,
-        refresh: MediaRefreshSource.siteSource,
-        forceProxy: forceProxy,
+    String? media;
+    try {
+      final ParsedMedia? parsed = await _parseEngine.parse(
+        parsers: _parsers,
+        flag: flag,
+        url: url,
+        header: content.header,
       );
+      if (parsed != null) {
+        media = parsed.url;
+        sourceLog(
+          'SOURCE_03_B media.parse ok parser=${parsed.parser.name} '
+          'media.host=${Uri.tryParse(media)?.host ?? '-'}',
+        );
+      }
+    } on ParseFailure catch (error) {
+      sourceLog('SOURCE_03_B media.parse failed kind=${error.kind.name}');
+    } on Object catch (error) {
+      sourceLog('SOURCE_03_B media.parse failed err=${error.runtimeType}');
     }
-    // parse=1：地址是播放页，用原生 WebView 嗅探真实媒体流
-    final media = await _api.sniff(url, timeoutMs: 15000);
-    sourceLog(
-      'SOURCE_03_B media.sniff ${media == null || media.isEmpty ? 'fail' : 'ok'} '
-      'page.host=${Uri.tryParse(url)?.host ?? '-'} '
-      'media.host=${media == null || media.isEmpty ? '-' : (Uri.tryParse(media)?.host ?? '-')}',
-    );
+    // parse=1 且解析器没有给出结果时，保留原有 WebView 嗅探兜底。
     if (media == null || media.isEmpty) {
-      // 解析失败时不能把「播放页地址」交给 Media3：那会让播放器去拉一个 HTML 页，
-      // 最终以 `Source error` 收场，用户看不出到底是没解析还是没网。
+      media = await _api.sniff(url, timeoutMs: 15000);
+      sourceLog(
+        'SOURCE_03_B media.sniff ${media == null || media.isEmpty ? 'fail' : 'ok'} '
+        'page.host=${Uri.tryParse(url)?.host ?? '-'} '
+        'media.host=${media == null || media.isEmpty ? '-' : (Uri.tryParse(media)?.host ?? '-')}',
+      );
+    }
+    if (media == null || media.isEmpty) {
       throw SourcePlayException(
         '这条线路需要解析，但自动解析没有取到播放地址（${Uri.tryParse(url)?.host ?? '未知站点'}），先换一条线路试试。',
       );
@@ -1179,7 +1442,7 @@ class CatVodRepository {
       refresh: MediaRefreshSource.siteSource,
       forceProxy: forceProxy,
     );
-  });
+  }
 
   /// C3：直链地址（网盘 CDN / 自有盘文件）不需要经过站源内核，直接播放。
   ///
@@ -1233,9 +1496,7 @@ class CatVodRepository {
     );
     _logProxyDecision(preDecision, prePlan, url);
     if (preDecision != null && preDecision.isBlocked) {
-      throw SourcePlayException(
-        '媒体地址未通过安全校验（${preDecision.reason}），已停止加载。',
-      );
+      throw SourcePlayException('媒体地址未通过安全校验（${preDecision.reason}），已停止加载。');
     }
     // 需要代理的地址（header/HLS/DASH/forceProxy）不做 Dart 直连探测，
     // 避免绕过代理层的 SSRF 检查；探测只服务于无头直链的格式判定。
@@ -1303,7 +1564,8 @@ class CatVodRepository {
     if (effective.isUnavailable && !effective.fallbackAllowed) {
       throw SourcePlayException('代理暂不可用（${effective.reason}），当前线路要求代理加载。');
     }
-    if (!plan.needsProxy && (effective.isProxyRequired || effective.isProxyPreferred)) {
+    if (!plan.needsProxy &&
+        (effective.isProxyRequired || effective.isProxyPreferred)) {
       // 原生侧按 kind/headers 判定需要代理（例如扩展名缺失但 URL 查询提示格式）。
       // 用同一份 builder 生成“需要代理”的计划，保持两条记录一致。
       sourceLog(
@@ -1712,7 +1974,40 @@ class CatVodRepository {
     if (site == null) {
       return null;
     }
-    return isJsSiteApi(site.api) ? site : null;
+    if (!isJsSiteApi(site.api)) return null;
+    // Android uses the bundled FongMi QuickJS runtime first so ES modules,
+    // default-export Spider classes and Promise-returning methods work. Other
+    // platforms (and non-HTTP JS references) keep the Dart compatibility path.
+    if (_preferNativeJs && _isNativeJsSite(site)) return null;
+    return site;
+  }
+
+  bool _isNativeJsSite(TvBoxSite site) {
+    final String api = site.api?.trim() ?? '';
+    if (!api.endsWith('.js') &&
+        !api.startsWith('js:http://') &&
+        !api.startsWith('js:https://')) {
+      return false;
+    }
+    final String raw = api.startsWith('js:') ? api.substring(3).trim() : api;
+    final Uri? uri = Uri.tryParse(raw);
+    return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+  }
+
+  /// P10-E2/E3: type 0/1/4 HTTP 站点走 Dart 侧采集器，补齐内核缺失的
+  /// 实际执行通道。JS 站点仍优先走 `_jsSiteOrNull`，不会被这里截走。
+  TvBoxSite? _httpSiteOrNull(String siteKey) {
+    final TvBoxSite? site = _sites[siteKey];
+    if (site == null) return null;
+    if (site.type != 0 && site.type != 1 && site.type != 4) return null;
+    if (isJsSiteApi(site.api)) return null;
+    final String api = site.api?.trim() ?? '';
+    if (api.isEmpty) return null;
+    final Uri? uri = Uri.tryParse(api);
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      return null;
+    }
+    return site;
   }
 
   /// 用 [JsSiteClient] 走真实蜘蛛搜索（`req()` 缺响应由 Dart 补取后重放）。
@@ -1757,9 +2052,9 @@ class CatVodRepository {
   Future<PlayerContent> _playerWithJsSite(
     TvBoxSite site,
     String flag,
-    String id,
-    [List<String> vipFlags = const <String>[]]
-  ) async {
+    String id, [
+    List<String> vipFlags = const <String>[],
+  ]) async {
     try {
       final JsSiteClient client = _jsClients[site.key] ??=
           await JsSiteClient.open(site: site, cache: _scriptCache);
@@ -1945,9 +2240,18 @@ String kernelConfigJson(TvBoxConfig config) {
           'type': site.type,
           if (site.api != null) 'api': site.api,
           if (site.ext != null) 'ext': site.ext,
+          if (site.jar != null && site.jar!.isNotEmpty) 'jar': site.jar,
+          if (site.header != null) 'header': site.header,
+          if (site.timeout > 0) 'timeout': site.timeout,
           'searchable': site.searchable,
           'quickSearch': site.quickSearch,
           'filterable': site.filterable,
+          'changeable': site.changeable,
+          if (site.click != null) 'click': site.click,
+          if (site.playUrl != null) 'playUrl': site.playUrl,
+          if (site.style != null) 'style': site.style,
+          if (site.hide != 0) 'hide': site.hide,
+          if (site.categories.isNotEmpty) 'categories': site.categories,
           if (site.playerType != 0) 'playerType': site.playerType,
         },
     ],

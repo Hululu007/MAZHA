@@ -22,6 +22,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -118,6 +119,10 @@ public final class CatVodEngine {
     }
     /** 已经装好的 spider jar 地址，重复 setConfig 不重复下载。 */
     private volatile String spiderRef;
+    /** P10-E1: verified download/cache manager; loaders remain owned by this engine. */
+    private SpiderJarManager jarManager;
+    /** Per-site jar loaders, keyed by the site jar spec. */
+    private final Map<String, DexClassLoader> siteLoaders = new ConcurrentHashMap<>();
     /** 自检挑出来的「真能出片」的站点（首页会自动切过去）。 */
     private volatile String bestSiteKey = "";
 
@@ -171,13 +176,19 @@ public final class CatVodEngine {
         public final String api;
         public final String ext;
         public final int type;
+        public final String jar;
 
         Site(String key, String name, String api, String ext, int type) {
+            this(key, name, api, ext, type, "");
+        }
+
+        Site(String key, String name, String api, String ext, int type, String jar) {
             this.key = key;
             this.name = name;
             this.api = api;
             this.ext = ext;
             this.type = type;
+            this.jar = jar == null ? "" : jar;
         }
     }
 
@@ -185,6 +196,7 @@ public final class CatVodEngine {
         this.context = context.getApplicationContext();
         this.cacheDir = cacheDir;
         this.activity = activity;
+        this.jarManager = new SpiderJarManager(cacheDir);
 
         Runtime.set(this.context);
         // jar 里的 Init.init 会去 openOrCreateDatabase("tv")，目录不存在就抛
@@ -257,13 +269,29 @@ public final class CatVodEngine {
 
     /** 站点表来自订阅合并后的 JSON；`spider` 是订阅里那个 jar 的绝对地址。 */
     public synchronized int setConfig(String configJson, String spider) throws Exception {
-        destroyAll();
-        sites.clear();
-        ensureSpiderThread();
-        if (spider != null && !spider.isEmpty()) {
-            installSpiderJar(spider);
-        }
+        // P10-E：先完成解析与全局 JAR 预加载，再销毁旧配置。任何前置失败都不会
+        // 破坏当前站源；旧 Spider 实例仍可继续服务直到新配置原子切换。
         JSONObject root = new JSONObject(configJson);
+        JSONArray array = root.optJSONArray("sites");
+        java.util.LinkedHashMap<String, Site> nextSites = new java.util.LinkedHashMap<>();
+        if (array != null) {
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject item = array.optJSONObject(i);
+                if (item == null) {
+                    continue;
+                }
+                String key = item.optString("key", "");
+                if (key.isEmpty()) {
+                    continue;
+                }
+                String api = item.optString("api", "");
+                String ext = extOf(item);
+                String name = item.optString("name", key);
+                int type = item.optInt("type", 0);
+                String jar = item.optString("jar", "");
+                nextSites.put(key, new Site(key, name, api, ext, type, jar));
+            }
+        }
         // 订阅里的 hosts（"老域名=新域名"）灌进热替换表，救那些域名写死在 dex 里的源
         JSONArray hosts = root.optJSONArray("hosts");
         java.util.List<String> hostList = new java.util.ArrayList<>();
@@ -275,29 +303,21 @@ public final class CatVodEngine {
                 }
             }
         }
+        ensureSpiderThread();
+        if (spider != null && !spider.isEmpty()) {
+            if (!installSpiderJar(spider)) {
+                throw new java.io.IOException("全局 spider jar 加载失败，保留旧配置");
+            }
+        }
+
+        destroyAll();
+        sites.clear();
+        siteLoaders.clear();
+        sites.putAll(nextSites);
         com.github.catvod.net.HostMap.putAll(hostList);
         // 内核 OkHttp 由 :kernel 提供，域名改写通过 NetHooks 扩展点注入（S3）
         com.github.catvod.net.NetHooks.setHostRewriter(com.github.catvod.net.HostMap::rewrite);
         Log.i(TAG, "config hosts=" + com.github.catvod.net.HostMap.size());
-        JSONArray array = root.optJSONArray("sites");
-        if (array == null) {
-            return 0;
-        }
-        for (int i = 0; i < array.length(); i++) {
-            JSONObject item = array.optJSONObject(i);
-            if (item == null) {
-                continue;
-            }
-            String key = item.optString("key", "");
-            if (key.isEmpty()) {
-                continue;
-            }
-            String api = item.optString("api", "");
-            String ext = extOf(item);
-            String name = item.optString("name", key);
-            int type = item.optInt("type", 0);
-            sites.put(key, new Site(key, name, api, ext, type));
-        }
         Log.i(TAG, "config loaded, sites=" + sites.size());
         // 后台自检：哪些站源真的能「首页出条目 → 详情可打开」
         // SOURCE-P2-03：探针是低优先级任务——前台调用插队，必要时整批让路。
@@ -1209,6 +1229,77 @@ public final class CatVodEngine {
         }
     }
 
+    /** P10-E6: 直播 Spider 入口，返回配置声明的直播清单文本（JSON/M3U/TXT）。 */
+    public String liveContent(String key, String flag) throws Exception {
+        String raw = withTimeout(key, true,
+                () -> spider(key).liveContent(flag == null ? "" : flag),
+                FOREGROUND_BUDGET_SECONDS);
+        if (raw == null) return "";
+        Log.i(TAG, "live[" + key + "] " + raw.length() + "B");
+        return raw;
+    }
+
+    /**
+     * P10-E5: invoke the global spider jar's CatVod JSON extension parser.
+     * FongMi contract: Json<key>.parse(jxs, url) and
+     * Mix<key>.parse(jxs, name, flag, url), both returning org.json.JSONObject.
+     */
+    public String parseJsonExt(String key, String flag, String name, String url,
+                               String jxsJson, boolean mix) throws Exception {
+        final String parserKey = key == null ? "" : key.trim();
+        if (parserKey.isEmpty()) throw new IllegalArgumentException("解析器 key 为空");
+        final String target = url == null ? "" : url;
+        final String source = jxsJson == null || jxsJson.isEmpty() ? "{}" : jxsJson;
+        try {
+            return withTimeout("parse:" + parserKey, true, () -> {
+                if (dexLoader == null) {
+                    throw new IllegalStateException("尚未加载全局 spider JAR，无法使用 JAR 扩展解析器");
+                }
+                JSONObject root = new JSONObject(source);
+                Class<?> clazz = loadSpiderClass("com.github.catvod.parser."
+                        + (mix ? "Mix" : "Json") + parserKey, null);
+                Object result;
+                if (mix) {
+                    LinkedHashMap<String, java.util.HashMap<String, String>> jxs =
+                            new LinkedHashMap<>();
+                    java.util.Iterator<String> it = root.keys();
+                    while (it.hasNext()) {
+                        String itemKey = it.next();
+                        JSONObject item = root.optJSONObject(itemKey);
+                        if (item == null) continue;
+                        java.util.HashMap<String, String> value = new java.util.HashMap<>();
+                        java.util.Iterator<String> fields = item.keys();
+                        while (fields.hasNext()) {
+                            String field = fields.next();
+                            value.put(field, item.optString(field, ""));
+                        }
+                        jxs.put(itemKey, value);
+                    }
+                    java.lang.reflect.Method method = clazz.getMethod("parse",
+                            LinkedHashMap.class, String.class, String.class, String.class);
+                    result = method.invoke(null, jxs, name == null ? "" : name,
+                            flag == null ? "" : flag, target);
+                } else {
+                    LinkedHashMap<String, String> jxs = new LinkedHashMap<>();
+                    java.util.Iterator<String> it = root.keys();
+                    while (it.hasNext()) {
+                        String itemKey = it.next();
+                        jxs.put(itemKey, root.optString(itemKey, ""));
+                    }
+                    java.lang.reflect.Method method = clazz.getMethod("parse",
+                            LinkedHashMap.class, String.class);
+                    result = method.invoke(null, jxs, target);
+                }
+                return result == null ? "" : result.toString();
+            }, FOREGROUND_BUDGET_SECONDS);
+        } catch (java.lang.reflect.InvocationTargetException error) {
+            Throwable cause = error.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw new IllegalStateException("JAR 解析器执行失败: " + cause, cause);
+        }
+    }
+
     public synchronized void destroyAll() {
         for (Spider spider : spiders.values()) {
             try {
@@ -1226,47 +1317,22 @@ public final class CatVodEngine {
      * TVBox 的 `csp_XXX` 站点并不是宿主内置的，而是各订阅自己发的 jar 里的类；
      * 早先只做 `Class.forName` 会直接 ClassNotFound（真机上报 SP360 就是这样）。
      */
-    private void installSpiderJar(String raw) {
-        SpiderJarSpec spec = SpiderJarSpec.parse(raw);
-        if (!spec.isValid()) {
-            Log.w(TAG, "spider jar spec rejected: reason=" + spec.error);
-            return;
-        }
-        String cacheKey = spec.cacheKey();
+    private boolean installSpiderJar(String raw) {
+        String cacheKey = raw == null ? "" : raw.trim();
         if (cacheKey.equals(spiderRef) && dexLoader != null) {
-            return;
+            return true;
         }
-        File jar = new File(cacheDir, "spider.jar");
-        File tmp = new File(cacheDir, "spider.jar.download");
-        File backup = new File(cacheDir, "spider.jar.bak");
-        boolean hadJar = jar.isFile();
-        boolean swapped = false;
-        DexClassLoader previousLoader = dexLoader;
-        String previousRef = spiderRef;
         try {
-            downloadJar(spec.url, tmp);
-            long size = tmp.length();
-            String actual = SpiderJarSpec.md5Of(tmp);
-            if (spec.md5 != null && !SpiderJarSpec.matches(spec.md5, actual)) {
-                // 校验失败：不覆盖已有 jar，也不动 dexLoader。
-                Log.w(TAG, "spider jar md5 mismatch: expected=" + spec.md5
-                        + " actual=" + actual + " size=" + size + " url=" + spec.url);
-                deleteQuietly(tmp);
-                return;
+            if (jarManager == null) {
+                jarManager = new SpiderJarManager(cacheDir);
             }
-            // 先备份旧 jar，再原子换入新文件；安装失败可回滚。
-            deleteQuietly(backup);
-            if (hadJar) {
-                if (!jar.renameTo(backup)) {
-                    copyFile(jar, backup);
-                    deleteQuietly(jar);
-                }
+            // 统一交给 manager：它同时理解 URL;md5;HASH 与可选的 ;sha256;HASH。
+            SpiderJarManager.Result result = jarManager.ensure(raw, null, null);
+            if (result == null || !result.ok || result.file == null) {
+                Log.w(TAG, "spider jar rejected: " + (result == null ? "no-result" : result.error));
+                return false;
             }
-            if (!tmp.renameTo(jar)) {
-                copyFile(tmp, jar);
-                deleteQuietly(tmp);
-            }
-            swapped = true;
+            File jar = result.file;
             File dexOut = new File(cacheDir, "dex");
             //noinspection ResultOfMethodCallIgnored
             dexOut.mkdirs();
@@ -1276,51 +1342,27 @@ public final class CatVodEngine {
                     dexOut.getAbsolutePath(),
                     null,
                     context.getClassLoader());
-            dexLoader = candidate;
-            // 关键一步（对齐 TVBox 的 JarLoader）：jar 里的 Init.init(Context) 负责初始化
-            // Local / 加密库 / 加固壳自带的 so。必须交给它做 —— 我们自己 System.load
-            // 那个 guard 库只会拿到 JNI_ERR，而且失败结果会被进程缓存，后面再也救不回来。
-            // 顺序很关键：先让 jar 自己的 Init 建立内部静态（App/Local/加密表），
-            // 再补它的 null 静态字段。反过来做，Init 会把我们填好的 Context 覆盖回 null，
-            // 之后 jar 内部 getSharedPreferences 就会空指针（实测过）。
-            // 先把 jar 依赖的日志库硬加载一遍：SpiderDebug 内部静态引用它，
-            // 但 R8 与动态类加载都不保证能解析到（实测 NoClassDefFoundError）。
+            // 先完整初始化候选 loader，成功之前不改 dexLoader，旧站点继续可用。
             try {
                 Class.forName("com.orhanobut.logger.Logger", true, CatVodEngine.class.getClassLoader());
-                Log.i(TAG, "logger ready: com.orhanobut.logger.Logger");
             } catch (Throwable t) {
                 Log.w(TAG, "logger missing: " + t);
             }
-            initJarContext(dexLoader);
-            seedAllContextFields(jar, dexLoader);
-            // Init 之后再补一轮：有些类的静态 Context 是 Init 期间才被赋值/清空的。
-            seedStaticContext(dexLoader);
-            seedAllContextFields(jar, dexLoader);
+            initJarContext(candidate);
+            seedAllContextFields(jar, candidate);
+            seedStaticContext(candidate);
+            seedAllContextFields(jar, candidate);
+            dexLoader = candidate;
             spiderRef = cacheKey;
-            deleteQuietly(backup);
-            Log.i(TAG, "spider jar ready: url=" + spec.url + " md5="
-                    + (spec.md5 == null ? "none" : spec.md5) + " actual=" + actual
-                    + " size=" + jar.length() + " bytes");
+            Log.i(TAG, "spider jar ready: url=" + result.url + " md5="
+                    + (result.md5 == null ? "none" : result.md5)
+                    + " sha256=" + result.sha256
+                    + " size=" + jar.length() + " bytes cache=" + result.fromCache);
+            return true;
         } catch (Throwable t) {
-            // 失败必须留下明确日志，并且回滚到"旧的可用 jar + 旧的 loader"。
-            deleteQuietly(tmp);
-            if (swapped) {
-                if (hadJar && backup.isFile()) {
-                    deleteQuietly(jar);
-                    if (!backup.renameTo(jar)) {
-                        try {
-                            copyFile(backup, jar);
-                        } catch (Throwable copy) {
-                            Log.e(TAG, "spider jar rollback copy failed: " + copy);
-                        }
-                    }
-                } else if (!hadJar) {
-                    deleteQuietly(jar);
-                }
-            }
-            dexLoader = previousLoader;
-            spiderRef = previousRef;
-            Log.w(TAG, "spider jar failed: url=" + spec.url + " -> " + t);
+            // manager 已保留旧缓存；这里更不替换正在使用的 dexLoader。
+            Log.w(TAG, "spider jar failed: " + t);
+            return false;
         }
     }
 
@@ -1474,6 +1516,41 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
         }
     }
 
+    private synchronized DexClassLoader loadSiteLoader(Site site) throws Exception {
+        if (site.jar == null || site.jar.trim().isEmpty()) {
+            return null;
+        }
+        String spec = site.jar.trim();
+        DexClassLoader cached = siteLoaders.get(spec);
+        if (cached != null) {
+            return cached;
+        }
+        if (jarManager == null) {
+            jarManager = new SpiderJarManager(cacheDir);
+        }
+        SpiderJarManager.Result result = jarManager.ensure(spec, null, null);
+        if (!result.ok || result.file == null) {
+            throw new IOException("站点 jar 下载/校验失败：" + result.error);
+        }
+        File dexOut = new File(cacheDir, "dex-site");
+        //noinspection ResultOfMethodCallIgnored
+        dexOut.mkdirs();
+        sealReadOnly(result.file);
+        DexClassLoader loader = new DexClassLoader(
+                result.file.getAbsolutePath(),
+                dexOut.getAbsolutePath(),
+                null,
+                context.getClassLoader());
+        initJarContext(loader);
+        seedAllContextFields(result.file, loader);
+        seedStaticContext(loader);
+        seedAllContextFields(result.file, loader);
+        siteLoaders.put(spec, loader);
+        Log.i(TAG, "site jar ready: " + site.name + " sha256=" + result.sha256
+                + " bytes=" + result.file.length());
+        return loader;
+    }
+
     private synchronized Spider spider(String key) throws Exception {
         Spider cached = spiders.get(key);
         if (cached != null) {
@@ -1552,13 +1629,14 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
                 candidates.add(bare);
                 candidates.add("csp_" + bare);
             }
+            DexClassLoader siteLoader = loadSiteLoader(site);
             Throwable lastError = null;
             String className;
             for (String candidate : candidates) {
                 className = "com.github.catvod.spider." + candidate;
                 Class<?> clazz;
                 try {
-                    clazz = loadSpiderClass(className);
+                    clazz = loadSpiderClass(className, siteLoader);
                 } catch (ClassNotFoundException notFound) {
                     lastError = notFound;
                     if (guarded) {
@@ -1602,7 +1680,7 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
                     "站点「" + site.name + "」的 spider 加载失败：" + rootText, lastError);
         }
         if (api.endsWith(".js") || api.startsWith("js:") || api.startsWith("js_")) {
-            return new JsSpider(api, site.ext);
+            return new HybridJsSpider(api, site.ext);
         }
         throw new UnsupportedOperationException(
                 "站点「" + site.name + "」的源类型不在 CatVodSpider 内核里：" + api);
@@ -1705,7 +1783,7 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
         }
         return null;
     }
-    private Class<?> loadSpiderClass(String className) throws ClassNotFoundException {
+    private Class<?> loadSpiderClass(String className, DexClassLoader siteLoader) throws ClassNotFoundException {
         // Wogg must come from the gao jar: the copy inside the subscription jar still
         // points at wogg.xxooo.cf (now resolves to [::]). gao's one uses www.wogg.net.
         {
@@ -1723,6 +1801,12 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
                 // gao 里没有：继续走普通三级查找，但先把别名记下来，
                 // fallback.jar 里往往有同名未加固实现。
                 Log.i(TAG, "ALIAS " + className + " -> " + preferred + " (fallback?)");
+            }
+        }
+        if (siteLoader != null) {
+            try {
+                return siteLoader.loadClass(className);
+            } catch (ClassNotFoundException ignored) {
             }
         }
         try {

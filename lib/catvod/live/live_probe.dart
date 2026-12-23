@@ -1,3 +1,4 @@
+import 'package:m3_catvod/catvod/live/epg_parser.dart';
 import 'package:m3_catvod/catvod/live/live_parser.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 
@@ -12,9 +13,13 @@ class LiveLoad {
     required this.bytes,
     required this.format,
     this.preview = '',
+    this.epg = emptyEpg,
   });
 
   final LivePlaylist playlist;
+
+  /// 已按直播源基址解析并拉取好的 XMLTV 节目单；拉取失败时为空表。
+  final EpgTable epg;
 
   /// 正文的 UTF-8 字节数（用于说明「确实取到了东西」）。
   final int bytes;
