@@ -1,0 +1,16 @@
+P10-C2 epA3 刷新：HTTP 403 → 重新解析取得新地址/新 Cookie → HLS 成功
+
+同一 session id（ee9d5ca7）的 playback_diag.jsonl 关键事件：
+{"ts":"2026-12-23T00:58:50.728115Z","sid":"ee9d5ca7","ep":0,"evt":"media_type_detected","stage":"playback","outcome":"success","site":"p10c_local","flag":"线路A","app":"","cfg":"fp2:1adee6debb43afd05938157282d26812","kind":"hls","by":"url","hint":"hls"}
+{"ts":"2026-12-23T00:58:53.819279Z","sid":"ee9d5ca7","ep":0,"evt":"playback_error","stage":"playback","outcome":"failed","site":"p10c_local","flag":"线路A","app":"","cfg":"fp2:1adee6debb43afd05938157282d26812","cls":"platform","code":"video","msg_digest":"PlatformException(VideoError, Video player had error ty: Source ","stage_name":"media3_prepare","contract":"playback_error.v2","category":"HTTP_403","http_status":"403","error_code":"ERROR_CODE_IO_BAD_HTTP_STATUS","request_stage":"open","media_type":"hls","retryable":"false","source_type":"remote","error_source":"native_bridge","occurred_at_ms":1797987533818}
+{"ts":"2026-12-23T00:58:53.838821Z","sid":"ee9d5ca7","ep":0,"evt":"media_type_detected","stage":"playback","outcome":"success","site":"p10c_local","flag":"线路A","app":"","cfg":"fp2:1adee6debb43afd05938157282d26812","kind":"hls","by":"url","hint":"hls"}
+{"ts":"2026-12-23T00:58:54.157300Z","sid":"ee9d5ca7","ep":0,"evt":"player_initialized","stage":"playback","outcome":"success","site":"p10c_local","flag":"线路A","app":"","cfg":"fp2:1adee6debb43afd05938157282d26812","ms":318,"dur_ms":50000,"width":320,"height":184}
+
+对应服务端请求计数（/__state，测试期间内存计数）：
+play_counts={"epA3":2}
+manifest_hits={"expired":4,"master":1}
+variant_hits={"variant":1}
+segment_hits：seg1..seg5 各 1
+请求序列：/hls/expired.m3u8 4 次（Media3 重试，均 403）→ /hls/master.m3u8?try=2 1 次（X-P10C: ok, Cookie: p10c=refreshed; gen=2）→ variant + seg1..seg5 全部带新 Cookie。
+结论：第一次 playerContent 返回旧地址 + cookie gen=1；403 后重新解析同一集，第二次 playerContent 返回可用地址 + cookie gen=2，并实际用于后续全部 HLS 请求。
+附：本轮修复了 JsSpiderEngine 的跨顶层调用网络响应缓存残留（此前第二次调用仍返回第一次的响应）；修复后单测 test/p4_js_http_replay_test.dart 通过。

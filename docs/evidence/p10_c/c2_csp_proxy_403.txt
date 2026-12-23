@@ -1,0 +1,14 @@
+P10-C2 csp/jar 站走真实本地代理：壳内代理对 127.0.0.1 上游的 SSRF 防护（HTTP 403）
+
+夹具：TVBox csp 站 p10c_csp（type=3，api=csp_p10c，spider=http://127.0.0.1:8765/spider.jar），
+手写 Spider 返回 HLS http://127.0.0.1:8765/hls/master.m3u8?eid=epP2。
+验证链路：csp jar → 内核 _api.player → Dart _finalizePlayback → _attachProxy → 原生 ProxyServer。
+设备 logcat：
+PROXY hls blocked url_len=46 reason=blocked address 127.0.0.0/8
+PROXY request do=m3u8 url_len=62 status=403 ms=2
+
+playback_diag.jsonl：
+{"ts":"2026-12-23T01:19:40.727180Z","sid":"54ce7cb5","ep":0,"evt":"playback_error","stage":"playback","outcome":"failed","site":"p10c_csp","flag":"线路P","app":"","cfg":"fp2:e51b7632cbaff069e7d71b042303f287","cls":"platform","code":"video","msg_digest":"PlatformException(VideoError, Video player had error ty: Source ","stage_name":"media3_prepare","contract":"playback_error.v2","category":"HTTP_403","http_status":"403","error_code":"ERROR_CODE_IO_BAD_HTTP_STATUS","request_stage":"open","media_type":"hls","retryable":"false","source_type":"localProxy","error_source":"native_bridge","occurred_at_ms":1797988780726}
+
+服务端 /__state：代理未发出的上游请求为 0；观察到 3 次来自 Dart 直探的 master 请求（has_x=false, cookie=""），随后 Media3 看到本地代理返回的 403，Release 诊断正确标记 HTTP_403/localProxy/native_bridge。
+结论：本地回环 HLS 不能作为「代理成功转发」证据；ProxySecurity 拒绝回环是生产 SSRF 防护的预期行为（allowLoopbackForTest 仅 JVM 测试、生产恒 false）。代理路由真机验证记为 BLOCKED（夹具地址被安全策略拦截），保留 csp jar 与 403 诊断作为链路已走到代理的证明；未修改 ProxySecurity 放行回环。

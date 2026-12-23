@@ -1,0 +1,16 @@
+P10-C2 单线路全 404：RecoveryBudget 限制自动恢复
+
+设备：Fold6（SM-W9025），内屏，APK 2505（Release）。
+夹具：P10C 预算测试片（单线路 F，第1/2/3集均返回 /status/404）。
+
+logcat（pid 16050，2026-12-23 09:26）：
+12-23 09:26:06.072 16050 16050 I M3C     : read ok code=ERROR_CODE_IO_BAD_HTTP_STATUS status=404 causes=1 stage=open
+12-23 09:26:06.073 16050 16050 I flutter : PLAYER phase initializing -> failed err=present diag=HTTP_404
+12-23 09:26:09.185 16050 16050 I M3C     : read ok code=ERROR_CODE_IO_BAD_HTTP_STATUS status=404 causes=1 stage=open
+12-23 09:26:09.186 16050 16050 I flutter : PLAYER phase initializing -> failed err=present diag=HTTP_404
+12-23 09:26:12.337 16050 16050 I M3C     : read ok code=ERROR_CODE_IO_BAD_HTTP_STATUS status=404 causes=1 stage=open
+12-23 09:26:12.338 16050 16050 I flutter : PLAYER phase initializing -> failed err=present diag=HTTP_404
+
+同一轮服务端计数：play_counts={"epF1":3}
+约 22 秒后再次查询：仍为 3，无第 4 次自动请求。
+说明：404 走地址层恢复策略（reResolveAddress），RecoveryBudget.maxReResolves=2；初始 + 2 次自动重解析恰好 3 次，预算耗尽后停止自动循环，等待用户动作（重试/换线/返回），`_p10c_work/p10c_budget.png` 为停止后的画面。

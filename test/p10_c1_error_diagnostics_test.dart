@@ -651,6 +651,31 @@ void main() {
       expect(bridge.calls, 1);
       await facade.dispose();
     });
+    test('回环地址仅 /proxy 才算 localProxy，直链保持 remote', () async {
+      final _FakeErrorBridge bridge = _FakeErrorBridge(
+        const PlaybackErrorNative(
+          available: true,
+          hasError: true,
+          httpStatusCode: 404,
+          errorCode: 'ERROR_CODE_IO_BAD_HTTP_STATUS',
+          errorMessage: 'Response code: 404',
+        ),
+      );
+      final VideoPlayerFacade facade = VideoPlayerFacade(
+        url: 'http://127.0.0.1:8765/hls/master.m3u8',
+        headers: const <String, String>{},
+        errorBridge: bridge,
+        clock: () => DateTime.utc(2026, 12, 23),
+      );
+      final Future<void> init = facade.initialize();
+      await _waitFor(() => platform.hasListener);
+      platform.emitError('Source error');
+      await expectLater(init, throwsA(isA<PlatformException>()));
+      await _waitFor(() => facade.snapshot.value.errorDiagnostics != null);
+      expect(facade.snapshot.value.errorDiagnostics!.sourceType, 'remote');
+      expect(bridge.calls, 1);
+      await facade.dispose();
+    });
   });
 }
 

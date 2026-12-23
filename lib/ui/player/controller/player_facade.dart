@@ -339,10 +339,18 @@ class VideoPlayerFacade implements PlayerFacade {
       return false;
     }
     final String host = uri.host.toLowerCase();
-    return host == '127.0.0.1' ||
+    final bool loopback =
+        host == '127.0.0.1' ||
         host == 'localhost' ||
         host == '::1' ||
         host == '0.0.0.0';
+    if (!loopback) {
+      return false;
+    }
+    // 与 Android ProxyUrls.isLocalProxy 保持一致：壳内代理统一走 /proxy。
+    // 仅按 loopback 判断会把本地测试直链误标成代理，进而把连接类错误
+    // 错误归因为 PROXY。
+    return uri.path.startsWith('/proxy');
   }
 
   Future<PlaybackErrorDiagnostics> _diagnose(

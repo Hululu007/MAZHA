@@ -1,0 +1,13 @@
+P10-C1 Release 原生诊断为真实 HTTP 404（APK 2505，Fold6，内屏 1856x2160）
+
+设备 logcat（pid 19645，release 包，2026-12-23 09:47）：
+12-23 09:47:38.999 19645 19645 I M3C     : read ok code=ERROR_CODE_IO_BAD_HTTP_STATUS status=404 causes=1 stage=open
+12-23 09:47:39.000 19645 19645 I flutter : PLAYER phase initializing -> failed err=present diag=HTTP_404
+12-23 09:47:42.117 19645 19645 I M3C     : read ok code=ERROR_CODE_IO_BAD_HTTP_STATUS status=404 causes=1 stage=open
+12-23 09:47:42.118 19645 19645 I flutter : PLAYER phase initializing -> failed err=present diag=HTTP_404
+
+playback_diag.jsonl 最后一条 HTTP_404 事件（原字段，未改动值）：
+{"ts":"2026-12-23T01:47:42.118771Z","sid":"4a7909ae","ep":0,"evt":"playback_error","stage":"playback","outcome":"failed","site":"p10c_local","flag":"线路D","app":"","cfg":"fp2:1adee6debb43afd05938157282d26812","cls":"platform","code":"video","msg_digest":"PlatformException(VideoError, Video player had error ty: Source ","stage_name":"media3_prepare","contract":"playback_error.v2","category":"HTTP_404","http_status":"404","error_code":"ERROR_CODE_IO_BAD_HTTP_STATUS","request_stage":"open","media_type":"unknown","retryable":"false","source_type":"remote","error_source":"native_bridge","occurred_at_ms":1797990462118}
+
+同一轮服务端计数：play_counts={"epD2":3}（初始 + RecoveryBudget 两次自动重解析后停止）。
+说明：category/http_status/error_code 来自 Android PlaybackErrorBridge 反射读取 Media3 PlaybackException，而不是从 Dart 的 "Source error" 文本猜测；source_type=remote 表示 127.0.0.1:8765 的直链不是壳内 /proxy，符合修正后的判定。

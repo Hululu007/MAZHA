@@ -57,3 +57,11 @@
 # by name (no compile-time reference), so R8 must not rename the class or the method.
 -keep class io.flutter.embedding.engine.FlutterEngineConnectionRegistry { *; }
 -keep interface io.flutter.plugin.common.PluginRegistry { *; }
+
+# P10-C2: Media3 DashMediaSource resolves XmlPullParserFactory through
+# META-INF/services/org.xmlpull.v1.XmlPullParserFactory. With minify+resource
+# shrinking, kxml2/xpp3 were removed / the service file was stripped (release
+# DASH failed at createForTextureView); keeping only factories still let R8 rewrite
+# newPullParser return types against core-libart (NoSuchMethodError). Keep the whole XmlPull API + implementations.
+-keep class org.xmlpull.** { *; }
+-keep class org.kxml2.** { *; }

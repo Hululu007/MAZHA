@@ -35,6 +35,9 @@ var rule = {
     this.n = n + 1;
     return JSON.stringify({ v: String(req('/never/' + this.n)).trim() });
   },
+  playerContent: function(flag, id) {
+    return req('/api/play?flag=' + flag + '&id=' + id);
+  },
   // 海阔系写法：`http()/request()` 返回响应对象，正文在 .content 上。
   httpContent: function() {
     var res = http('/home/list');
@@ -51,6 +54,7 @@ module.exports = rule;
   late Directory temp;
   late JsSpiderEngine engine;
   late List<JsHttpRequest> calls;
+  var playSeq = 0;
 
   Future<JsSpiderEngine> openEngine() async {
     temp = Directory.systemTemp.createTempSync('m3_js_http_');
@@ -65,6 +69,7 @@ module.exports = rule;
 
   setUp(() async {
     calls = <JsHttpRequest>[];
+    playSeq = 0;
     engine = await openEngine();
   });
 
@@ -88,6 +93,10 @@ module.exports = rule;
     }
     if (request.url.startsWith('/never/')) {
       return 'ok-${request.url}';
+    }
+    if (request.url.startsWith('/api/play')) {
+      playSeq++;
+      return '{"parse":0,"url":"/v$playSeq.m3u8"}';
     }
     throw StateError('unexpected url ${request.url}');
   }
@@ -134,6 +143,25 @@ module.exports = rule;
     final Map<String, dynamic> search = jsonDecode(out) as Map<String, dynamic>;
     expect(search['same'], true);
     expect(search['hits'], 'hits-for-/search?wd=贪狼');
+  });
+
+  test('跨顶层调用清空网络响应缓存，播放地址刷新拿到新响应', () async {
+    final String first = await engine.invokeWithHttp(
+      'playerContent',
+      const <Object?>['线路A', 'epA3'],
+      fetcher: fakeFetch,
+    );
+    final String second = await engine.invokeWithHttp(
+      'playerContent',
+      const <Object?>['线路A', 'epA3'],
+      fetcher: fakeFetch,
+    );
+    expect((jsonDecode(first) as Map<String, dynamic>)['url'], '/v1.m3u8');
+    expect((jsonDecode(second) as Map<String, dynamic>)['url'], '/v2.m3u8');
+    expect(
+      calls.where((JsHttpRequest c) => c.url.startsWith('/api/play')).length,
+      2,
+    );
   });
 
   test('取回失败如实冒泡，不返回假数据', () async {

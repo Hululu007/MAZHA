@@ -174,6 +174,21 @@ class JsSpiderEngine {
     );
   }
 
+  /// 清掉上一轮顶层调用留下的网络响应缓存。
+  ///
+  /// 重放机制只需要在同一次 `invokeWithHttp` 的多个 round 之间复用已取回的
+  /// 响应；跨顶层调用继续复用会让同一 URL 永远返回旧正文（播放地址刷新、
+  /// Cookie 更新都会失效）。只在顶层入口清一次，round 内仍命中缓存。
+  void _resetHttpReplayCache() {
+    // 不在这里创建运行时：脚本尚未加载时 invokeWithHttp 应照旧抛
+    // 「脚本尚未加载」，不能因为清缓存而把探针测试/冷启动路径提前初始化。
+    final JavascriptRuntime? runtime = _runtime;
+    if (runtime == null) {
+      return;
+    }
+    _evalOrThrow(runtime, '__m3HttpReset()', '重置网络重放缓存失败');
+  }
+
   /// 调一个导出函数，并在它调用 `req()` 缺数据时**真实取回再重放**。
   ///
   /// 进程内 QuickJS 没有同步网络（`flutter_js` 的 `evaluateAsync` 是
@@ -187,6 +202,9 @@ class JsSpiderEngine {
     required JsHttpFetcher fetcher,
     int maxRounds = 6,
   }) async {
+    // 每次顶层调用都重新取网络响应，避免上一次调用留下的 __m3HttpCache
+    // 让同一 URL（例如 playerContent）永远回放旧地址/旧 Cookie。
+    _resetHttpReplayCache();
     for (int round = 0; round < maxRounds; round++) {
       String? signaled;
       try {
@@ -299,6 +317,7 @@ function joinUrl(base, path) {
 // P4 收口：`req()` 在进程内 QuickJS 里没有同步网络，用「先记录缺口、Dart 取回、重放」的方式补上。
 var __m3HttpCache = {};
 var __m3HttpMissing = [];
+function __m3HttpReset() { __m3HttpCache = {}; __m3HttpMissing.length = 0; return true; }
 function __m3HttpKey(method, url, body) {
   var m = String(method || 'GET').toUpperCase();
   return m + ' ' + String(url) + (body ? ' #' + String(body) : '');
