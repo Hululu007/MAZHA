@@ -10,10 +10,12 @@
 | `spider.js` | FongMi QuickJS ES module 站点；读取外部 `ext.json` |
 | `ext.json` | 外部 ext 解析（HTTP + Base64 + 站点独立） |
 | `p10e-spider.jar` | 站点独立 JAR Spider（`com.m3catvod.fixture.P10ESpider`） |
+| `p10e-global.jar` | 全局 spider JAR，提供 `JsonP10E`（type2）与 `MixP10E`（type3）扩展解析器 |
 | `parse.json` | type1 JSON 解析器 |
 | `live.m3u` / `live.txt` / `live.json` | M3U / TXT / JSON 直播清单 |
 | `epg.xml` | XMLTV 节目单 |
-| `P10ESpider.java` | JAR 夹具源码，便于复核 |
+| `P10ESpider.java` | 站点 JAR 夹具源码 |
+| `parser-src/` | 全局 JAR 解析器夹具源码（`JsonP10E.java` / `MixP10E.java`） |
 
 ## JAR 夹具复现
 
@@ -31,11 +33,29 @@ d8 --min-api 24 --output dex classes/com/m3catvod/fixture/P10ESpider.class
 jar --create --file p10e-spider.jar -C dex classes.dex
 ```
 
-校验值（`tv.json` 的 `jar` 字段同时给出 MD5 与 SHA-256）：
+全局解析器夹具（无需 Android 依赖）：
 
-- MD5: `a17eaa7324ae7f6ac9b971ea3afc551d`
-- SHA-256: `74aa75845d788fa957aa801108ab79c27ba154b8a04a3640955dddcb1146bd32`
-- 大小: 1892 字节
+```powershell
+javac -encoding UTF-8 -source 8 -target 8 -d classes parser-src/JsonP10E.java parser-src/MixP10E.java
+d8 --min-api 24 --output dex classes/com/github/catvod/parser/*.class
+jar --create --file p10e-global.jar -C dex classes.dex
+```
+
+校验值（`tv.json` 的 `spider` / `jar` 字段同时给出 MD5 与 SHA-256）：
+
+- `p10e-spider.jar`
+  - MD5: `db35d18ac0a5d1fc4205c64c6f8df9bb`
+  - SHA-256: `f40c8d8aa7d9893619d63e3705b3b641eab999cd90ae5d5249fc370de225a34e`
+  - 大小: 1867 字节
+- `p10e-global.jar`
+  - MD5: `943e510cf94e907e85738c4b52173aa2`
+  - SHA-256: `2d7907bab54819f5ac600128b8d534f4e519a1bb3a8daf702e611a1ecbf64a33`
+  - 大小: 1323 字节
+
+`tv.json` 的 `parses` 用 `url: "P10E"` 匹配全局 JAR 类名
+`com.github.catvod.parser.JsonP10E` / `MixP10E`。站点 JAR 的三条播放线路分别给出
+`jar1` / `jar2` / `jar3` flag：type1 走 `parse.json`，type2/type3 走全局 JAR 的
+`JsonP10E` / `MixP10E`。
 
 ## 说明
 

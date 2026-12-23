@@ -1,5 +1,5 @@
 {
-  "spider": "",
+  "spider": "p10e-global.jar;md5;943e510cf94e907e85738c4b52173aa2;sha256;2d7907bab54819f5ac600128b8d534f4e519a1bb3a8daf702e611a1ecbf64a33",
   "sites": [
     {
       "key": "p10e_http",
@@ -45,7 +45,7 @@
       "type": 3,
       "api": "csp_P10ESpider",
       "ext": "p10e-jar-ext",
-      "jar": "p10e-spider.jar;md5;a17eaa7324ae7f6ac9b971ea3afc551d;sha256;74aa75845d788fa957aa801108ab79c27ba154b8a04a3640955dddcb1146bd32",
+      "jar": "p10e-spider.jar;md5;db35d18ac0a5d1fc4205c64c6f8df9bb;sha256;f40c8d8aa7d9893619d63e3705b3b641eab999cd90ae5d5249fc370de225a34e",
       "searchable": 1,
       "quickSearch": 1
     }
@@ -56,10 +56,26 @@
       "type": 1,
       "url": "parse.json?url=",
       "ext": {
-        "flag": ["demo", "js"],
+        "flag": ["demo", "js", "jar1"],
         "header": {
           "X-P10E-Parse": "1"
         }
+      }
+    },
+    {
+      "name": "P10E JAR parse type2",
+      "type": 2,
+      "url": "P10E",
+      "ext": {
+        "flag": ["jar2"]
+      }
+    },
+    {
+      "name": "P10E JAR parse type3",
+      "type": 3,
+      "url": "P10E",
+      "ext": {
+        "flag": ["jar3"]
       }
     }
   ],

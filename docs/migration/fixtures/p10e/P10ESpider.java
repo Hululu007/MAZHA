@@ -13,8 +13,6 @@ import java.util.List;
  * by DexClassLoader, initialized, and dispatched through CatVodEngine.
  */
 public class P10ESpider extends Spider {
-    private static final String MEDIA =
-            "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/prog_index.m3u8";
     private String ext = "";
 
     @Override
@@ -47,12 +45,15 @@ public class P10ESpider extends Spider {
                 + "\"vod_year\":\"2026\",\"vod_area\":\"sandbox\","
                 + "\"vod_remarks\":\"ext=" + ext + "\","
                 + "\"vod_content\":\"P10E per-site JAR fixture\","
-                + "\"vod_play_from\":\"p10e\","
-                + "\"vod_play_url\":\"第1集$" + MEDIA + "\"}]}";
+                + "\"vod_play_from\":\"jar1$$$jar2$$$jar3\","
+                + "\"vod_play_url\":\"第1集$https://parse.invalid/jar1"
+                + "$$$第1集$https://parse.invalid/jar2"
+                + "$$$第1集$https://parse.invalid/jar3\"}]}";
     }
 
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) {
-        return "{\"parse\":0,\"playUrl\":\"\",\"url\":\"" + MEDIA + "\",\"header\":{}}";
+        return "{\"parse\":1,\"playUrl\":\"\",\"url\":\"" + id + "\","
+                + "\"header\":{\"X-P10E-Jar\":\"1\"}}";
     }
 }
