@@ -1,6 +1,6 @@
 import {Spider} from 'catvod';
 
-const MEDIA = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+const MEDIA = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/prog_index.m3u8';
 
 export default class extends Spider {
   constructor() {
