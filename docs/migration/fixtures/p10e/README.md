@@ -1,0 +1,45 @@
+# P10-E 本地兼容夹具
+
+这些文件只用于 P10-E 运行时兼容验收，不含真实站点、账号或播放地址。
+
+| 文件 | 验证能力 |
+|---|---|
+| `tv.json` | 统一配置入口；HTTP JSON/XML、Type4 模板、FongMi JS、JAR Spider、解析器、M3U/TXT/JSON 直播 |
+| `site-http.json` | type1 HTTP JSON 站点（首页、分类、详情、搜索、播放） |
+| `site-xml.xml` | type0 HTTP XML 站点 |
+| `spider.js` | FongMi QuickJS ES module 站点；读取外部 `ext.json` |
+| `ext.json` | 外部 ext 解析（HTTP + Base64 + 站点独立） |
+| `p10e-spider.jar` | 站点独立 JAR Spider（`com.m3catvod.fixture.P10ESpider`） |
+| `parse.json` | type1 JSON 解析器 |
+| `live.m3u` / `live.txt` / `live.json` | M3U / TXT / JSON 直播清单 |
+| `epg.xml` | XMLTV 节目单 |
+| `P10ESpider.java` | JAR 夹具源码，便于复核 |
+
+## JAR 夹具复现
+
+`P10ESpider` 只继承宿主已有的 `com.github.catvod.crawler.Spider`，所有链路由 `CatVodEngine`
+的 `DexClassLoader` 实际执行：
+
+```powershell
+# 以 JDK 21 编译到 Java 8 字节码（宿主 kernel 类为 class version 65）
+# 注意 -source 8 -target 8 兼容 JDK21 javac 读取高版本宿主 class
+javac -encoding UTF-8 -source 8 -target 8 \
+  -cp "<M3CatVod>/build/kernel/intermediates/javac/release/compileReleaseJavaWithJavac/classes;<android-sdk>/platforms/android-36/android.jar" \
+  -d classes P10ESpider.java
+# d8 生成 classes.dex，再装成 JAR
+d8 --min-api 24 --output dex classes/com/m3catvod/fixture/P10ESpider.class
+jar --create --file p10e-spider.jar -C dex classes.dex
+```
+
+校验值（`tv.json` 的 `jar` 字段同时给出 MD5 与 SHA-256）：
+
+- MD5: `a17eaa7324ae7f6ac9b971ea3afc551d`
+- SHA-256: `74aa75845d788fa957aa801108ab79c27ba154b8a04a3640955dddcb1146bd32`
+- 大小: 1892 字节
+
+## 说明
+
+- 直播源的第一频道首地址 `http://192.0.2.1/dead.m3u8` 是 RFC 5737 保留地址，用于验证
+  `CatVodRepository.selectLiveUrl` 跳过不可达线路；第二地址为 Apple 公开 HLS 示例流。
+- EPG 节目单覆盖 2026–2027，固定频道 `p10e1` / `p10e2`。
+- 这些地址只出现在夹具和测试中，不进入生产默认配置。

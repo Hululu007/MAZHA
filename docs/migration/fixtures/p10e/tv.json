@@ -38,6 +38,16 @@
       "ext": "ext.json",
       "searchable": 1,
       "quickSearch": 1
+    },
+    {
+      "key": "p10e_jar",
+      "name": "P10E JAR Spider",
+      "type": 3,
+      "api": "csp_P10ESpider",
+      "ext": "p10e-jar-ext",
+      "jar": "p10e-spider.jar;md5;a17eaa7324ae7f6ac9b971ea3afc551d;sha256;74aa75845d788fa957aa801108ab79c27ba154b8a04a3640955dddcb1146bd32",
+      "searchable": 1,
+      "quickSearch": 1
     }
   ],
   "parses": [
