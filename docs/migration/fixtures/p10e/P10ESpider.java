@@ -56,4 +56,16 @@ public class P10ESpider extends Spider {
         return "{\"parse\":1,\"playUrl\":\"\",\"url\":\"" + id + "\","
                 + "\"header\":{\"X-P10E-Jar\":\"1\"}}";
     }
+
+    @Override
+    public String liveContent(String url) {
+        return "{\"groups\":[{\"name\":\"P10E 直播分组\",\"channels\":["
+                + "{\"name\":\"P10E 直播一\",\"urls\":["
+                + "\"http://192.0.2.1/dead.m3u8\","
+                + "\"https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/prog_index.m3u8\""
+                + "]},"
+                + "{\"name\":\"P10E 直播二\",\"urls\":["
+                + "\"https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/prog_index.m3u8\""
+                + "]}]}]}";
+    }
 }

@@ -45,7 +45,7 @@
       "type": 3,
       "api": "csp_P10ESpider",
       "ext": "p10e-jar-ext",
-      "jar": "p10e-spider.jar;md5;2193612b6e382edb4a023c67a14c6de9;sha256;078c3d2148cd3c6cfca3746de6c40524ee281dffd0f87b8055dd8d80243aa274",
+      "jar": "p10e-spider.jar;md5;3886143c1a36b0fcdf7fb43e4c799c7e;sha256;325e8596957617e7204a1d227653ba16e737e627b274b8e8b4e38cc665ce8f46",
       "searchable": 1,
       "quickSearch": 1
     }
@@ -101,6 +101,16 @@
       "epg": "epg.xml",
       "header": {
         "User-Agent": "okhttp/3.15"
+      }
+    },
+    {
+      "name": "P10E Live Spider",
+      "type": 0,
+      "api": "csp_P10ESpider",
+      "url": "",
+      "epg": "epg.xml",
+      "ext": {
+        "source": "live-spider"
       }
     }
   ]

@@ -13,6 +13,7 @@
 | `p10e-global.jar` | 全局 spider JAR，提供 `JsonP10E`（type2）与 `MixP10E`（type3）扩展解析器 |
 | `parse.json` | type1 JSON 解析器 |
 | `live.m3u` / `live.txt` / `live.json` | M3U / TXT / JSON 直播清单 |
+| `P10E Live Spider` | `tv.json` 中 `api: csp_P10ESpider` 直播 Spider 条目（验证 liveContent JSON + EPG） |
 | `epg.xml` | XMLTV 节目单 |
 | `P10ESpider.java` | 站点 JAR 夹具源码 |
 | `parser-src/` | 全局 JAR 解析器夹具源码（`JsonP10E.java` / `MixP10E.java`） |
@@ -44,9 +45,9 @@ jar --create --file p10e-global.jar -C dex classes.dex
 校验值（`tv.json` 的 `spider` / `jar` 字段同时给出 MD5 与 SHA-256）：
 
 - `p10e-spider.jar`
-  - MD5: `2193612b6e382edb4a023c67a14c6de9`
-  - SHA-256: `078c3d2148cd3c6cfca3746de6c40524ee281dffd0f87b8055dd8d80243aa274`
-  - 大小: 1863 字节
+  - MD5: `3886143c1a36b0fcdf7fb43e4c799c7e`
+  - SHA-256: `325e8596957617e7204a1d227653ba16e737e627b274b8e8b4e38cc665ce8f46`
+  - 大小: 2030 字节
 - `p10e-global.jar`
   - MD5: `943e510cf94e907e85738c4b52173aa2`
   - SHA-256: `2d7907bab54819f5ac600128b8d534f4e519a1bb3a8daf702e611a1ecbf64a33`
