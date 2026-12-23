@@ -396,15 +396,15 @@ flutter build apk --release --no-pub --build-number 2506
 
 ## N. Git 提交、推送与三方核对
 
-（本节在推送后回填最终 SHA；见文末回填提交。）
+（报告提交与推送结果已回填；最后的回填提交为 docs-only 修订。）
 
 - 基线与保护：`a456810f865ca33240b4b7b4fcfa7049dcd530dd`；P9 核对见 §A。
 - 提交链：
   1. `d2d824e8aa06b6a14e3261b56ebfa6a8ca2826a6` — `MAZHA-P10-C1-RELEASE-ERROR-DIAGNOSTICS`
   2. `570077af824c447731021f225036c76178e8a91e` — `MAZHA-P10-C2-PLAYBACK-RELIABILITY`
   3. `97bb8fb35cfb040d1308afecc5a48ba9d6a43bfa` — `MAZHA-P10-C3-KERNEL-DEPENDENCY-AUDIT`
-  4. 本报告提交：`[待回填]`
-  5. 回填提交：`[待回填]`
+  4. 本报告提交：`ed92a8b9cb6226073fce19118e06d3065280d37a` — `MAZHA-P10-C-PLAYBACK-RELIABILITY-R2-REPORT`
+  5. 回填提交：docs-only 修订（标题 `docs(p10-c): 回填报告提交与推送三方核对`；SHA 见最终 `git log -1`）
 - 远端：`https://github.com/zuopie2024/MAZHA.git`，分支 `main`，`git push origin main`（非强制）。
 - 三方核对命令：
 
@@ -414,8 +414,8 @@ git rev-parse origin/main
 git ls-remote origin refs/heads/main
 ```
 
-- 推送后核对结果：`[待回填]`。
-- P9 核对：`files=27 same=23 diff=4`（MainActivity.kt、navigation_dock.dart、ref_player_stage.dart、player_stage.dart）；`worktreeStatusLines=25`。`[最终回填]`
+- 报告提交推送后核对结果：`HEAD=origin/main=ls-remote=ed92a8b9cb6226073fce19118e06d3065280d37a`；仓库 `origin/main` 由 `a456810` 快进到 `ed92a8b`（4 个提交 C1/C2/C3/报告）。回填提交为随后的 docs-only 提交，推送后以 `git log -1` 为最终 HEAD。
+- P9 核对（报告提交推送后、回填前）：`files=27 same=23 diff=4`（MainActivity.kt、navigation_dock.dart、ref_player_stage.dart、player_stage.dart）；`worktreeStatusLines=25`；`aheadBehind=0 0`。
 
 ---
 
