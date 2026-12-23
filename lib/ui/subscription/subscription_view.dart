@@ -20,6 +20,7 @@ import 'package:m3_catvod/ui/subscription/subscription_success_sheet.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/tvbox/config_source_manager.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart'
     as expressive_icon;
 import 'package:material_ui/material_ui.dart';
@@ -450,6 +451,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  const _ConfigSourceCard(),
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -898,6 +901,177 @@ class _LinkMatchHint extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// P10-F F1: current config-source status, connection test, refresh and
+/// rollback. It sits in the existing subscription page without changing the
+/// source list layout.
+class _ConfigSourceCard extends ConsumerStatefulWidget {
+  const _ConfigSourceCard();
+
+  @override
+  ConsumerState<_ConfigSourceCard> createState() => _ConfigSourceCardState();
+}
+
+class _ConfigSourceCardState extends ConsumerState<_ConfigSourceCard> {
+  bool _busy = false;
+  String? _summary;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(_loadSummary);
+  }
+
+  String _activeUrl() {
+    final ActiveSource? active = ref.read(activeSourceProvider).value;
+    return (active?.url ?? ref.read(subscriptionListProvider).activeUrl ?? '')
+        .trim();
+  }
+
+  Future<void> _loadSummary() async {
+    final String url = _activeUrl();
+    if (url.isEmpty) {
+      if (mounted) setState(() => _summary = '尚未选择点播源');
+      return;
+    }
+    try {
+      final ConfigSourceManager manager = await ref.read(
+        configSourceManagerProvider.future,
+      );
+      final ConfigSourceStatus? status = await manager.statusFor(url);
+      if (!mounted) return;
+      setState(() {
+        _summary = status == null
+            ? '尚未完成配置源校验'
+            : '${status.ok ? '最近成功' : '最近失败'} · '
+                  '${status.stale ? '沿用缓存' : '已验证'}'
+                  '${status.lastError.isEmpty ? '' : ' · ${status.lastError}'}';
+      });
+    } on Object catch (error) {
+      if (mounted) setState(() => _summary = '状态读取失败：$error');
+    }
+  }
+
+  Future<void> _run(Future<String> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _summary = null;
+    });
+    try {
+      final String message = await action();
+      if (mounted) setState(() => _summary = message);
+    } on Object catch (error) {
+      if (mounted) setState(() => _summary = '操作失败：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String> _test() async {
+    final String url = _activeUrl();
+    if (url.isEmpty) return '先选择一个点播源';
+    final ConfigSourceManager manager = await ref.read(
+      configSourceManagerProvider.future,
+    );
+    final List<ConfigSourceEntry> entries = await manager.loadSources(
+      activeUrl: url,
+    );
+    final ConfigSourceEntry entry = entries.firstWhere(
+      (e) => e.url == url,
+      orElse: () => entries.firstWhere(
+        (e) => e.role == ConfigSourceRole.primary && e.enabled,
+        orElse: () => entries.firstWhere((e) => e.enabled),
+      ),
+    );
+    final ConfigConnectionDiagnostic d = await manager.testSource(entry);
+    if (!d.ok) {
+      return '连接测试失败[${d.errorStage.isEmpty ? 'unknown' : d.errorStage}] ${d.errorMessage}';
+    }
+    return '连接测试通过 · HTTP ${d.httpStatus ?? '-'} · ${d.durationMs}ms'
+        '${d.configVersion == null ? '' : ' · v${d.configVersion!.substring(0, 8)}'}';
+  }
+
+  Future<String> _refresh() async {
+    final bool ok = await ref
+        .read(activeSourceProvider.notifier)
+        .refreshConfigSource();
+    if (!ok) {
+      await _loadSummary();
+      return '刷新未采用新内容，继续使用上次有效配置';
+    }
+    return '已刷新并应用最新配置';
+  }
+
+  Future<String> _rollback() async {
+    final bool ok = await ref
+        .read(activeSourceProvider.notifier)
+        .rollbackConfigSource();
+    return ok ? '已回滚到上一有效配置版本' : '没有可用的历史配置版本';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = context.colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(ExpressiveTokens.cornerXxl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '配置源校验',
+            style: AppTextStyle.headline.of(context, emphasized: true),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '连接测试不会覆盖当前配置；刷新按主源→备用源→镜像逐级尝试，'
+            '失败时保留上次有效配置。',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant),
+          ),
+          if (_summary != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _summary!,
+              style: AppTextStyle.caption1.of(context).copyWith(color: cs.primary),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ExpressiveButton(
+                variant: ExpressiveButtonVariant.tonal,
+                size: ExpressiveButtonSize.small,
+                label: '连接测试',
+                onPressed: _busy ? null : () => _run(_test),
+              ),
+              ExpressiveButton(
+                variant: ExpressiveButtonVariant.tonal,
+                size: ExpressiveButtonSize.small,
+                label: '刷新配置',
+                loading: _busy,
+                onPressed: _busy ? null : () => _run(_refresh),
+              ),
+              ExpressiveButton(
+                variant: ExpressiveButtonVariant.text,
+                size: ExpressiveButtonSize.small,
+                label: '回滚版本',
+                onPressed: _busy ? null : () => _run(_rollback),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

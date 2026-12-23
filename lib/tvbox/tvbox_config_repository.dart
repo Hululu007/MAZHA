@@ -291,17 +291,64 @@ class TvBoxConfigRepository {
   final ConfigFetcher? fetcher;
 
   ConfigSnapshot? _active;
+  final Map<String, Future<void>> _urlLocks = <String, Future<void>>{};
+  final Map<String, ({String digest, DateTime at})> _dependencyCache =
+      <String, ({String digest, DateTime at})>{};
 
   ConfigSnapshot? get active => _active;
   String? get activeVersion => _active?.version;
 
   /// Load with conditional requests. If refresh fails and a cached snapshot
   /// exists, returns it flagged stale instead of destroying a working config.
-  Future<ConfigLoadResult> load(String url, {bool force = false}) async {
+  ///
+  /// Serializes refreshes of the same URL so an older download can never
+  /// overwrite a newer one. [expectedSha256] pins the raw response body;
+  /// [verifyDependencies] additionally verifies declared JAR checksums before
+  /// the snapshot is committed.
+  Future<ConfigLoadResult> load(
+    String url, {
+    bool force = false,
+    String? expectedSha256,
+    bool verifyDependencies = false,
+  }) async {
     final String normalizedUrl = url.trim();
+    final Future<void>? previous = _urlLocks[normalizedUrl];
+    final Completer<void> done = Completer<void>();
+    final Future<void> gate = done.future;
+    _urlLocks[normalizedUrl] = gate;
+    if (previous != null) {
+      await previous;
+    }
+    try {
+      return await _loadNow(
+        normalizedUrl,
+        force: force,
+        expectedSha256: expectedSha256,
+        verifyDependencies: verifyDependencies,
+      );
+    } finally {
+      done.complete();
+      if (identical(_urlLocks[normalizedUrl], gate)) {
+        final Future<void>? _ = _urlLocks.remove(normalizedUrl);
+      }
+    }
+  }
+
+  Future<ConfigLoadResult> _loadNow(
+    String normalizedUrl, {
+    required bool force,
+    String? expectedSha256,
+    required bool verifyDependencies,
+  }) async {
     final Uri? uri = Uri.tryParse(normalizedUrl);
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       throw const ConfigLoadException('invalidUrl', '配置地址仅支持 http/https');
+    }
+    final String? expected = expectedSha256?.trim().toLowerCase();
+    if (expected != null &&
+        expected.isNotEmpty &&
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(expected)) {
+      throw const ConfigLoadException('invalidSha256', 'expectedSha256 必须为 64 位十六进制');
     }
     final ConfigSnapshot? cached = force
         ? null
@@ -321,6 +368,9 @@ class TvBoxConfigRepository {
       );
       if (response.statusCode == 304 && cached != null) {
         final ConfigSnapshot current = await _migrateCached(cached);
+        if (verifyDependencies) {
+          await _verifyDependencies(current.config);
+        }
         _active = current;
         return ConfigLoadResult(
           snapshot: current,
@@ -330,6 +380,12 @@ class TvBoxConfigRepository {
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ConfigLoadException('http', '配置源 HTTP ${response.statusCode}');
+      }
+      if (expected != null && expected.isNotEmpty) {
+        final String actual = sha256.convert(response.bytes).toString();
+        if (actual != expected) {
+          throw const ConfigLoadException('checksum', '配置正文 SHA-256 校验失败');
+        }
       }
       String body;
       try {
@@ -342,6 +398,9 @@ class TvBoxConfigRepository {
         parsed,
         response.uri.toString(),
       );
+      if (verifyDependencies) {
+        await _verifyDependencies(parsed);
+      }
       final String version = sha256
           .convert(utf8.encode(jsonEncode(parsed.toJson())))
           .toString();
@@ -412,6 +471,103 @@ class TvBoxConfigRepository {
       uri: response.uri,
       headers: out,
     );
+  }
+
+  Future<void> _verifyDependencies(TvBoxConfig config) async {
+    final List<String> specs = <String>[
+      ...?config.spider?.toString().split('|'),
+      for (final TvBoxSite site in config.sites)
+        ...?site.jar?.split('|'),
+    ];
+    final Set<String> checked = <String>{};
+    for (final String raw in specs) {
+      final String spec = raw.trim();
+      if (spec.isEmpty || !checked.add(spec)) continue;
+      final List<String> parts = spec.split(';');
+      final String url = parts.first.trim();
+      String? md5Expected;
+      String? sha256Expected;
+      for (int i = 1; i + 1 < parts.length; i += 2) {
+        final String key = parts[i].trim().toLowerCase();
+        final String value = parts[i + 1].trim().toLowerCase();
+        if (key == 'md5') md5Expected = value;
+        if (key == 'sha256') sha256Expected = value;
+      }
+      if (md5Expected == null && sha256Expected == null) continue;
+      final Uri? uri = Uri.tryParse(url);
+      if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+        throw const ConfigLoadException('dependency', '依赖 JAR 地址无效');
+      }
+      final String cacheKey = '$url|${md5Expected ?? ''}|${sha256Expected ?? ''}';
+      final ({String digest, DateTime at})? cached = _dependencyCache[cacheKey];
+      String? actualSha = cached != null &&
+              DateTime.now().difference(cached.at) < const Duration(minutes: 10)
+          ? cached.digest
+          : null;
+      List<int>? bytes;
+      if (actualSha == null) {
+        final HttpResponseData response;
+        try {
+          response = await client.get(
+            uri,
+            siteKey: 'dependency:${uri.host}',
+            headers: const <String, String>{
+              'User-Agent': 'okhttp/3.15',
+              'Accept': '*/*',
+            },
+            timeout: const Duration(seconds: 25),
+            maxBytes: 16 * 1024 * 1024,
+          );
+        } on Object catch (error) {
+          throw ConfigLoadException('dependency', '依赖下载失败 ${uri.host}: $error');
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw ConfigLoadException(
+            'dependency',
+            '依赖 JAR HTTP ${response.statusCode}: ${uri.host}',
+          );
+        }
+        bytes = response.bytes;
+        actualSha = sha256.convert(bytes).toString();
+      }
+      if (sha256Expected != null && actualSha != sha256Expected) {
+        throw ConfigLoadException(
+          'dependency',
+          '依赖 JAR SHA-256 校验失败: ${uri.host}',
+        );
+      }
+      if (md5Expected != null) {
+        bytes ??= const <int>[];
+        // A cached entry stores only the SHA-256; fetch once when MD5 is also
+        // pinned so both checks are performed against the same bytes.
+        if (bytes.isEmpty) {
+          final HttpResponseData response = await client.get(
+            uri,
+            siteKey: 'dependency:${uri.host}',
+            timeout: const Duration(seconds: 25),
+            maxBytes: 16 * 1024 * 1024,
+          );
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            throw ConfigLoadException(
+              'dependency',
+              '依赖 JAR HTTP ${response.statusCode}: ${uri.host}',
+            );
+          }
+          bytes = response.bytes;
+        }
+        final String actualMd5 = md5.convert(bytes).toString();
+        if (actualMd5 != md5Expected) {
+          throw ConfigLoadException(
+            'dependency',
+            '依赖 JAR MD5 校验失败: ${uri.host}',
+          );
+        }
+      }
+      _dependencyCache[cacheKey] = (
+        digest: actualSha,
+        at: DateTime.now(),
+      );
+    }
   }
 
   /// Re-apply URL normalization to old cached snapshots. Relative site APIs

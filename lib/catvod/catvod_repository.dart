@@ -35,6 +35,7 @@ import 'package:m3_catvod/config/subscription_envelope.dart';
 import 'package:m3_catvod/catvod/runtime_capability.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/tvbox/live_source_manager.dart';
+import 'package:m3_catvod/tvbox/config_source_manager.dart';
 import 'package:m3_catvod/tvbox/parse_engine.dart';
 import 'package:m3_catvod/tvbox/site_registry.dart';
 import 'package:m3_catvod/tvbox/spider_ext_resolver.dart';
@@ -115,6 +116,7 @@ class CatVodRepository {
   final LiveSourceManager? _providedLiveManager;
   List<TvBoxParse> _parsers = const <TvBoxParse>[];
   TvBoxConfigRepository? _configRepository;
+  ConfigSourceManager? _configSourceManager;
   final MacCmsClient _macCms = MacCmsClient();
 
   // ── P2 S8/S9：统一路由（off 时完全不碰通道，行为与旧链路逐字节一致） ──
@@ -729,6 +731,18 @@ class CatVodRepository {
     }
     final TvBoxConfigRepository created = TvBoxConfigRepository(cache: cache);
     _configRepository = created;
+    return created;
+  }
+
+  /// P10-F F1: shared config-source manager (primary/backup/mirror, status,
+  /// diagnostics, dependency verification and rollback).
+  Future<ConfigSourceManager> configSourceManager() async {
+    final ConfigSourceManager? existing = _configSourceManager;
+    if (existing != null) return existing;
+    final ConfigSourceManager created = ConfigSourceManager(
+      repository: await _configRepo(),
+    );
+    _configSourceManager = created;
     return created;
   }
 

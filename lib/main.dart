@@ -28,6 +28,8 @@ import 'package:m3_catvod/data/favorites.dart';
 import 'package:m3_catvod/data/subscription_ids.dart';
 import 'package:m3_catvod/data/tombstones.dart';
 import 'package:m3_catvod/data/watchlist.dart';
+import 'package:m3_catvod/tvbox/config_source_manager.dart';
+import 'package:m3_catvod/tvbox/trusted_proxy_policy.dart';
 
 /// 进程入口。
 ///
@@ -66,6 +68,10 @@ void main(List<String> args) {
     }
 
     final container = ProviderContainer();
+
+    // P10-F F6: explicit trusted-proxy policy (disabled by default). Default
+    // strict SSRF/DNS checks remain in force when it is off or invalid.
+    await TrustedProxyPolicyStore().load();
 
     // 用户自己填的订阅源（SharedPreferences）
     await container.read(subscriptionListProvider.notifier).load();
@@ -131,5 +137,27 @@ void main(List<String> args) {
         child: const M3CatVodApp(),
       ),
     );
+    // P10-F F1/F5: validate and refresh enabled config sources after network
+    // recovery. Cached valid configs stay active while offline.
+    unawaited(() async {
+      try {
+        final ConfigSourceManager manager = await container.read(
+          configSourceManagerProvider.future,
+        );
+        final String? activeUrl = container
+            .read(subscriptionListProvider)
+            .activeUrl;
+        ConfigSourceAutoRefresher(
+          manager,
+          onRefreshed: () async {
+            await container
+                .read(activeSourceProvider.notifier)
+                .reloadCurrent();
+          },
+        ).start(activeUrl: activeUrl);
+      } on Object catch (error) {
+        debugPrint('config auto refresh unavailable: $error');
+      }
+    }());
   }, (error, stack) => debugPrint('uncaught: $error\n$stack'));
 }

@@ -22,6 +22,8 @@ import 'package:m3_catvod/diag/playback_diag.dart';
 import 'package:m3_catvod/providers/retry_policy.dart';
 import 'package:m3_catvod/providers/single_file_sources.dart';
 import 'package:m3_catvod/providers/subscription_providers.dart';
+import 'package:m3_catvod/tvbox/config_source_manager.dart';
+import 'package:m3_catvod/tvbox/tvbox_config_repository.dart';
 
 /// 聚合结果的来源身份模型在这里定义，供搜索页 / 详情页共用。
 export 'package:m3_catvod/catvod/aggregate_models.dart' show AggregateHit;
@@ -189,6 +191,49 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
       return;
     }
     state = AsyncData(next);
+  }
+
+  /// P10-F F1: refresh the active source through the source manager
+  /// (primary → backup → mirror, checksum/dependency verification, statuses)
+  /// and then re-apply it through the normal single parse/apply pipeline.
+  Future<bool> refreshConfigSource() async {
+    final ActiveSource current = state.value ?? const ActiveSource();
+    final String url = current.url.trim();
+    if (url.isEmpty) return false;
+    final repository = ref.read(catVodRepositoryProvider);
+    final ConfigSourceManager manager = await repository.configSourceManager();
+    final ConfigRefreshOutcome outcome = await manager.refresh(
+      force: true,
+      verifyDependencies: true,
+      activeUrl: url,
+    );
+    if (outcome.stale) return false;
+    await reloadCurrent();
+    return true;
+  }
+
+  /// P10-F F1: switch back to the previous persisted config version without
+  /// hitting the network again, applying it through the normal kernel path.
+  Future<bool> rollbackConfigSource() async {
+    final ActiveSource current = state.value ?? const ActiveSource();
+    final String url = current.url.trim();
+    if (url.isEmpty) return false;
+    final repository = ref.read(catVodRepositoryProvider);
+    final ConfigSourceManager manager = await repository.configSourceManager();
+    final ConfigSnapshot? snapshot = await manager.rollback(url);
+    if (snapshot == null) return false;
+    await repository.applyConfig(snapshot.config);
+    if (!ref.mounted) return true;
+    state = AsyncData(
+      current.copyWith(
+        config: snapshot.config,
+        siteCount: snapshot.config.sites.length,
+        phase: ActiveSourcePhase.ready,
+        elapsedMs: 0,
+        clearError: true,
+      ),
+    );
+    return true;
   }
 
   /// 清空当前源（订阅被删空时用）：回到 idle，而不是停在「悬空地址的失败」。
@@ -398,6 +443,11 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
     }
   }
 }
+
+/// P10-F F1 configuration-source manager (shared cache with [CatVodRepository]).
+final configSourceManagerProvider = FutureProvider<ConfigSourceManager>((ref) async {
+  return ref.read(catVodRepositoryProvider).configSourceManager();
+});
 
 final activeSourceProvider =
     AsyncNotifierProvider<ActiveSourceController, ActiveSource>(
