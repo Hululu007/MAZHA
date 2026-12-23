@@ -361,6 +361,7 @@ public final class HlsManifestSelfTest {
                         + "low/index.m3u8\n"
                         + "#EXT-X-STREAM-INF:BANDWIDTH=2000000\n"
                         + "high/index.m3u8\n");
+        upstream.add("/e2e/low/seg1.ts", 200, "video/mp2t", "SEGMENT-PAYLOAD");
         String original = upstream.base() + "/e2e/index.m3u8";
         String localUrl = "http://127.0.0.1:" + port + "/proxy?do=m3u8&url=" + ProxyUrls.encode(original);
 
@@ -386,11 +387,9 @@ public final class HlsManifestSelfTest {
         seg.setConnectTimeout(5000);
         int segStatus = seg.getResponseCode();
         check("e2e: segment handled, not 501 (status=" + segStatus + ")", segStatus != 501);
-        check("e2e: segment status 200 or 502", segStatus == 200 || segStatus == 502);
-        if (segStatus == 200) {
-            eq("e2e: segment content type", "video/mp2t", seg.getContentType());
-            check("e2e: segment bytes", readAll(seg.getInputStream()).length() > 0);
-        }
+        eq("e2e: segment status 200", "200", String.valueOf(segStatus));
+        eq("e2e: segment content type", "video/mp2t", seg.getContentType());
+        check("e2e: segment bytes", readAll(seg.getInputStream()).equals("SEGMENT-PAYLOAD"));
         seg.disconnect();
 
         // HEAD 也要能拿到同样状态，不写 body

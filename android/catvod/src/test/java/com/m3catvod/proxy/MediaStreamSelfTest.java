@@ -48,8 +48,10 @@ public final class MediaStreamSelfTest {
             brotliRejected(upstream);
             htmlRejected(upstream);
             recursiveRejected(upstream);
-            crossHostCookieTrimmed(upstream);
+            originHostCookieScoped(upstream);
             sameHostCookieKept(upstream);
+            noRefererCookieKept(upstream);
+            redirectCookieDropped(upstream);
             privateTargetBlocked(upstream);
             headHasNoBody(upstream);
             clientAbortReleases(upstream);
@@ -232,14 +234,14 @@ public final class MediaStreamSelfTest {
     }
 
     // ------------------------------------------------------------ T13
-    private static void crossHostCookieTrimmed(Srv up) throws Exception {
+    private static void originHostCookieScoped(Srv up) throws Exception {
         try (Harness h = new Harness()) {
             String headers = "Referer: https://other.example.com/list\nCookie: sid=secret\nUser-Agent: M3Test/1.0";
             Reply r = h.get("/proxy?do=segment&url=" + enc(up.url("/echo"))
                     + "&h=" + enc(headers));
             eq("T13 status", 200, r.status);
             check("T13 ua kept", r.text().contains("M3Test/1.0"));
-            check("T13 cookie dropped", !r.text().contains("sid=secret"));
+            check("T13 cookie dropped for different referer host", !r.text().contains("sid=secret"));
         }
     }
 
@@ -251,6 +253,29 @@ public final class MediaStreamSelfTest {
                     + "&h=" + enc(headers));
             eq("T14 status", 200, r.status);
             check("T14 cookie kept", r.text().contains("sid=keep"));
+        }
+    }
+
+    private static void noRefererCookieKept(Srv up) throws Exception {
+        try (Harness h = new Harness()) {
+            String headers = "Cookie: sid=noref\nUser-Agent: M3Test/1.0";
+            Reply r = h.get("/proxy?do=segment&url=" + enc(up.url("/echo"))
+                    + "&h=" + enc(headers));
+            eq("T14b status", 200, r.status);
+            check("T14b cookie kept for initial target host when Referer absent",
+                    r.text().contains("sid=noref"));
+        }
+    }
+
+    private static void redirectCookieDropped(Srv up) throws Exception {
+        try (Harness h = new Harness()) {
+            String headers = "Cookie: sid=secret\nUser-Agent: M3Test/1.0";
+            Reply r = h.get("/proxy?do=segment&url=" + enc(up.url("/redirect"))
+                    + "&h=" + enc(headers));
+            eq("T13b status", 200, r.status);
+            check("T13b ua kept", r.text().contains("M3Test/1.0"));
+            check("T13b cookie dropped after cross-host redirect",
+                    !r.text().contains("sid=secret"));
         }
     }
 
@@ -659,6 +684,7 @@ public final class MediaStreamSelfTest {
                 else if ("/br".equals(base)) encoded(out, num(q, "size", 100), "br");
                 else if ("/html".equals(base)) html(out);
                 else if ("/echo".equals(base)) echo(out, req);
+                else if ("/redirect".equals(base)) redirect(out);
                 else if ("/playlist".equals(base)) playlist(out);
                 else if ("/slow".equals(base)) slow(out, num(q, "size", 1000000), num(q, "ms", 50));
                 else notFound(out);
@@ -749,6 +775,13 @@ public final class MediaStreamSelfTest {
                     + "Content-Length: " + body.length + "\r\nConnection: close\r\n\r\n")
                     .getBytes(StandardCharsets.UTF_8));
             out.write(body);
+        }
+
+        private void redirect(OutputStream out) throws IOException {
+            String location = "http://localhost:" + server.getLocalPort() + "/echo";
+            out.write(("HTTP/1.1 302 Found\r\nLocation: " + location
+                    + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.UTF_8));
         }
 
         private void echo(OutputStream out, Req req) throws IOException {

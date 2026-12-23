@@ -28,17 +28,18 @@ public final class ProxyDispatch {
 
     public static final String CAP_DIRECT = "direct";
     public static final String CAP_HLS = "hls_proxy";
+    public static final String CAP_DASH = "dash_proxy";
     public static final String CAP_SEGMENT = "segment_proxy";
     public static final String CAP_JAR = "jar_proxy";
     public static final String CAP_DRIVE = "drive_proxy";
     public static final String CAP_DANMU = "danmu_proxy";
 
-    /** 已注册能力：direct 永远可用；hls 已实现；segment 已注册但本批 501。 */
+    /** 已注册能力：direct 永远可用；hls/dash/segment 均已实现。 */
     public static final Set<String> REGISTERED;
 
     static {
         Set<String> set = new LinkedHashSet<>();
-        Collections.addAll(set, CAP_DIRECT, CAP_HLS, CAP_SEGMENT);
+        Collections.addAll(set, CAP_DIRECT, CAP_HLS, CAP_DASH, CAP_SEGMENT);
         REGISTERED = Collections.unmodifiableSet(set);
     }
 
@@ -80,6 +81,8 @@ public final class ProxyDispatch {
                 return "health_check";
             case "m3u8":
                 return CAP_HLS;
+            case "mpd":
+                return CAP_DASH;
             case "segment":
                 return CAP_SEGMENT;
             case "jar":
@@ -99,9 +102,10 @@ public final class ProxyDispatch {
         return cap != null && ("health_check".equals(cap) || REGISTERED.contains(cap));
     }
 
-    /** 该能力是否已真正实现（B2-2a：ck / m3u8 / segment）。 */
+    /** 该能力是否已真正实现（ck / m3u8 / mpd / segment）。 */
     public static boolean capabilityImplemented(String doValue) {
-        return "ck".equals(doValue) || "m3u8".equals(doValue) || "segment".equals(doValue);
+        return "ck".equals(doValue) || "m3u8".equals(doValue) || "mpd".equals(doValue)
+                || "segment".equals(doValue);
     }
 
     public static final class Result {
@@ -225,6 +229,7 @@ public final class ProxyDispatch {
         if (cap == null) return text(400, "unknown do: " + doValue);
         if (!REGISTERED.contains(cap)) return text(501, cap + " not supported");
         if (CAP_HLS.equals(cap)) return HlsProxy.handle(params, token, runtime);
+        if (CAP_DASH.equals(cap)) return DashProxy.handle(params, token, runtime);
         if (CAP_SEGMENT.equals(cap)) {
             // guard 这条路径没有流式写出能力：明确说明，绝不整体缓冲分片
             return text(501, "segment_proxy streams only through the app proxy (port " + safePort(runtime) + ")");
@@ -239,6 +244,17 @@ public final class ProxyDispatch {
      */
     public static Reply reply(Map<String, String> params, CancelToken token, ProxyRuntime runtime,
                               Map<String, String> clientHeaders) {
+        String parentId = params == null ? null : params.get("pr");
+        ProxyDiag.beginRequest(parentId);
+        try {
+            return replyInner(params, token, runtime, clientHeaders);
+        } finally {
+            ProxyDiag.endRequest();
+        }
+    }
+
+    private static Reply replyInner(Map<String, String> params, CancelToken token,
+                                    ProxyRuntime runtime, Map<String, String> clientHeaders) {
         String doValue = params == null ? null : params.get("do");
         if (doValue == null || doValue.trim().isEmpty()) return buffered(text(400, "missing do"));
         doValue = doValue.trim();
@@ -247,6 +263,7 @@ public final class ProxyDispatch {
         if (cap == null) return buffered(text(400, "unknown do: " + doValue));
         if (!REGISTERED.contains(cap)) return buffered(text(501, cap + " not supported"));
         if (CAP_HLS.equals(cap)) return buffered(HlsProxy.handle(params, token, runtime));
+        if (CAP_DASH.equals(cap)) return buffered(DashProxy.handle(params, token, runtime));
         if (CAP_SEGMENT.equals(cap)) {
             return new Reply(null, MediaStreamProxy.handle(params, token, runtime, clientHeaders));
         }

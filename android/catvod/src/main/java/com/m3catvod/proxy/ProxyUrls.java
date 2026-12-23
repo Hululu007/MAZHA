@@ -113,6 +113,35 @@ public final class ProxyUrls {
         return build(runtime, "m3u8", target, headers);
     }
 
+    /** 首跳 HLS 清单：显式带上代理决策的 request_id，便于和改写出的子请求串起来。 */
+    public static String manifestUrl(ProxyRuntime runtime, String target, Map<String, String> headers,
+                                     String parentRequestId) {
+        return build(runtime, "m3u8", target, headers, false, parentRequestId);
+    }
+
+    /** 生成 DASH MPD 代理地址：{@code /proxy?do=mpd&url=…&h=…}。 */
+    public static String dashManifestUrl(ProxyRuntime runtime, String target, Map<String, String> headers) {
+        return build(runtime, "mpd", target, headers);
+    }
+
+    public static String dashManifestUrl(ProxyRuntime runtime, String target, Map<String, String> headers,
+                                         String parentRequestId) {
+        return build(runtime, "mpd", target, headers, false, parentRequestId);
+    }
+
+    /**
+     * 生成 DASH SegmentTemplate 代理地址。
+     *
+     * <p>模板变量（{@code $Number$} / {@code $Time$} / {@code $RepresentationID$} /
+     * {@code $Bandwidth$} / {@code $SubNumber$}，含 {@code $Number%05d$} 格式标签）
+     * 和字面量转义 {@code $$} 原样保留，其余字符做 RFC3986 百分号编码。Media3 在
+     * 本地代理 URL 上展开变量后，proxy 再把真实分片地址转发出去。
+     */
+    public static String segmentTemplateUrl(ProxyRuntime runtime, String target,
+                                           Map<String, String> headers) {
+        return build(runtime, "segment", target, headers, true);
+    }
+
     /** 生成分片代理地址（B1 只生成，不实现内容代理；请求仍回 501）。 */
     public static String segmentUrl(ProxyRuntime runtime, String target, Map<String, String> headers) {
         return build(runtime, "segment", target, headers);
@@ -130,17 +159,91 @@ public final class ProxyUrls {
         return build(runtime, "segment", target, headers);
     }
 
+    public static String mediaUrl(ProxyRuntime runtime, String target, Map<String, String> headers,
+                                  String parentRequestId) {
+        return build(runtime, "segment", target, headers, false, parentRequestId);
+    }
+
     private static String build(ProxyRuntime runtime, String doValue, String target,
                                Map<String, String> headers) {
+        return build(runtime, doValue, target, headers, false);
+    }
+
+    private static String build(ProxyRuntime runtime, String doValue, String target,
+                               Map<String, String> headers, boolean keepTemplateVars) {
+        return build(runtime, doValue, target, headers, keepTemplateVars, ProxyDiag.currentRequestId());
+    }
+
+    private static String build(ProxyRuntime runtime, String doValue, String target,
+                               Map<String, String> headers, boolean keepTemplateVars,
+                               String parentRequestId) {
         if (runtime == null || !runtime.isReady()) {
             throw new ProxyUnavailableException("proxy not ready");
         }
         StringBuilder sb = new StringBuilder(128);
         sb.append("http://").append(runtime.bindAddress()).append(':').append(runtime.port())
                 .append("/proxy?do=").append(doValue)
-                .append("&url=").append(encode(target));
+                .append("&url=").append(keepTemplateVars ? encodeTemplate(target) : encode(target));
         String headerParam = encodeHeaders(headers);
         if (!headerParam.isEmpty()) sb.append("&h=").append(encode(headerParam));
+        String parentId = parentRequestId == null ? "" : parentRequestId.trim();
+        if (parentId.isEmpty()) parentId = ProxyDiag.currentRequestId();
+        if (!parentId.isEmpty()) sb.append("&pr=").append(encode(parentId));
+        return sb.toString();
+    }
+
+    /**
+     * 模板专用编码：保留 RFC3986 无保留字符，以及 DASH 模板变量
+     * （{@code $Number$}、{@code $Time%05d$} 等）和字面量转义 {@code $$}。
+     *
+     * <p>变量与 {@code $$} 必须原样留在本地代理 URL 的查询串里，Media3 才会在请求前
+     * 展开它们；其余字符（包括 URL 中已有的 {@code %} 编码）仍做 RFC3986 百分号编码，
+     * 代理侧只解一次即可得到真实上游地址。
+     */
+    public static String encodeTemplate(String raw) {
+        if (raw == null) return "";
+        StringBuilder sb = new StringBuilder(raw.length() + 32);
+        int i = 0;
+        while (i < raw.length()) {
+            if (raw.charAt(i) == '$') {
+                if (i + 1 < raw.length() && raw.charAt(i + 1) == '$') {
+                    // DASH 的 $$ 是“字面量 $”转义，必须保留给 Media3 展开。
+                    sb.append("$$");
+                    i += 2;
+                    continue;
+                }
+                int close = raw.indexOf('$', i + 1);
+                if (close > i + 1) {
+                    String name = raw.substring(i + 1, close);
+                    if (name.matches("[A-Za-z][A-Za-z0-9]*(?:%0[0-9]+d)?")) {
+                        sb.append(raw, i, close + 1);
+                        i = close + 1;
+                        continue;
+                    }
+                }
+                sb.append("%24");
+                i++;
+                continue;
+            }
+            int cp = raw.codePointAt(i);
+            int len = Character.charCount(cp);
+            if (cp < 0x80) {
+                char c = (char) cp;
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                        || c == '-' || c == '.' || c == '_' || c == '~') {
+                    sb.append(c);
+                } else {
+                    sb.append('%').append(HEX[(cp >> 4) & 0x0F]).append(HEX[cp & 0x0F]);
+                }
+            } else {
+                byte[] bytes = new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8);
+                for (byte b : bytes) {
+                    int v = b & 0xFF;
+                    sb.append('%').append(HEX[v >> 4]).append(HEX[v & 0x0F]);
+                }
+            }
+            i += len;
+        }
         return sb.toString();
     }
 

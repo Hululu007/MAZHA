@@ -118,6 +118,23 @@ final class MediaStreamProxy {
         boolean headOnly = clientHeaders != null && "HEAD".equalsIgnoreCase(clientHeaders.get(":method"));
 
         long started = System.currentTimeMillis();
+        Map<String, String> reqTrace = ProxyDiag.fields();
+        reqTrace.put("host_domain", ProxyDiag.hostOf(target));
+        reqTrace.put("media_type", "segment");
+        reqTrace.put("proxy_mode", "proxy");
+        reqTrace.put("decision_reason", "segment");
+        reqTrace.put("outcome", "request");
+        ProxyDiag.trace("segment_request", reqTrace);
+        if (range != null) {
+            Map<String, String> rq = ProxyDiag.fields();
+            rq.put("host_domain", ProxyDiag.hostOf(target));
+            rq.put("media_type", "segment");
+            rq.put("proxy_mode", "proxy");
+            rq.put("range_start", String.valueOf(range.start));
+            rq.put("range_end", String.valueOf(range.end));
+            rq.put("outcome", "request");
+            ProxyDiag.trace("range_request", rq);
+        }
         UpstreamTransport.Response response = null;
         boolean retried = false;
         try {
@@ -137,11 +154,20 @@ final class MediaStreamProxy {
                 return passThrough416(response, target, started, retried);
             }
             if (status != 200 && status != 206) {
-                // 其它状态一律不把上游错误页当媒体下发
+                // 不把上游错误页当媒体下发；4xx/5xx 保留真实状态，交给 Media3/C1 诊断。
+                int downstream = (status >= 400 && status <= 599) ? status : 502;
                 ProxyDispatch.log("PROXY media upstream status=" + status
-                        + " url_len=" + target.length() + " -> 502");
+                        + " url_len=" + target.length() + " -> " + downstream);
+                Map<String, String> er = ProxyDiag.fields();
+                er.put("host_domain", ProxyDiag.hostOf(target));
+                er.put("status", String.valueOf(status));
+                er.put("media_type", "segment");
+                er.put("proxy_mode", "proxy");
+                er.put("outcome", "failed");
+                er.put("error_category", "upstream_http");
+                ProxyDiag.trace("segment_response", er);
                 response.close();
-                return ProxyDispatch.StreamReply.of(502, "text/plain; charset=utf-8",
+                return ProxyDispatch.StreamReply.of(downstream, "text/plain; charset=utf-8",
                         "upstream status " + status);
             }
 
@@ -193,10 +219,35 @@ final class MediaStreamProxy {
             // P2-08B2-1：分片事件只带主机/状态/长度/Range 布尔/类型类别，不带地址
             ProxyDiag.segment(target, status, length, elapsed,
                     range != null, ProxyDiag.ctClassOf(contentType));
+            Map<String, String> sr = ProxyDiag.fields();
+            sr.put("host_domain", ProxyDiag.hostOf(target));
+            sr.put("status", String.valueOf(status));
+            sr.put("bytes", String.valueOf(length));
+            sr.put("ms", String.valueOf(elapsed));
+            sr.put("media_type", "segment");
+            sr.put("proxy_mode", "proxy");
+            sr.put("ct_class", ProxyDiag.ctClassOf(contentType));
+            sr.put("outcome", "success");
+            ProxyDiag.trace("segment_response", sr);
+            if (range != null) {
+                Map<String, String> rr = new LinkedHashMap<>(sr);
+                rr.put("range_start", String.valueOf(range.start));
+                rr.put("range_end", String.valueOf(range.end));
+                ProxyDiag.trace("range_response", rr);
+            }
             return ProxyDispatch.StreamReply.stream(status, mediaType(contentType),
                     response.body, length, response, extra);
         } catch (ProxySecurity.UpstreamBlockedException e) {
             ProxyDispatch.log("PROXY media blocked url_len=" + target.length() + " reason=" + e.getMessage());
+            Map<String, String> sf = ProxyDiag.fields();
+            sf.put("host_domain", ProxyDiag.hostOf(target));
+            sf.put("status", "403");
+            sf.put("media_type", "segment");
+            sf.put("proxy_mode", "proxy");
+            sf.put("outcome", "failed");
+            sf.put("error_category", "security");
+            sf.put("decision_reason", "security");
+            ProxyDiag.trace("proxy_security_check", sf);
             if (response != null) response.close();
             return ProxyDispatch.StreamReply.of(403, "text/plain; charset=utf-8",
                     "blocked upstream: " + e.getMessage());
@@ -204,6 +255,15 @@ final class MediaStreamProxy {
             ProxyDispatch.log("PROXY media failed url_len=" + target.length()
                     + " err=" + e.getClass().getSimpleName()
                     + " ms=" + (System.currentTimeMillis() - started));
+            Map<String, String> ef = ProxyDiag.fields();
+            ef.put("host_domain", ProxyDiag.hostOf(target));
+            ef.put("media_type", "segment");
+            ef.put("proxy_mode", "proxy");
+            ef.put("outcome", "failed");
+            ef.put("error_category", "transport");
+            ef.put("reason", e.getClass().getSimpleName());
+            ef.put("stage_name", "segment_request");
+            ProxyDiag.trace("media_pipeline_error", ef);
             if (response != null) response.close();
             return ProxyDispatch.StreamReply.of(502, "text/plain; charset=utf-8",
                     "upstream error: " + e.getClass().getSimpleName());
@@ -231,18 +291,42 @@ final class MediaStreamProxy {
             send.put("Range", range.raw);
             if (ifRange != null && !ifRange.trim().isEmpty()) send.put("If-Range", ifRange.trim());
         }
-        // F1 修复：身份头按"当前这一跳的目标 Host"逐跳重算，跨 Host 302 不继承
-        final String referer = headerValue(headers, "Referer");
+        // 凭据作用域：Site 的 Referer Host 优先（Cookie 属于页面站点）；无 Referer 时只允许
+        // 原始媒体目标 Host。每跳都按当前跳重新判定，跨域跳转立即剥离 Cookie/Authorization。
+        final String credentialScopeHost = ProxySecurity.credentialScopeHost(hostOf(target), headers);
         return UpstreamTransport.open(target, send, options, new UpstreamTransport.HeaderPolicy() {
             @Override
             public Map<String, String> apply(URI hop, Map<String, String> in) {
-                return stripCredentialsForHop(hop.toString(), referer, in);
+                return applyCredentialScope(hop, credentialScopeHost, in);
             }
         });
     }
 
+    /** 身份头逐跳裁剪 + 结构化诊断（不记录任何头值）。 */
+    private static Map<String, String> applyCredentialScope(URI hop, String scopeHost,
+                                                            Map<String, String> in) {
+        if (in == null || in.isEmpty()) return in;
+        String hopHost = hop == null || hop.getHost() == null ? "" : hop.getHost().toLowerCase(Locale.ROOT);
+        boolean hasCredential = in.keySet().stream().anyMatch(k -> k != null
+                && ("cookie".equalsIgnoreCase(k) || "authorization".equalsIgnoreCase(k)));
+        String normalizedScope = scopeHost == null ? "" : scopeHost.toLowerCase(Locale.ROOT);
+        boolean sameHost = !hopHost.isEmpty() && hopHost.equals(normalizedScope);
+        if (hasCredential) {
+            Map<String, String> cs = ProxyDiag.fields();
+            cs.put("host_domain", hopHost.isEmpty() ? "-" : hopHost);
+            cs.put("blocked", sameHost ? "false" : "true");
+            cs.put("reason", sameHost ? "same_host_credentials_allowed"
+                    : "cross_host_credentials_stripped");
+            cs.put("decision_reason", "credential_scope");
+            if (!sameHost) cs.put("error_category", "security");
+            cs.put("outcome", "success");
+            ProxyDiag.trace("cookie_scope_check", cs);
+        }
+        return stripCredentialsForHost(hopHost, normalizedScope, in);
+    }
+
     /**
-     * 逐跳身份头裁剪：Cookie / Authorization 只在"这一跳的目标 Host"与 Referer Host 相同时保留。
+     * 逐跳身份头裁剪：Cookie / Authorization 只在"这一跳的目标 Host"与凭据域 Host 相同时保留。
      *
      * <p>与 {@link #sanitizeHeaders(String, Map)} 的分工：本方法<b>只</b>处理身份头，
      * 不动 Range / Accept-Encoding 这类由传输层决定的头，且每次都用当前跳的 URL 重新判定，
@@ -250,10 +334,13 @@ final class MediaStreamProxy {
      */
     static Map<String, String> stripCredentialsForHop(String hopUrl, String refererUrl,
                                                       Map<String, String> in) {
+        return stripCredentialsForHost(hostOf(hopUrl), hostOf(refererUrl), in);
+    }
+
+    private static Map<String, String> stripCredentialsForHost(String hopHost, String scopeHost,
+                                                               Map<String, String> in) {
         if (in == null || in.isEmpty()) return in;
-        String hopHost = hostOf(hopUrl);
-        String refererHost = hostOf(refererUrl);
-        boolean sameHost = hopHost != null && hopHost.equals(refererHost);
+        boolean sameHost = hopHost != null && hopHost.equals(scopeHost);
         if (sameHost) return in;
         Map<String, String> out = new LinkedHashMap<>();
         for (Map.Entry<String, String> e : in.entrySet()) {
@@ -264,14 +351,6 @@ final class MediaStreamProxy {
             out.put(name, e.getValue());
         }
         return out;
-    }
-
-    private static String headerValue(Map<String, String> headers, String name) {
-        if (headers == null) return null;
-        for (Map.Entry<String, String> e : headers.entrySet()) {
-            if (e.getKey() != null && e.getKey().equalsIgnoreCase(name)) return e.getValue();
-        }
-        return null;
     }
 
     private static Map<String, String> headersWithoutRange(Map<String, String> headers) {
@@ -293,7 +372,16 @@ final class MediaStreamProxy {
                 + " len=" + declared
                 + " enc_retry=" + retried
                 + " ms=" + (System.currentTimeMillis() - started));
-        ProxyDiag.segment(target, 416, declared, System.currentTimeMillis() - started, true, "other");
+        long elapsed = System.currentTimeMillis() - started;
+        ProxyDiag.segment(target, 416, declared, elapsed, true, "other");
+        Map<String, String> sf = ProxyDiag.fields();
+        sf.put("host_domain", ProxyDiag.hostOf(target));
+        sf.put("status", "416");
+        sf.put("media_type", "segment");
+        sf.put("proxy_mode", "proxy");
+        sf.put("outcome", "failed");
+        sf.put("error_category", "upstream_http");
+        ProxyDiag.trace("segment_response", sf);
         if (declared >= 0) {
             return ProxyDispatch.StreamReply.stream(416, "text/plain; charset=utf-8",
                     response.body, declared, response, extra);

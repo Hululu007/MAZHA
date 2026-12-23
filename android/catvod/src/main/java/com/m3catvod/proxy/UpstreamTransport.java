@@ -209,7 +209,23 @@ public final class UpstreamTransport {
             if (!visited.add(current)) throw new IOException("redirect loop: " + safeUrl(current));
             URI uri = parse(current);
             if (uri == null) throw new ProxySecurity.UpstreamBlockedException("invalid url");
-            List<InetAddress> targets = resolveFor(uri, o);
+            List<InetAddress> targets;
+            try {
+                targets = resolveFor(uri, o);
+            } catch (ProxySecurity.UpstreamBlockedException blocked) {
+                if (hops > 0) {
+                    Map<String, String> rj = ProxyDiag.fields();
+                    rj.put("host_domain", ProxyDiag.hostOf(current));
+                    rj.put("reason", "blocked_redirect_target");
+                    rj.put("blocked", "true");
+                    rj.put("error_category", "security");
+                    rj.put("redirect_count", String.valueOf(hops));
+                    rj.put("max_redirects", String.valueOf(o.maxRedirects));
+                    rj.put("outcome", "failed");
+                    ProxyDiag.trace("redirect_rejected", rj);
+                }
+                throw blocked;
+            }
             int port = uri.getPort() > 0 ? uri.getPort() : ("https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80);
             boolean tls = "https".equalsIgnoreCase(uri.getScheme());
             Socket socket = openPinned(targets, port, o);
@@ -226,8 +242,34 @@ public final class UpstreamTransport {
                 InputStream buffered = new BufferedInputStream(socket.getInputStream(), 8192);
                 Head head = readHead(buffered, socket, o);
                 if (isRedirect(head.status) && head.header("location") != null) {
-                    if (hops >= o.maxRedirects) throw new IOException("too many redirects: " + hops);
+                    Map<String, String> rr = ProxyDiag.fields();
+                    rr.put("host_domain", ProxyDiag.hostOf(current));
+                    rr.put("status", String.valueOf(head.status));
+                    rr.put("redirect_count", String.valueOf(hops));
+                    rr.put("max_redirects", String.valueOf(o.maxRedirects));
+                    rr.put("outcome", "unobserved");
+                    ProxyDiag.trace("redirect_received", rr);
+                    if (hops >= o.maxRedirects) {
+                        Map<String, String> rj = new LinkedHashMap<>(rr);
+                        rj.put("reason", "redirect_limit");
+                        rj.put("error_category", "redirect");
+                        rj.put("blocked", "true");
+                        rj.put("outcome", "failed");
+                        rj.remove("status");
+                        ProxyDiag.trace("redirect_rejected", rj);
+                        throw new IOException("too many redirects: " + hops);
+                    }
                     String next = resolveLocation(uri, head.header("location"));
+                    if (next == null) {
+                        Map<String, String> rj = new LinkedHashMap<>(rr);
+                        rj.put("reason", "invalid_redirect_location");
+                        rj.put("error_category", "redirect");
+                        rj.put("blocked", "true");
+                        rj.put("outcome", "failed");
+                        rj.remove("status");
+                        ProxyDiag.trace("redirect_rejected", rj);
+                        throw new IOException("invalid redirect location");
+                    }
                     socket.close();
                     hops++;
                     current = next;
@@ -327,20 +369,30 @@ public final class UpstreamTransport {
         StringBuilder sb = new StringBuilder(256);
         String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
         if (uri.getRawQuery() != null) path = path + "?" + uri.getRawQuery();
+        java.util.Set<String> supplied = new java.util.HashSet<>();
+        if (extra != null) {
+            for (String name : extra.keySet()) {
+                if (name != null) supplied.add(name.toLowerCase(Locale.ROOT));
+            }
+        }
         sb.append("GET ").append(path).append(" HTTP/1.1\r\n");
         String hostHeader = uri.getHost();
         boolean defaultPort = (!tls && port == 80) || (tls && port == 443);
         sb.append("Host: ").append(hostHeader).append(defaultPort ? "" : ":" + port).append("\r\n");
         sb.append("Connection: close\r\n");
-        sb.append("Accept: */*\r\n");
-        if (o.userAgent != null && !o.userAgent.isEmpty()) sb.append("User-Agent: ").append(o.userAgent).append("\r\n");
+        if (!supplied.contains("accept")) sb.append("Accept: */*\r\n");
+        if (!supplied.contains("user-agent")
+                && o.userAgent != null && !o.userAgent.isEmpty()) {
+            sb.append("User-Agent: ").append(o.userAgent).append("\r\n");
+        }
         if (extra != null) {
             for (Map.Entry<String, String> e : extra.entrySet()) {
                 String name = e.getKey();
                 if (name == null || e.getValue() == null) continue;
                 if (!ProxySecurity.headerAllowed(name)) continue;   // 未授权头直接丢弃
                 String lower = name.toLowerCase(Locale.ROOT);
-                if (lower.equals("host") || lower.equals("connection") || lower.equals("content-length")) continue;
+                if (lower.equals("host") || lower.equals("connection")
+                        || lower.equals("content-length") || lower.equals("transfer-encoding")) continue;
                 sb.append(name).append(": ").append(sanitizeHeader(e.getValue())).append("\r\n");
             }
         }

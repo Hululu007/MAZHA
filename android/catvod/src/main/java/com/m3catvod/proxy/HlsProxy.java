@@ -58,6 +58,7 @@ public final class HlsProxy {
         // 站源/内核把请求头放在 `headers`（base64 的 `Key: Value` 多行文本）；自检里也叫 `h`（明文）
         String rawHeaders = params.containsKey("h") ? params.get("h") : params.get("headers");
         Map<String, String> headers = parseHeaders(rawHeaders);
+        headers = manifestHeaders(headers);
 
         UpstreamTransport.Options options = new UpstreamTransport.Options();
         options.connectTimeoutMs = CONNECT_TIMEOUT_MS;
@@ -69,12 +70,55 @@ public final class HlsProxy {
         if (token != null) options.cancelled = token.flag;
 
         long started = System.currentTimeMillis();
+        Map<String, String> mreq = ProxyDiag.fields();
+        mreq.put("host_domain", ProxyDiag.hostOf(target));
+        mreq.put("media_type", "hls");
+        mreq.put("proxy_mode", "proxy");
+        mreq.put("outcome", "unobserved");
+        ProxyDiag.trace("manifest_request", mreq);
         UpstreamTransport.Response response = null;
         try {
-            response = UpstreamTransport.get(target, headers, options);
+            final String initialHost = safeHost(ProxyUrls.safeParse(target)).toLowerCase(Locale.ROOT);
+            final String credentialScopeHost = ProxySecurity.credentialScopeHost(initialHost, headers);
+            UpstreamTransport.HeaderPolicy policy = (hop, in) -> {
+                Map<String, String> out = new LinkedHashMap<>(in);
+                String hopHost = hop == null || hop.getHost() == null ? "" : hop.getHost().toLowerCase(Locale.ROOT);
+                boolean hasCredential = in.keySet().stream().anyMatch(k -> k != null
+                        && ("cookie".equalsIgnoreCase(k) || "authorization".equalsIgnoreCase(k)));
+                if (hasCredential) {
+                    Map<String, String> cs = ProxyDiag.fields();
+                    cs.put("host_domain", hopHost.isEmpty() ? "-" : hopHost);
+                    if (!hopHost.equals(credentialScopeHost)) {
+                        cs.put("blocked", "true");
+                        cs.put("reason", "cross_host_credentials_stripped");
+                        cs.put("decision_reason", "credential_scope");
+                        cs.put("error_category", "security");
+                    } else {
+                        cs.put("blocked", "false");
+                        cs.put("reason", "same_host_credentials_allowed");
+                        cs.put("decision_reason", "credential_scope");
+                    }
+                    cs.put("outcome", "success");
+                    ProxyDiag.trace("cookie_scope_check", cs);
+                }
+                if (!hopHost.equals(credentialScopeHost)) {
+                    out.keySet().removeIf(k -> k != null
+                            && ("cookie".equalsIgnoreCase(k) || "authorization".equalsIgnoreCase(k)));
+                }
+                return out;
+            };
+            response = UpstreamTransport.open(target, headers, options, policy);
             int status = response.status;
             if (status < 200 || status >= 300) {
                 // 上游失败原样透出状态码，绝不伪装成清单
+                Map<String, String> f = ProxyDiag.fields();
+                f.put("host_domain", ProxyDiag.hostOf(target));
+                f.put("status", String.valueOf(status));
+                f.put("media_type", "hls");
+                f.put("proxy_mode", "proxy");
+                f.put("error_category", "upstream_http");
+                f.put("outcome", "failed");
+                ProxyDiag.trace("manifest_response", f);
                 return ProxyDispatch.text(status, "upstream returned " + status);
             }
             String contentType = response.header("content-type");
@@ -84,7 +128,7 @@ public final class HlsProxy {
                     return ProxyDispatch.text(502, "upstream is not a playlist");
                 }
             }
-            byte[] body = readCapped(response.body, HlsManifest.MAX_MANIFEST_BYTES);
+            byte[] body = ProxyBody.readManifest(response, HlsManifest.MAX_MANIFEST_BYTES);
             if (body == null) {
                 return ProxyDispatch.text(413, "manifest too large (limit " + HlsManifest.MAX_MANIFEST_BYTES + " bytes)");
             }
@@ -92,6 +136,7 @@ public final class HlsProxy {
             String trimmed = text.trim();
             if (trimmed.isEmpty()) return ProxyDispatch.text(502, "empty manifest");
             if (!trimmed.startsWith("#EXTM3U")) return ProxyDispatch.text(502, "not an m3u8 manifest");
+            boolean masterPlaylist = text.contains("#EXT-X-STREAM-INF");
 
             URI base = ProxyUrls.safeParse(response.finalUrl);
             if (base == null) base = ProxyUrls.safeParse(target);
@@ -106,6 +151,30 @@ public final class HlsProxy {
                     + " ms=" + elapsed);
             // P2-08B2-1：只上报结构（主机/字节/数量/标签布尔），不上报地址，不改变响应
             String diagUrl = response.finalUrl != null ? response.finalUrl : target;
+            if (!masterPlaylist) {
+                Map<String, String> vr = ProxyDiag.fields();
+                vr.put("host_domain", ProxyDiag.hostOf(diagUrl));
+                vr.put("media_type", "hls_variant");
+                vr.put("proxy_mode", "proxy");
+                vr.put("decision_reason", "variant-playlist");
+                vr.put("outcome", "unobserved");
+                ProxyDiag.trace("variant_request", vr);
+            }
+            Map<String, String> rf = ProxyDiag.fields();
+            rf.put("host_domain", ProxyDiag.hostOf(diagUrl));
+            rf.put("status", "200");
+            rf.put("bytes", String.valueOf(body.length));
+            rf.put("ms", String.valueOf(elapsed));
+            rf.put("media_type", masterPlaylist ? "hls_master" : "hls_variant");
+            rf.put("proxy_mode", "proxy");
+            rf.put("outcome", "success");
+            ProxyDiag.trace("manifest_response", rf);
+            Map<String, String> rw = new LinkedHashMap<>(rf);
+            rw.put("bytes", String.valueOf(rewritten.length()));
+            rw.put("count", String.valueOf(stats.manifestUris + stats.segmentUris));
+            rw.put("manifests", String.valueOf(stats.manifestUris));
+            rw.put("segments", String.valueOf(stats.segmentUris));
+            ProxyDiag.trace("manifest_rewrite", rw);
             if (stats.manifestUris > 0 && stats.segmentUris == 0) {
                 ProxyDiag.master(diagUrl, body.length, stats.manifestUris, elapsed);
             } else {
@@ -118,15 +187,54 @@ public final class HlsProxy {
             return ProxyDispatch.raw(200, HlsManifest.CONTENT_TYPE, rewritten.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (ProxySecurity.UpstreamBlockedException e) {
             ProxyDispatch.log("PROXY hls blocked url_len=" + target.length() + " reason=" + e.getMessage());
+            Map<String, String> sf = ProxyDiag.fields();
+            sf.put("host_domain", ProxyDiag.hostOf(target));
+            sf.put("status", "403");
+            sf.put("media_type", "hls");
+            sf.put("proxy_mode", "proxy");
+            sf.put("outcome", "failed");
+            sf.put("error_category", "security");
+            sf.put("decision_reason", "security");
+            ProxyDiag.trace("proxy_security_check", sf);
             return ProxyDispatch.text(403, "blocked upstream: " + e.getMessage());
         } catch (IOException e) {
             ProxyDispatch.log("PROXY hls failed url_len=" + target.length()
                     + " err=" + e.getClass().getSimpleName()
                     + " ms=" + (System.currentTimeMillis() - started));
+            Map<String, String> ef = ProxyDiag.fields();
+            ef.put("host_domain", ProxyDiag.hostOf(target));
+            ef.put("media_type", "hls");
+            ef.put("proxy_mode", "proxy");
+            ef.put("error_category", "transport");
+            ef.put("reason", e.getClass().getSimpleName());
+            ef.put("stage_name", "manifest_request");
+            ef.put("outcome", "failed");
+            ProxyDiag.trace("media_pipeline_error", ef);
             return ProxyDispatch.text(502, "upstream error: " + e.getClass().getSimpleName());
         } finally {
             if (response != null) response.close();
         }
+    }
+
+    /**
+     * 清单请求头：去掉会改变响应字节语义的 Range / 压缩协商头，统一要求 identity。
+     * 上游若仍返回 gzip，{@link ProxyBody} 会按响应头解压；br 不再透传协商。
+     */
+    static Map<String, String> manifestHeaders(Map<String, String> headers) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                String name = e.getKey();
+                if (name == null) continue;
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (lower.equals("accept-encoding") || lower.equals("range") || lower.equals("if-range")) {
+                    continue;
+                }
+                out.put(name, e.getValue());
+            }
+        }
+        out.put("Accept-Encoding", "identity");
+        return out;
     }
 
     /**

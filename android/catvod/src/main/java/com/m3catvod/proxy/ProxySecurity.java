@@ -62,6 +62,8 @@ public final class ProxySecurity {
         if (uri == null) return "invalid url";
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!"http".equals(scheme) && !"https".equals(scheme)) return "unsupported scheme";
+        // 代理不接受 URL userinfo：凭据只允许从站源请求头进入，并在跨 Host 跳转时剥离。
+        if (uri.getRawUserInfo() != null || uri.getUserInfo() != null) return "userinfo not allowed";
         String host = uri.getHost();
         if (host == null || host.isEmpty()) return "missing host";
         int port = uri.getPort();
@@ -114,6 +116,25 @@ public final class ProxySecurity {
         }
         if (out.isEmpty()) throw new UpstreamBlockedException("unresolvable host");
         return Collections.unmodifiableList(out);
+    }
+
+    /**
+     * 凭据（Cookie / Authorization）的唯一合法作用域 Host。
+     *
+     * <p>站点页面的 Referer Host 优先（Cookie 属于页面站点）；没有 Referer 时只允许发往
+     * 原始媒体目标 Host。重定向的每一跳都必须用这个作用域重新判定，不能把凭据带到别的 Host。
+     */
+    public static String credentialScopeHost(String initialHost, Map<String, String> headers) {
+        String fallback = initialHost == null ? "" : initialHost.toLowerCase(Locale.ROOT);
+        if (headers == null || headers.isEmpty()) return fallback;
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            if (entry.getKey() == null || !"referer".equalsIgnoreCase(entry.getKey())) continue;
+            URI uri = parse(entry.getValue());
+            if (uri != null && uri.getHost() != null && !uri.getHost().isEmpty()) {
+                return uri.getHost().toLowerCase(Locale.ROOT);
+            }
+        }
+        return fallback;
     }
 
     /** 供测试与调用方复用的地址判定：返回 {@code null} 表示可访问。 */
