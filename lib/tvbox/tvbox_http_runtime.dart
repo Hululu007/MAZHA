@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 
+import 'trusted_proxy_policy.dart';
 import 'tvbox_network_guard.dart';
 
 class HttpResponseData {
@@ -249,6 +250,44 @@ class TvBoxHttpClient {
       final HttpClient client = HttpClient()
         ..connectionTimeout = timeout
         ..autoUncompress = true;
+      final TrustedProxyPolicy? proxyPolicy = guard.proxyPolicyFor(current);
+      if (proxyPolicy != null) {
+        final String proxyHost = proxyPolicy.proxyHost;
+        final int proxyPort = proxyPolicy.proxyPort;
+        final String pacHost = proxyHost.contains(':')
+            ? '[$proxyHost]'
+            : proxyHost;
+        client.findProxy = (Uri target) =>
+            guard.proxyPolicyFor(target) != null
+            ? 'PROXY $pacHost:$proxyPort'
+            : 'DIRECT';
+        client.connectionFactory =
+            (Uri target, String? proxyHost, int? proxyPort) async {
+              if (proxyHost == null || proxyPort == null) {
+                return Socket.startConnect(target.host, target.port);
+              }
+              if (!proxyPolicy.matchesProxyEndpoint(proxyHost, proxyPort)) {
+                throw const SocketException('可信代理端点不匹配');
+              }
+              final ConnectionTask<Socket> task = await Socket.startConnect(
+                proxyHost,
+                proxyPort,
+              );
+              final Future<Socket> peerChecked = task.socket.then((
+                Socket socket,
+              ) {
+                if (!proxyPolicy.matchesPeer(socket.remoteAddress)) {
+                  socket.destroy();
+                  throw const SocketException('可信代理 peer 地址校验失败');
+                }
+                return socket;
+              });
+              return ConnectionTask.fromSocket<Socket>(
+                peerChecked,
+                task.cancel,
+              );
+            };
+      }
       try {
         final HttpClientRequest request = method == 'POST'
             ? await client.postUrl(current).timeout(timeout)
