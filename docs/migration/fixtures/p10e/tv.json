@@ -45,7 +45,7 @@
       "type": 3,
       "api": "csp_P10ESpider",
       "ext": "p10e-jar-ext",
-      "jar": "p10e-spider.jar;md5;db35d18ac0a5d1fc4205c64c6f8df9bb;sha256;f40c8d8aa7d9893619d63e3705b3b641eab999cd90ae5d5249fc370de225a34e",
+      "jar": "p10e-spider.jar;md5;2193612b6e382edb4a023c67a14c6de9;sha256;078c3d2148cd3c6cfca3746de6c40524ee281dffd0f87b8055dd8d80243aa274",
       "searchable": 1,
       "quickSearch": 1
     }

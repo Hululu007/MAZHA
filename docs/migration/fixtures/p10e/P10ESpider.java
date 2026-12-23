@@ -1,4 +1,4 @@
-package com.m3catvod.fixture;
+package com.github.catvod.spider;
 
 import android.content.Context;
 
