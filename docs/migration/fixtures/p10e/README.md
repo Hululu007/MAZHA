@@ -63,4 +63,5 @@ jar --create --file p10e-global.jar -C dex classes.dex
 - 直播源的第一频道首地址 `http://192.0.2.1/dead.m3u8` 是 RFC 5737 保留地址，用于验证
   `CatVodRepository.selectLiveUrl` 跳过不可达线路；第二地址为 Apple 公开 HLS 示例流。
 - EPG 节目单覆盖 2026–2027，固定频道 `p10e1` / `p10e2`。
+- `p10e_js` 的 `ext` 使用 jsDelivr 的固定 commit URL 指向同目录 `ext.json`；raw GitHub 在移动网络下会长时间超时，改用镜像只为保证外部 ext 真机验收可重复，`ext.json` 内容与相对路径解析能力不变。
 - 这些地址只出现在夹具和测试中，不进入生产默认配置。

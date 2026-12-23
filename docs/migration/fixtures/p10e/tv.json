@@ -35,7 +35,7 @@
       "name": "P10E FongMi JS",
       "type": 3,
       "api": "spider.js",
-      "ext": "ext.json",
+      "ext": "https://cdn.jsdelivr.net/gh/zuopie2024/MAZHA@4e2955eb9282f1dcdabd1a1ae003c8a72510c3e7/docs/migration/fixtures/p10e/ext.json",
       "searchable": 1,
       "quickSearch": 1
     },
