@@ -1,0 +1,140 @@
+{
+  "real_source_case_id": "RSC-20261224-7C4AE60E",
+  "recorded_at": "2026-12-24T10:14:53+08:00",
+  "device": {
+    "model": "SM-W9025 (Galaxy Z Fold6)",
+    "android": "15 (API 35)",
+    "serial": "RFCX61NMQQM",
+    "fold_state": "OPENED (state 3, inner display 1856x2160)"
+  },
+  "app_before_fix": {
+    "package": "com.m3catvod",
+    "versionName": "0.1.0",
+    "versionCode": 2525,
+    "apk_sha256": "82a342b168697ae16637cc776aa42f36c78f4bd5567f18dc8153001731d1c391",
+    "data_backup_tar_sha256": "059a3171cb4adaf4b7d4963f5acae926401ca9d2f2f84f3d96c90b11a726d755",
+    "prefs_sha256_at_backup": "d8ae475d4d89f55cffae90d661a3b6c65dd2aebf39788c6b2e964c07968d71ad"
+  },
+  "source": {
+    "name": "当前主配置源",
+    "url_masked": "http://www.<redacted>.cc/tv",
+    "url_sha256_unicode": "80999a3dbfc740d18b3306b33c48427f5f4c5b22b7f5dd71dc158420cfd58f8f",
+    "url_sha256_punycode": "5c6ba601dab38aa13b8a4a4320ae5bdf0d0b57ec1abdc9fb73cd962e1151c534",
+    "source_id": "primary_80999a3dbfc7",
+    "entered_via": "user manual input (FlutterSharedPreferences p10f_config_sources_v1, role=primary, enabled=true, priority=0, timeoutMs=20000)"
+  },
+  "config": {
+    "cache_file_sha256": "7c4ae60ecf001230fe6c70b5f54e2901b72757b4eae0b7c5990fb882769d66f0",
+    "version": "8f5b64176a08b639b81a821d1f22b0a7d1963ed2dc789653fb05ad465b4565ff",
+    "content_compact_sha256": "ccf14a1aae294722120669533cd46235fe8d3c53db8962173695ee9683755dca",
+    "fetched_at_utc": "2026-12-24T01:56:03.035053Z",
+    "etag": "\"6b2a9153-479b\"",
+    "last_modified": "Tue, 22 Dec 2026 15:03:47 GMT",
+    "sites": 49,
+    "parses": 0,
+    "lives": 5,
+    "config_top_level_keys": [
+      "hosts",
+      "lives",
+      "logo",
+      "parses",
+      "sites",
+      "spider",
+      "wallpaper"
+    ],
+    "cache_status_at_fix": "config cache hit (fetched 09:56:03 +08); source cache refresh at 10:03:14 failed with 'fetch: FormatException: 域名解析失败或超时' and stale=true"
+  },
+  "target_site": {
+    "key_masked": "光*",
+    "name_masked": "🌞光*┃不卡",
+    "type": 3,
+    "api_masked": "csp_T4G***",
+    "ext_len": 644,
+    "ext_sha256": "3bd4a75325a54082355cdcdfea460d1cf173ed8f9ca31b30bb23a2a70ed505eb",
+    "ext_prefix_masked": "rfOIzP...",
+    "searchable": 1,
+    "quickSearch": 1,
+    "filterable": 0,
+    "playerType": 0,
+    "header_keys": []
+  },
+  "global_spider": {
+    "reference_sha256": "01d174f848c768cdcebd4dc74ac4d43e5613828da3d204e893482a3bbf041b76",
+    "cache_dir_url_sha1": "29025f2c4e7fe22c4af1a89217b6ad9bd67701e3",
+    "cached_jar": "b3f3a3deb5abf62ce7d2d0288bde03a93a4473188ccef96a8a841e655d883b23.jar",
+    "size": 1413793,
+    "md5": "f78e7f35f6e342f27de9e855799248bd",
+    "sha256": "b3f3a3deb5abf62ce7d2d0288bde03a93a4473188ccef96a8a841e655d883b23",
+    "md5_matches_declared": true
+  },
+  "dependency_list": [
+    {
+      "siteKey_masked": "*",
+      "kind": "spider-jar",
+      "reference_sha256": "01d174f848c768cdcebd4dc74ac4d43e5613828da3d204e893482a3bbf041b76",
+      "resolved_sha256": "01d174f848c768cdcebd4dc74ac4d43e5613828da3d204e893482a3bbf041b76",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "新**",
+      "kind": "ext",
+      "reference_sha256": "9c82aea53cdac772391f41ecdb88f92c7dbef1186bfd60998101068ce05c367f",
+      "resolved_sha256": "9c82aea53cdac772391f41ecdb88f92c7dbef1186bfd60998101068ce05c367f",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "虎***",
+      "kind": "js-spider",
+      "reference_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "resolved_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "虎***",
+      "kind": "ext",
+      "reference_sha256": "be4101fcb54f29558167d36d27485e1bbafcd32cc88d4b3ce8552a987931e566",
+      "resolved_sha256": "be4101fcb54f29558167d36d27485e1bbafcd32cc88d4b3ce8552a987931e566",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "斗***",
+      "kind": "js-spider",
+      "reference_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "resolved_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "斗***",
+      "kind": "ext",
+      "reference_sha256": "03b8801c9bcecfeb07bf7d2fbac8587ecabb2483cb7e0d94397d56204c26db07",
+      "resolved_sha256": "03b8801c9bcecfeb07bf7d2fbac8587ecabb2483cb7e0d94397d56204c26db07",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "d***",
+      "kind": "js-spider",
+      "reference_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "resolved_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "ok": true
+    },
+    {
+      "siteKey_masked": "d***",
+      "kind": "ext",
+      "reference_sha256": "5604154b3a443ce9877a3ea443621f7c59f5bc42f1698d4341ca83685f147047",
+      "resolved_sha256": "5604154b3a443ce9877a3ea443621f7c59f5bc42f1698d4341ca83685f147047",
+      "ok": true
+    }
+  ],
+  "dependency_hash_note": "Only the global spider JAR content hash is persisted by the app. The other 7 JS/EXT dependencies were recorded by the config cache as kind/siteKey/reference/resolved/ok=true only; reference and resolved string SHA-256 are listed here, not upstream content hashes.",
+  "repro_case": {
+    "path": "点播源管理/当前点播源 → 搜索『多喜』→ 站点筛选『光*』→ 多喜一家人 → 播放（第1集）",
+    "before_fix_result": "播放失败：媒体地址未通过安全校验（blocked address 127.0.0.0/8），已停止加载。",
+    "first_failing_module": "Dart PlaybackResolver / catvod_repository._finalizePlayback → proxyDecision (ProxyDecisionEngine → ProxySecurity.validateUpstream)",
+    "raw_player_content_shape": {
+      "parse": 0,
+      "url": "http://127.0.0.1:9978/proxy?do=m3u8&url=<redacted-upstream>&seg=1",
+      "url_len": 127,
+      "danmaku": "http://127.0.0.1:9978/proxy?do=danmu&act=&url=<redacted-upstream>"
+    }
+  }
+}

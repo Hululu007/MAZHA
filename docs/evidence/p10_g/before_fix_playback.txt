@@ -1,0 +1,21 @@
+# Before-fix reproduction (sanitized excerpts, source: adb logcat -v time on device)
+# Device: SM-W9025 (Galaxy Z Fold6), Android 15 (API 35), app com.m3catvod 0.1.0 (2525)
+# Path: real VOD source -> 搜索(多喜) -> 站点筛选(光*) -> 多喜一家人 -> 播放(第1集)
+
+## Attempt 1 - 2026-12-24 10:21:10-11 (pid 8345, release 2525)
+12-24 10:21:10.926 I/flutter ( 8345): ROUTECTX stage=UNIFIED site=光* track=UNKNOWN fp= flag=bfzym3u8 resolver=NONE
+12-24 10:21:10.995 I/flutter ( 8345): PLAYER page create site=光* flag=bfzym3u8 vod.len=5 ep.len=3 id.len=67
+12-24 10:21:11.011 I/M3CatVod( 8345): player[光*] flag=bfzym3u8 id=url(scheme=https,host=<redacted-host>,ext=m3u8,len=67) vip=0
+12-24 10:21:11.013 I/M3CatVod( 8345): player[光*] -> 293B parse=0 jx=- url=url(scheme=http,host=ip,port=9978,ext=-,qk=do|seg|url,len=127)
+12-24 10:21:11.072 I/flutter ( 8345): PLAYER page restore orientation (error path)
+UI result: 播放失败 - 媒体地址未通过安全校验（blocked address 127.0.0.0/8），已停止加载。 (see before_fix_error.jpg)
+
+## Attempt 2 - 2026-12-24 10:56:16 (pid 16241, release 2525 + temporary raw-playerContent log)
+12-24 10:56:16.735 I/flutter (16241): ROUTECTX stage=UNIFIED site=光* track=UNKNOWN fp= flag=bfzym3u8 resolver=NONE
+12-24 10:56:16.742 I/flutter (16241): PLAYER page create site=光* flag=bfzym3u8 vod.len=5 ep.len=3 id.len=67
+12-24 10:56:16.749 I/M3CatVod(16241): player[光*] flag=bfzym3u8 id=url(scheme=https,host=<redacted-host>,ext=m3u8,len=67) vip=0
+12-24 10:56:16.755 I/M3CatVod(16241): player[光*] -> 293B parse=0 jx=- url=url(scheme=http,host=ip,port=9978,ext=-,qk=do|seg|url,len=127)
+12-24 10:56:16.755 I/M3CatVod(16241): P10G_DIAG_RAW {"parse":0,"url":"http:\/\/127.0.0.1:9978\/proxy?do=m3u8&url=https%3A%2F%2F<redacted-host>%2Fvideo%2F<redacted-slug>%2F<redacted-id>%2Findex.m3u8&seg=1","danmaku":"http:\/\/127.0.0.1:9978\/proxy?do=danmu&act=&url=https%3A%2F%2F<redacted-host>%2Fvideo%2F<redacted-slug>%2F<redacted-id>%2Findex.m3u8"}
+UI result: same error page; diagnostic log proves the spider returned a loopback local-proxy handoff URL.
+
+# Stable reproduction: 2 independent play attempts + 1 re-entry from the error page; all failed identically.

@@ -1,0 +1,26 @@
+# Cache / network continuity evidence (sanitized excerpts)
+## Cold start with network (2026-12-24 11:16:46-49, final release 9c7b2b3a...)
+12-24 11:16:46.990 I/M3CatVod(24366): PROXY runtime READY port=9978 preferred=9978 fallback=0 caps=[direct, hls_proxy, dash_proxy, segment_proxy]
+12-24 11:16:47.053 I/M3CatVod(24366): engine ready, cache=/data/user/0/com.m3catvod/files/catvod
+12-24 11:16:49.442 I/M3CatVod(24366): Init surface: classLoader(0) context(0) deleteFilesWithFeature(2) generateRandomString(1) get(0) getSpider(1) init(1) loader(0) oOoOoOoOoOoOoO0o(1) proxyInvoke(1) oOo0oOo0Oo0oO0Oo=oOo0oOo0Oo0oO0Oo=? oOoOoOo0oOo0o0oO=oOoOoOo0oOo0o0oO=? oOoOoOoOoOoOoO0o=oOoOoOoOoOoOoO0o=? 
+12-24 11:16:49.446 I/M3CatVod(24366): spider jar ready: url=https://<redacted-host>/posters/<redacted-asset> md5=f78e7f35f6e342f27de9e855799248bd sha256=b3f3a3deb5abf62ce7d2d0288bde03a93a4473188ccef96a8a841e655d883b23 size=1413793 bytes cache=true
+12-24 11:16:49.457 I/flutter (24366): AGG config ver=fp2:3e05c1ebb5f77c78aaa7da09d11b5cc7 content=3e05c1ebb5f77c78aaa7da09d11b5cc7 enabled=3e05c1ebb5f77c78aaa7da09d11b5cc7 sites=49 enabled_sites=49 changed=initial
+
+## Offline cold start (airplane_mode_on=1, ping=Network is unreachable)
+- App cold started and showed the real source selected with cached config; page said no category content because network was off.
+- Evidence screenshot: offline_cold_start.jpg (source label visible; no category data).
+
+## Network restored (airplane_mode_on=0, ping 223.5.5.5 OK at 42.1 ms), app restarted (pid 31420, 11:23:40)
+12-24 11:23:40.780 I/flutter (31420): AGG config ver=fp2:3e05c1ebb5f77c78aaa7da09d11b5cc7 content=3e05c1ebb5f77c78aaa7da09d11b5cc7 enabled=3e05c1ebb5f77c78aaa7da09d11b5cc7 sites=49 enabled_sites=49 changed=initial
+- Categories and posters loaded again; evidence screenshot: online_recovery_home.jpg.
+
+## Configuration preservation checks (device side, done with adb + root)
+- tvbox_config/5c6ba601...c534.json sha256 before fix: 7c4ae60ecf001230fe6c70b5f54e2901b72757b4eae0b7c5990fb882769d66f0
+- tvbox_config/5c6ba601...c534.json sha256 after fix + network recovery: same value
+p10f_config_sources_v1_equal_to_backup=True
+subscription_urls_equal_to_backup=True
+subscription_active_equal_to_backup=True
+selected_site_equal_to_backup=True
+watch_history_len backup=4624 now=5484
+subscription_health_now={"http://www.<redacted>.cc/tv":{"ok":true,"at":1798082620777}}
+- Installed base.apk sha256 after final install: 9c7b2b3ab2269a69fb811e6e0a2a4c2381dead2ce9198f72930434794e2cf902

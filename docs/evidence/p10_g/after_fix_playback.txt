@@ -1,0 +1,60 @@
+# After-fix real-source playback (sanitized excerpts; release APK 9c7b2b3a..., device SM-W9025)
+# Same real source, same site (光*), same series/episode, same path as before fix.
+## 2026-12-24 11:18:16-11:18:42 (pid 24366)
+12-24 11:18:16.454 I/flutter (24366): ROUTECTX stage=UNIFIED site=光* track=UNKNOWN fp= flag=bfzym3u8 resolver=NONE
+12-24 11:18:16.459 I/flutter (24366): PLAYER page create site=光* flag=bfzym3u8 vod.len=5 ep.len=3 id.len=67
+12-24 11:18:16.466 I/M3CatVod(24366): player[光*] flag=bfzym3u8 id=url(scheme=https,host=<redacted-host>,ext=m3u8,len=67) vip=0
+12-24 11:18:16.472 I/System.out(24366): PROXY request do=ck url_len=0 status=200 ms=3
+12-24 11:18:16.473 I/M3CatVod(24366): player[光*] -> 293B parse=0 jx=- url=url(scheme=http,host=ip,port=9978,ext=-,qk=do|seg|url,len=127)
+12-24 11:18:16.511 I/flutter (24366): ROUTECTX stage=PLAY site=光* track=UNKNOWN fp= flag=bfzym3u8 resolver=NONE url.len=127 parse=0
+12-24 11:18:16.546 I/ExoPlayerImpl(24366): Init ca6557b [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-24 11:18:17.107 I/System.out(24366): PROXY hls status=200 in=23179 out=172188 base=<redacted-host> manifest=0 segment=953 skipped=0 already=0 ms=550
+12-24 11:18:17.108 I/System.out(24366): PROXY request do=m3u8 url_len=81 status=200 ms=552
+12-24 11:18:17.522 I/System.out(24366): PROXY media status=200 len=633560 framing=length ct=video/mp2t enc_retry=false ms=388
+12-24 11:18:17.667 I/DMCodecAdapterFactory(24366): Creating an asynchronous MediaCodec adapter for track type video
+12-24 11:18:17.739 I/MediaCodec(24366): [c2.qti.avc.decoder] setting surface generation to 24950785
+12-24 11:18:17.783 I/DMCodecAdapterFactory(24366): Creating an asynchronous MediaCodec adapter for track type audio
+12-24 11:18:17.801 D/CCodecConfig(24366):   c2::u32 raw.sample-rate.value = 44100
+12-24 11:18:17.857 D/AudioTrack(24366): setVolume(1.000000, 1.000000) pid : 24366
+12-24 11:18:18.052 I/flutter (24366): PLAYER state[after-init] pos=0 buf=0 dur=2856440 init=true playing=false buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:18.059 D/AudioPlayerStateMonitor( 3113): Found a new active media playback. AudioPlaybackConfiguration piid:5031 deviceId:0 type:android.media.AudioTrack u/pid:10497/24366 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MOVIE flags=0xA00 tags= bundle=null sessionId:6081 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+12-24 11:18:19.057 I/System.out(24366): PROXY media status=200 len=651232 framing=length ct=video/mp2t enc_retry=false ms=398
+12-24 11:18:20.314 I/System.out(24366): PROXY media status=200 len=287264 framing=length ct=video/mp2t enc_retry=false ms=389
+12-24 11:18:21.939 I/System.out(24366): PROXY media status=200 len=59032 framing=length ct=video/mp2t enc_retry=false ms=816
+12-24 11:18:22.641 I/System.out(24366): PROXY media status=200 len=391792 framing=length ct=video/mp2t enc_retry=false ms=382
+12-24 11:18:23.650 I/System.out(24366): PROXY media status=200 len=444056 framing=length ct=video/mp2t enc_retry=false ms=411
+12-24 11:18:18.645 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1513
+12-24 11:18:19.914 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1259
+12-24 11:18:20.053 I/flutter (24366): PLAYER state[t2s] pos=1554 buf=6000 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:21.118 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1198
+12-24 11:18:22.053 I/flutter (24366): PLAYER state[t4s] pos=3431 buf=11560 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:22.250 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1129
+12-24 11:18:23.231 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=976
+12-24 11:18:24.053 I/flutter (24366): PLAYER state[t6s] pos=5435 buf=16760 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:24.362 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1127
+12-24 11:18:25.435 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1067
+12-24 11:18:26.054 I/flutter (24366): PLAYER state[t8s] pos=7438 buf=23040 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:26.801 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1361
+12-24 11:18:28.054 I/flutter (24366): PLAYER state[t10s] pos=9438 buf=28000 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:28.253 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1446
+12-24 11:18:29.719 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1457
+12-24 11:18:30.053 I/flutter (24366): PLAYER state[t12s] pos=11434 buf=32040 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:30.974 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1251
+12-24 11:18:32.053 I/flutter (24366): PLAYER state[t14s] pos=13434 buf=35400 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:32.271 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1294
+12-24 11:18:33.581 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1302
+12-24 11:18:34.053 I/flutter (24366): PLAYER state[t16s] pos=15438 buf=41040 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:35.024 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1437
+12-24 11:18:36.053 I/flutter (24366): PLAYER state[t18s] pos=17438 buf=44040 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:36.864 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1835
+12-24 11:18:38.053 I/flutter (24366): PLAYER state[t20s] pos=19433 buf=48400 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:38.183 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1311
+12-24 11:18:39.330 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1140
+12-24 11:18:40.053 I/flutter (24366): PLAYER state[t22s] pos=21433 buf=53040 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+12-24 11:18:40.643 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1311
+12-24 11:18:42.009 I/System.out(24366): PROXY request do=segment url_len=81 status=200 ms=1361
+12-24 11:18:42.053 I/flutter (24366): PLAYER state[t24s] pos=23429 buf=59040 dur=2856440 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7777777777777777 aspectMode=auto watch=unwatched posture=FLAT host=127.0.0.1 qlen=99
+
+UI result: real video frame at 6s (after_fix_first_frame.jpg) and 12s (after_fix_play_12s.jpg); no error page.
+Media3: AndroidXMedia3/1.9.2; video c2.qti.avc.decoder; audio 44.1 kHz AudioTrack started (USAGE_MEDIA/MOVIE).
+State: after-init pos=0 playing=false; t2s pos=1554 playing=true buffering=false; ... t24s pos=23429 playing=true.

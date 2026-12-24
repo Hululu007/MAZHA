@@ -1554,6 +1554,21 @@ class CatVodRepository {
       sourceLog('SOURCE_03_C media.plan ${prePlan.summary()}');
       return content.withTransport(prePlan);
     }
+    // P10-G：TVBox/FongMi 系 Spider 交给宿主的本地代理交接地址。
+    // 例如 `http://127.0.0.1:<ProxyRuntime port>/proxy?do=m3u8&url=<清单>`：
+    // 它是内核自己的代理入口，不是需要再做 SSRF 决策的外部媒体地址；
+    // 上游地址的校验由原生清单代理（HlsProxy/DashProxy → UpstreamTransport）负责。
+    // 仅接受「回环地址 + 当前运行端口 + /proxy + 已注册清单路由」的精确匹配，
+    // 其它回环地址仍走 ProxyDecision（继续被拦截）。
+    final MediaTransportPlan? handoff = await _localProxyHandoffPlan(
+      url,
+      headers: content.header,
+      refresh: refresh,
+    );
+    if (handoff != null) {
+      sourceLog('SOURCE_03_C media.handoff ${handoff.summary()}');
+      return content.withTransport(handoff);
+    }
     // P10-D：在任何直连探测之前先走统一决策（含 SSRF 校验）。
     final ProxyDecision? preDecision = await _api.proxyDecision(
       url,
@@ -1590,6 +1605,89 @@ class CatVodRepository {
         ? preDecision
         : null;
     return _attachProxy(content, url, plan, decision: decision);
+  }
+
+  /// P10-G：识别「站源 → 内核本地代理」交接地址，并生成不再二次代理的传输计划。
+  ///
+  /// TVBox/FongMi 兼容 Spider 通过 `com.github.catvod.Proxy.getUrl()` 得到
+  /// `http://127.0.0.1:<port>/proxy?...`，再由播放器向它取清单/分片。它只能匹配
+  /// 当前正在运行的本机代理（回环主机 + 实际端口 + `/proxy` + 已注册的清单路由），
+  /// 不允许任意回环端口或其它路径搭便车；上游目标的 SSRF 校验仍由原生代理执行。
+  Future<MediaTransportPlan?> _localProxyHandoffPlan(
+    String url, {
+    required Map<String, String> headers,
+    required MediaRefreshSource refresh,
+  }) async {
+    final Uri? uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'http' ||
+        uri.path != '/proxy') {
+      return null;
+    }
+    final String host = uri.host.toLowerCase();
+    if (host != '127.0.0.1' && host != 'localhost') {
+      return null;
+    }
+    final Map<String, String> query = _firstQueryParameters(uri.query);
+    final MediaKind? kind = switch (query['do'] ?? '') {
+      'm3u8' => MediaKind.hls,
+      'mpd' => MediaKind.dash,
+      _ => null,
+    };
+    if (kind == null || (query['url'] ?? '').trim().isEmpty) {
+      return null;
+    }
+    final ProxyStatus? status = await _api.proxyStatus();
+    if (status == null || !status.ready || status.port <= 0) {
+      return null;
+    }
+    if (status.port != uri.port) {
+      return null;
+    }
+    final bool routeReady = kind == MediaKind.hls
+        ? status.hasHls && status.hasSegment
+        : status.hasDash && status.hasSegment;
+    if (!routeReady) {
+      return null;
+    }
+    return MediaTransportPlan(
+      kind: kind,
+      url: url,
+      headers: Map<String, String>.unmodifiable(headers),
+      needsProxy: false,
+      proxyReason: '',
+      refresh: refresh,
+    );
+  }
+
+  /// 与 `ProxyServer.parseQuery` 对齐：key 解码一次、重复 key 只取第一个。
+  static Map<String, String> _firstQueryParameters(String query) {
+    final Map<String, String> out = <String, String>{};
+    if (query.isEmpty) {
+      return out;
+    }
+    for (final String pair in query.split('&')) {
+      if (pair.isEmpty) {
+        continue;
+      }
+      final int eq = pair.indexOf('=');
+      final String rawKey = eq < 0 ? pair : pair.substring(0, eq);
+      final String rawValue = eq < 0 ? '' : pair.substring(eq + 1);
+      final String key = _decodeQueryComponent(rawKey);
+      final String value = key == 'url' || key == 'h' || key == 'headers'
+          ? rawValue
+          : _decodeQueryComponent(rawValue);
+      out.putIfAbsent(key, () => value);
+    }
+    return out;
+  }
+
+  static String _decodeQueryComponent(String raw) {
+    try {
+      return Uri.decodeQueryComponent(raw);
+    } on ArgumentError {
+      return raw;
+    }
   }
 
   /// 需要代理时的唯一出口：成功换成本地代理 URL；仅在安全决策允许时标注降级。

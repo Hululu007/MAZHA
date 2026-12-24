@@ -1,0 +1,31 @@
+# P10-G automated verification summary (Fixture / deterministic; separate from real-device acceptance)
+
+## Flutter targeted (new)
+cmd: flutter test test/p10_g_local_proxy_handoff_test.dart
+result: 18 passed, 0 failed, 0 skipped (see p10_g_test_final.txt in local _p10g work dir; file not committed)
+
+## Flutter static analysis (changed files)
+cmd: flutter analyze lib/catvod/catvod_repository.dart test/p10_g_local_proxy_handoff_test.dart --no-pub
+result: No issues found (see p10_g_analyze_final.txt)
+
+## Flutter full suite (run 2026-12-24 11:29-11:31, Windows host without quickjs_c_bridge.dll on PATH)
+cmd: flutter test --reporter json  (raw file _p10g/flutter_test_full_json.txt, local only, UTF-16)
+non-hidden testDone=2948; result success=2918 (of which skipped=true: 9), error=30
+P10-G tests in full run: 18/18 success (plus 1 unrelated test whose name mentions trusted local proxy path)
+failures: 30, all "Failed to load dynamic library 'quickjs_c_bridge.dll'" (pre-existing Windows environment; P10-F baseline 2921 passed + 9 skipped ran where the DLL was on PATH)
+arithmetic: P10-F 2921 + 18 new P10-G = 2939; 2939 - 30 env failures = 2909 passed + 9 skipped (2948 total). No test removed or weakened.
+note: targeted P10-G run after test sanitization: 18 passed, 0 failed, 0 skipped.
+
+## Android/JVM self-tests (javac/java, manual classpath; no Gradle :catvod module)
+UpstreamTransportSelfTest      passed=103 failed=0 skipped=2
+ProxyRuntimeSelfTest           89 assertions passed
+RedirectHeaderSelfTest        passed=27 failed=0
+ProxyDiagSelfTest             passed=30 failed=0
+HlsManifestSelfTest           passed=101 failed=0
+MediaStreamSelfTest           passed=94 failed=0
+DashManifestSelfTest          checks=45 failed=0
+ProxyDecisionSelfTest         checks=39 failed=0
+DashProxySelfTest             checks=37 failed=0
+SpiderJarSpecSelfTest         passed=21 failed=0
+SpiderJarManagerSelfTest      passed=18 failed=0
+SpiderTaskSchedulerSelfTest   FAILED (pre-existing test asserts old log text 'SPIDER start key=...'; scheduler logs 'SPIDER life task=...'). SchedProbe showed fg/bg tasks all executed and fg dispatched first (wait=136ms vs 266/267ms). Not modified in P10-G; git diff -- android/catvod empty.
