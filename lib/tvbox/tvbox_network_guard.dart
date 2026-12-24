@@ -1,3 +1,7 @@
+// ignore_for_file: prefer_initializing_formals
+// Named public constructor parameters intentionally back private fields so
+// callers keep the stable `trustedProxy`/`trustedProxyProvider`/`lookup` API.
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,11 +26,8 @@ class TvBoxNetworkGuard {
     TrustedProxyPolicy? trustedProxy,
     TrustedProxyPolicyProvider? trustedProxyProvider,
     Future<List<InternetAddress>> Function(String host)? lookup,
-  }) : // ignore: prefer_initializing_formals
-       _trustedProxy = trustedProxy,
-       // ignore: prefer_initializing_formals
+  }) : _trustedProxy = trustedProxy,
        _trustedProxyProvider = trustedProxyProvider,
-       // ignore: prefer_initializing_formals
        _lookup = lookup;
 
   /// Test-only escape hatch. Production call sites never set this.
@@ -36,7 +37,9 @@ class TvBoxNetworkGuard {
   final Future<List<InternetAddress>> Function(String host)? _lookup;
 
   TrustedProxyPolicy get trustedProxy =>
-      _trustedProxy ?? _trustedProxyProvider?.call() ?? TrustedProxyRuntime.active;
+      _trustedProxy ??
+      _trustedProxyProvider?.call() ??
+      TrustedProxyRuntime.active;
 
   Future<List<InternetAddress>> lookup(String host) =>
       _lookup?.call(host) ?? InternetAddress.lookup(host);
@@ -71,8 +74,8 @@ class TvBoxNetworkGuard {
     }
     final List<InternetAddress> addresses;
     try {
-      final Future<List<InternetAddress>> lookup = _lookup?.call(host) ??
-          InternetAddress.lookup(host);
+      final Future<List<InternetAddress>> lookup =
+          _lookup?.call(host) ?? InternetAddress.lookup(host);
       addresses = await lookup.timeout(const Duration(seconds: 5));
     } on FormatException {
       rethrow;
