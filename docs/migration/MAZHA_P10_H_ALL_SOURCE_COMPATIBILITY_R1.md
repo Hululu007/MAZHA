@@ -346,9 +346,12 @@ R7 sweep 于设备时间 2026-12-24 15:11:01 开始，15:19:55 结束；`COMPAT_
 
 ### H.2 Git 提交与 P9 保护
 
-实现提交：`feat(p10-h): expand tvbox and fongmi source compatibility`（本阶段提交）；推送与三方 SHA 核对结果由后续回填提交记录。
+- 实现提交：`1e5205a66cc5001976545e2d81bc09ac27bf03a3` — `feat(p10-h): expand tvbox and fongmi source compatibility`（50 files changed, 9470 insertions(+), 232 deletions(-)）。
+- 推送：`git push origin main` → `04d4b1e..1e5205a main -> main`（exit 0；stderr 为 git 进度输出）。
+- 三方核对：本地 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `1e5205a66cc5001976545e2d81bc09ac27bf03a3`。
+- 推送后 `git status` 仅保留既有 P9 修改/未跟踪项（android/app/build.gradle.kts、MainActivity.kt、docs/p9、lib/l10n/surface_strings.dart、about_view.dart、navigation_dock.dart、player/scrub 文件等），无 P10-H 残留。
 
-P9 27 文件 SHA-256 复核：27/27 与阶段基线 `_p10h/p9_hashes_p10h_start.txt` 相同（same=27 diff=0 missing=0）；未暂存、未提交任何 P9 文件。
+P9 27 文件 SHA-256 复核：提交前与提交推送后各核对一次，27/27 与阶段基线 `_p10h/p9_hashes_p10h_start.txt` 相同（`_p10h/p9_verify_h_end.txt`：same=27 diff=0 missing=0）；未暂存、未提交任何 P9 文件。
 
 ### H.3 交付证据清单（`docs/evidence/p10_h/`）
 
