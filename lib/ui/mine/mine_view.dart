@@ -30,6 +30,7 @@ import 'package:m3_catvod/ui/pan/pan_accounts_view.dart';
 import 'package:m3_catvod/ui/settings/player_settings_view.dart';
 import 'package:m3_catvod/ui/settings/site_runtime_view.dart';
 import 'package:m3_catvod/ui/settings/tmdb_source_view.dart';
+import 'package:m3_catvod/ui/settings/trusted_proxy_view.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
@@ -350,6 +351,19 @@ class _MineViewState extends ConsumerState<MineView> {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const SiteRuntimeView(),
+                          ),
+                        );
+                      },
+                    ),
+                    _SettingsRow(
+                      glyph: AppGlyphs.speed,
+                      title: '可信代理（Fake-IP）',
+                      trailing: '默认关闭',
+                      onTap: () {
+                        ExpressiveHaptics.press();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TrustedProxyView(),
                           ),
                         );
                       },
