@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/tvbox/tvbox_http_runtime.dart';
+import 'package:m3_catvod/tvbox/tvbox_persistent_cache.dart';
 
 /// Resolved ext kept together with the URL context it was authored against.
 class ResolvedSpiderExt {
@@ -31,11 +32,15 @@ class ResolvedSpiderExt {
 /// The resolver never guesses a working directory: relative references are
 /// resolved against the original config URL (or the site API as a fallback).
 class SpiderExtResolver {
-  SpiderExtResolver({TvBoxHttpClient? client, this.maxBytes = 2 * 1024 * 1024})
-    : _client = client ?? TvBoxHttpClient();
+  SpiderExtResolver({
+    TvBoxHttpClient? client,
+    this.maxBytes = 2 * 1024 * 1024,
+    this.persistentCache,
+  }) : _client = client ?? TvBoxHttpClient();
 
   final TvBoxHttpClient _client;
   final int maxBytes;
+  final TvBoxPersistentCache? persistentCache;
   static const Duration _cacheTtl = Duration(minutes: 5);
   final Map<String, _ExtCacheEntry> _httpCache = <String, _ExtCacheEntry>{};
   final Map<String, Future<String>> _inflight = <String, Future<String>>{};
@@ -43,6 +48,12 @@ class SpiderExtResolver {
   /// Drop resolved HTTP ext documents (tests and explicit config reload).
   void clearCache() {
     _httpCache.clear();
+  }
+
+  /// P10-F F5: also remove disk-backed ext entries.
+  Future<void> clearPersistentCache() async {
+    _httpCache.clear();
+    await persistentCache?.clearNamespace(TvBoxCacheNamespaces.ext);
   }
 
   Future<ResolvedSpiderExt> resolve(TvBoxSite site, {String? configUrl}) async {
@@ -185,24 +196,66 @@ class SpiderExtResolver {
   }
 
   Future<String> _fetchHttpBodyUncached(Uri target, String resolved) async {
-    final HttpResponseData response = await _client.get(
-      target,
-      siteKey: 'ext:${target.host}',
-      headers: const <String, String>{
-        'Accept': 'application/json, text/plain, */*',
-      },
-      timeout: const Duration(seconds: 30),
-      maxBytes: maxBytes,
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException('ext HTTP ${response.statusCode}', uri: target);
+    final TvBoxPersistentCache? cache = persistentCache;
+    if (cache != null) {
+      final TvBoxCacheRead? cached = await cache.read(
+        TvBoxCacheNamespaces.ext,
+        resolved,
+      );
+      if (cached != null && cached.fresh) {
+        _remember(resolved, cached.entry.value);
+        return cached.entry.value;
+      }
     }
-    final String body = decodeExtBytes(response.bytes);
+    try {
+      final HttpResponseData response = await _client.get(
+        target,
+        siteKey: 'ext:${target.host}',
+        headers: const <String, String>{
+          'Accept': 'application/json, text/plain, */*',
+        },
+        timeout: const Duration(seconds: 30),
+        maxBytes: maxBytes,
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('ext HTTP ${response.statusCode}', uri: target);
+      }
+      final String body = decodeExtBytes(response.bytes);
+      _remember(resolved, body);
+      if (cache != null) {
+        try {
+          await cache.write(
+            TvBoxCacheNamespaces.ext,
+            resolved,
+            body,
+            ttl: _cacheTtl,
+          );
+        } on Object {
+          // A cache write failure must not discard a valid network response.
+        }
+      }
+      return body;
+    } on Object {
+      if (cache != null) {
+        final TvBoxCacheRead? stale = await cache.read(
+          TvBoxCacheNamespaces.ext,
+          resolved,
+          allowExpired: true,
+        );
+        if (stale != null) {
+          _remember(resolved, stale.entry.value);
+          return stale.entry.value;
+        }
+      }
+      rethrow;
+    }
+  }
+
+  void _remember(String resolved, String body) {
     _httpCache[resolved] = _ExtCacheEntry(body, DateTime.now());
     if (_httpCache.length > 256) {
       _httpCache.remove(_httpCache.keys.first);
     }
-    return body;
   }
 
   Future<ResolvedSpiderExt> _fromDecoded(

@@ -7,6 +7,7 @@ import 'package:m3_catvod/config/tvbox_config.dart';
 
 import 'spider_ext_resolver.dart';
 import 'tvbox_http_runtime.dart';
+import 'tvbox_persistent_cache.dart';
 
 class LiveLoadError implements Exception {
   const LiveLoadError(this.kind, this.message);
@@ -61,11 +62,15 @@ typedef LiveSpiderLoader = Future<String> Function(
 );
 
 class LiveSourceManager {
-  LiveSourceManager({TvBoxHttpClient? client, this.spiderLoader})
-    : client = client ?? TvBoxHttpClient();
+  LiveSourceManager({
+    TvBoxHttpClient? client,
+    this.spiderLoader,
+    this.persistentCache,
+  }) : client = client ?? TvBoxHttpClient();
 
   final TvBoxHttpClient client;
   final LiveSpiderLoader? spiderLoader;
+  final TvBoxPersistentCache? persistentCache;
   final Map<String, LiveLoadResult> _cache = <String, LiveLoadResult>{};
   final Map<String, EpgTable> _epgCache = <String, EpgTable>{};
 
@@ -87,11 +92,37 @@ class LiveSourceManager {
     final String key = _cacheKey(live);
     final LiveLoadResult? old = _cache[key];
     if (!force && old != null && old.playlist.channelCount > 0) return old;
+    final bool embedded = live.groups.isNotEmpty;
+    final bool wantsSpider = live.api.trim().isNotEmpty;
+    final bool cacheable =
+        !embedded && !wantsSpider && live.url.trim().isNotEmpty;
+    final TvBoxPersistentCache? cache = persistentCache;
+
+    if (!force && cacheable && cache != null) {
+      final TvBoxCacheRead? disk = await cache.read(
+        TvBoxCacheNamespaces.lives,
+        key,
+      );
+      if (disk != null && disk.fresh) {
+        try {
+          final LiveLoadResult result = await _parseLiveResult(
+            disk.entry.value,
+            live,
+            embedded: false,
+            fromCache: true,
+          );
+          if (result.playlist.channelCount > 0) {
+            _cache[key] = result;
+            return result;
+          }
+        } on Object {
+          // A corrupted/stale on-disk playlist falls through to the network.
+        }
+      }
+    }
 
     String text = '';
     try {
-      final bool embedded = live.groups.isNotEmpty;
-      final bool wantsSpider = live.api.trim().isNotEmpty;
       if (wantsSpider && spiderLoader != null) {
         // TVBox live entries may point at a Spider (csp_*/JS) instead of a
         // static playlist. The loader owns site lookup and the engine timeout.
@@ -118,44 +149,19 @@ class LiveSourceManager {
         }
         text = decodeLiveText(response.bytes);
       }
-      final bool jsonRequested = live.type.toLowerCase().contains('json');
-      final bool looksJson =
-          text.trimLeft().startsWith('{') || text.trimLeft().startsWith('[');
-      final LivePlaylist playlist;
-      final String format;
-      if (embedded && text.trim().isEmpty) {
-        format = 'json';
-        playlist = parseLiveJson(<String, dynamic>{
-          'groups': live.groups,
-        }, live: live);
-      } else if (jsonRequested || looksJson) {
-        format = 'json';
-        final Object? decoded = jsonDecode(text);
-        if (decoded is! Map) {
-          throw const LiveLoadError('format', '直播 JSON 顶层不是对象');
-        }
-        playlist = parseLiveJson(decoded.cast<String, dynamic>(), live: live);
-      } else {
-        playlist = parseLivePlaylist(text);
-        format = looksLikeM3u(text)
-            ? 'm3u'
-            : (text.contains('#genre#') ? 'txt' : 'unknown');
-      }
-      if (playlist.channelCount == 0 && live.groups.isEmpty) {
-        throw const LiveLoadError('empty', '直播源没有解析出频道');
-      }
-      _register(playlist, live);
-      final EpgTable epg = await loadEpgFor(playlist, live);
-      final int byteCount = utf8.encode(text).length;
-      final String preview = _previewOf(text);
-      final LiveLoadResult result = LiveLoadResult(
-        playlist: playlist,
+      final LiveLoadResult result = await _parseLiveResult(
+        text,
+        live,
+        embedded: embedded,
         fromCache: false,
-        epg: epg,
-        bytes: byteCount,
-        format: format,
-        preview: preview,
       );
+      if (cacheable && cache != null) {
+        try {
+          await cache.write(TvBoxCacheNamespaces.lives, key, text);
+        } on Object {
+          // A cache failure never invalidates a successful live load.
+        }
+      }
       _cache[key] = result;
       return result;
     } on Object catch (error) {
@@ -171,9 +177,76 @@ class LiveSourceManager {
           preview: old.preview,
         );
       }
+      if (cacheable && cache != null) {
+        final TvBoxCacheRead? stale = await cache.read(
+          TvBoxCacheNamespaces.lives,
+          key,
+          allowExpired: true,
+        );
+        if (stale != null) {
+          try {
+            final LiveLoadResult result = await _parseLiveResult(
+              stale.entry.value,
+              live,
+              embedded: false,
+              fromCache: true,
+            );
+            if (result.playlist.channelCount > 0) {
+              _cache[key] = result;
+              return result;
+            }
+          } on Object {
+            // fall through to the original live error
+          }
+        }
+      }
       if (error is LiveLoadError) rethrow;
       throw LiveLoadError('fetch', error.toString());
     }
+  }
+
+  Future<LiveLoadResult> _parseLiveResult(
+    String text,
+    TvBoxLive live, {
+    required bool embedded,
+    required bool fromCache,
+  }) async {
+    final bool jsonRequested = live.type.toLowerCase().contains('json');
+    final bool looksJson =
+        text.trimLeft().startsWith('{') || text.trimLeft().startsWith('[');
+    final LivePlaylist playlist;
+    final String format;
+    if (embedded && text.trim().isEmpty) {
+      format = 'json';
+      playlist = parseLiveJson(<String, dynamic>{
+        'groups': live.groups,
+      }, live: live);
+    } else if (jsonRequested || looksJson) {
+      format = 'json';
+      final Object? decoded = jsonDecode(text);
+      if (decoded is! Map) {
+        throw const LiveLoadError('format', '直播 JSON 顶层不是对象');
+      }
+      playlist = parseLiveJson(decoded.cast<String, dynamic>(), live: live);
+    } else {
+      playlist = parseLivePlaylist(text);
+      format = looksLikeM3u(text)
+          ? 'm3u'
+          : (text.contains('#genre#') ? 'txt' : 'unknown');
+    }
+    if (playlist.channelCount == 0 && live.groups.isEmpty) {
+      throw const LiveLoadError('empty', '直播源没有解析出频道');
+    }
+    _register(playlist, live);
+    final EpgTable epg = await loadEpgFor(playlist, live);
+    return LiveLoadResult(
+      playlist: playlist,
+      fromCache: fromCache,
+      epg: epg,
+      bytes: utf8.encode(text).length,
+      format: format,
+      preview: _previewOf(text),
+    );
   }
 
   Future<EpgTable> loadEpgFor(LivePlaylist playlist, TvBoxLive live) async {
@@ -201,23 +274,64 @@ class LiveSourceManager {
     if (!force && cachedTable != null && !cachedTable.isEmpty) {
       return cachedTable;
     }
-    final HttpResponseData response = await client.get(
-      Uri.parse(target),
-      siteKey: 'epg',
-      timeout: const Duration(seconds: 20),
-      maxBytes: 32 * 1024 * 1024,
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw LiveLoadError('epg-http', 'EPG HTTP ${response.statusCode}');
+    final TvBoxPersistentCache? cache = persistentCache;
+    if (!force && cache != null) {
+      final TvBoxCacheRead? disk = await cache.read(
+        TvBoxCacheNamespaces.epg,
+        target,
+      );
+      if (disk != null && disk.fresh) {
+        final EpgTable table = parseXmltv(disk.entry.value);
+        if (!table.isEmpty) {
+          _epgCache[target] = table;
+          return table;
+        }
+      }
     }
-    List<int> bytes = response.bytes;
-    if (bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
-      bytes = gzip.decode(bytes);
+    try {
+      final HttpResponseData response = await client.get(
+        Uri.parse(target),
+        siteKey: 'epg',
+        timeout: const Duration(seconds: 20),
+        maxBytes: 32 * 1024 * 1024,
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw LiveLoadError('epg-http', 'EPG HTTP ${response.statusCode}');
+      }
+      List<int> bytes = response.bytes;
+      if (bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
+        bytes = gzip.decode(bytes);
+      }
+      final String text = utf8.decode(bytes, allowMalformed: true);
+      final EpgTable table = parseXmltv(text);
+      if (!table.isEmpty) {
+        _epgCache[target] = table;
+        if (cache != null) {
+          try {
+            await cache.write(TvBoxCacheNamespaces.epg, target, text);
+          } on Object {
+            // Cache capacity is bounded; oversized EPG files still load live.
+          }
+        }
+      }
+      return table;
+    } on Object {
+      if (cache != null) {
+        final TvBoxCacheRead? stale = await cache.read(
+          TvBoxCacheNamespaces.epg,
+          target,
+          allowExpired: true,
+        );
+        if (stale != null) {
+          final EpgTable table = parseXmltv(stale.entry.value);
+          if (!table.isEmpty) {
+            _epgCache[target] = table;
+            return table;
+          }
+        }
+      }
+      rethrow;
     }
-    final String text = utf8.decode(bytes, allowMalformed: true);
-    final EpgTable table = parseXmltv(text);
-    if (!table.isEmpty) _epgCache[target] = table;
-    return table;
   }
 
   String _previewOf(String text) {

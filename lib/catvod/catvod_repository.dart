@@ -43,6 +43,7 @@ import 'package:m3_catvod/tvbox/site_registry.dart';
 import 'package:m3_catvod/tvbox/spider_ext_resolver.dart';
 import 'package:m3_catvod/tvbox/tvbox_config_repository.dart';
 import 'package:m3_catvod/tvbox/tvbox_http_runtime.dart';
+import 'package:m3_catvod/tvbox/tvbox_persistent_cache.dart';
 
 /// 一次订阅解析的结果（配置 + 耗时 + 实际使用的地址），供「订阅源」页展示。
 class ParsedConfig {
@@ -77,9 +78,10 @@ class CatVodRepository {
     ParseEngine? parseEngine,
     LiveSourceManager? liveSourceManager,
     SpiderExtResolver? extResolver,
+    TvBoxPersistentCache? persistentCache,
     bool? preferNativeJs,
   }) : _preferNativeJs = preferNativeJs ?? Platform.isAndroid,
-       _extResolver = extResolver ?? SpiderExtResolver(),
+       _persistentCache = persistentCache ?? TvBoxPersistentCache(),
        _dio =
            dio ??
            Dio(
@@ -98,9 +100,14 @@ class CatVodRepository {
            parseEngine ?? ParseEngine(api: api ?? CatVodApi.instance),
        _providedLiveManager = liveSourceManager {
     _routeStore = routeStore;
+    _extResolver =
+        extResolver ?? SpiderExtResolver(persistentCache: _persistentCache);
     _liveManager =
         _providedLiveManager ??
-        LiveSourceManager(spiderLoader: _loadLiveSpider);
+        LiveSourceManager(
+          spiderLoader: _loadLiveSpider,
+          persistentCache: _persistentCache,
+        );
   }
 
   static const _ua =
@@ -112,7 +119,8 @@ class CatVodRepository {
   final CatVodApi _api;
   final TvBoxHttpSiteRuntime _httpRuntime;
   final ParseEngine _parseEngine;
-  final SpiderExtResolver _extResolver;
+  final TvBoxPersistentCache _persistentCache;
+  late final SpiderExtResolver _extResolver;
   final SiteRegistry _siteRegistry = SiteRegistry();
   late final LiveSourceManager _liveManager;
   final LiveSourceManager? _providedLiveManager;
@@ -2024,8 +2032,10 @@ class CatVodRepository {
   final Map<String, JsSiteClient> _jsClients = <String, JsSiteClient>{};
   JsScriptCache? _jsScriptCache;
 
-  JsScriptCache get _scriptCache =>
-      _jsScriptCache ??= JsScriptCache(fetcher: HttpJsScriptFetcher());
+  JsScriptCache get _scriptCache => _jsScriptCache ??= JsScriptCache(
+    fetcher: HttpJsScriptFetcher(),
+    persistentCache: _persistentCache,
+  );
 
   /// siteKey 是 JS 站源时返回它，否则 null（原生内核照旧走 `_api`）。
   TvBoxSite? _jsSiteOrNull(String siteKey) {

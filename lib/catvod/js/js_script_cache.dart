@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
 
+import '../../tvbox/tvbox_http_runtime.dart';
+import '../../tvbox/tvbox_persistent_cache.dart';
+
 /// JS 蜘蛛脚本的获取与磁盘缓存（移植自 MisaTV `js_spider.dart` 的
 /// `_scriptFor` / `_validateScript` / `_scriptCacheFile` 三段）。
 ///
@@ -19,18 +22,18 @@ import 'package:crypto/crypto.dart' as crypto;
 /// 便于单测覆盖过期、回退、校验等分支；真实实现见 [HttpJsScriptFetcher]。
 class JsScriptCache {
   JsScriptCache({
-    required JsScriptFetcher fetcher,
-    Directory? cacheDir,
+    required this.fetcher,
+    this.cacheDir,
     DateTime Function()? clock,
     this.ttl = const Duration(hours: 6),
-  }) : _fetcher = fetcher,
-       _cacheDir = cacheDir,
-       _clock = clock ?? DateTime.now;
+    this.persistentCache,
+  }) : _clock = clock ?? DateTime.now;
 
-  final JsScriptFetcher _fetcher;
+  final JsScriptFetcher fetcher;
   final DateTime Function() _clock;
   final Duration ttl;
-  Directory? _cacheDir;
+  final TvBoxPersistentCache? persistentCache;
+  Directory? cacheDir;
   final Map<String, String> _memory = <String, String>{};
 
   /// 取脚本正文。命中内存 → 命中未过期磁盘 → 回源；回源失败时退回旧缓存。
@@ -50,6 +53,47 @@ class JsScriptCache {
       );
     }
 
+    final TvBoxPersistentCache? shared = persistentCache;
+    if (shared != null) {
+      try {
+        final TvBoxCacheRead? read = await shared.read(
+          TvBoxCacheNamespaces.js,
+          key,
+        );
+        if (read != null && read.fresh) {
+          _memory[key] = read.entry.value;
+          return read.entry.value;
+        }
+      } on Object {
+        // Fall through to the network and retry the shared cache on failure.
+      }
+      try {
+        final String downloaded = await fetcher.get(key, timeoutSeconds);
+        final String text = validate(downloaded, key);
+        try {
+          await shared.write(TvBoxCacheNamespaces.js, key, text, ttl: ttl);
+        } on Object {
+          // Disk write failure only affects the next start.
+        }
+        _memory[key] = text;
+        return text;
+      } on Object {
+        try {
+          final TvBoxCacheRead? stale = await shared.read(
+            TvBoxCacheNamespaces.js,
+            key,
+          );
+          if (stale != null) {
+            _memory[key] = stale.entry.value;
+            return stale.entry.value;
+          }
+        } on Object {
+          // No usable shared copy; surface the original fetch error.
+        }
+        rethrow;
+      }
+    }
+
     final File cacheFile = await _fileFor(key);
     String text = '';
     if (cacheFile.existsSync() &&
@@ -58,7 +102,7 @@ class JsScriptCache {
     }
     if (text.isEmpty) {
       try {
-        final String downloaded = await _fetcher.get(key, timeoutSeconds);
+        final String downloaded = await fetcher.get(key, timeoutSeconds);
         text = validate(downloaded, key);
         try {
           await cacheFile.writeAsString(text, flush: true);
@@ -100,7 +144,7 @@ class JsScriptCache {
       crypto.md5.convert(utf8.encode(text)).toString();
 
   Future<File> _fileFor(String api) async {
-    final Directory dir = _cacheDir ??= await _defaultDir();
+    final Directory dir = cacheDir ??= await _defaultDir();
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }
@@ -143,38 +187,33 @@ abstract class JsScriptFetcher {
 }
 
 /// 默认网络实现：超时、非 200 都算失败（与原 `_httpGet` 语义一致）。
+/// P10-F：统一走 TvBoxHttpClient 的 SSRF 守卫与可信代理策略。
 class HttpJsScriptFetcher implements JsScriptFetcher {
-  HttpJsScriptFetcher({HttpClient? client}) : _client = client;
+  HttpJsScriptFetcher({TvBoxHttpClient? client})
+    : _client = client ?? TvBoxHttpClient();
 
-  final HttpClient? _client;
+  final TvBoxHttpClient _client;
 
   @override
   Future<String> get(String url, int timeoutSeconds) async {
-    final HttpClient client =
-        _client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
     try {
-      final Uri uri = Uri.parse(url);
-      final HttpClientRequest request = await client
-          .getUrl(uri)
-          .timeout(Duration(seconds: timeoutSeconds));
-      request.headers.set(HttpHeaders.userAgentHeader, 'okhttp/3.15');
-      final HttpClientResponse response = await request.close().timeout(
-        Duration(seconds: timeoutSeconds),
+      final HttpResponseData response = await _client.get(
+        Uri.parse(url),
+        siteKey: 'js-script',
+        headers: const <String, String>{'User-Agent': 'okhttp/3.15'},
+        timeout: Duration(seconds: timeoutSeconds),
+        maxBytes: 8 * 1024 * 1024,
       );
       if (response.statusCode != HttpStatus.ok) {
         throw JsScriptException('脚本下载失败（HTTP ${response.statusCode}）：$url');
       }
-      return await response.transform(utf8.decoder).join();
+      return response.text;
     } on JsScriptException {
       rethrow;
     } on TimeoutException {
       throw JsScriptException('脚本下载超时（${timeoutSeconds}s）：$url');
     } catch (error) {
       throw JsScriptException('脚本下载失败：$url（$error）');
-    } finally {
-      if (_client == null) {
-        client.close(force: true);
-      }
     }
   }
 }
