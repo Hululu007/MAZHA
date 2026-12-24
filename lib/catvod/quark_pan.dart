@@ -14,6 +14,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:m3_catvod/catvod/secure_store.dart';
+
 const String _kQuarkUa =
     'Mozilla/5.0 (Linux; Android 15; M3CatVod) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -106,6 +108,21 @@ class QuarkPan {
   void adoptSession(String rid) {
     if (rid.isNotEmpty) {
       _sessionRid = rid;
+    }
+  }
+
+  /// P10-F F3: restore a persisted Cookie header into this client's jar so a
+  /// fresh [QuarkPan] instance reuses the account session without re-login.
+  void adoptCookie(String raw) {
+    final String value = raw.trim();
+    if (value.isEmpty) return;
+    cookie = value;
+    for (final String part in value.split(';')) {
+      final int eq = part.indexOf('=');
+      if (eq <= 0) continue;
+      final String name = part.substring(0, eq).trim();
+      if (name.isEmpty) continue;
+      _jar[name] = part.substring(eq + 1).trim();
     }
   }
 
@@ -237,7 +254,16 @@ class QuarkPan {
   }
 
   /// 列分享里的文件（第一层）。
-  Future<List<QuarkFile>> listShare(String pwdId, String stoken, {String pdirFid = '0'}) async {
+  Future<List<QuarkFile>> listShare(
+    String pwdId,
+    String stoken, {
+    String pdirFid = '0',
+    int page = 1,
+    int pageSize = 50,
+    String sort = 'file_type:asc,updated_at:desc',
+  }) async {
+    final int safePage = page < 1 ? 1 : page;
+    final int safeSize = pageSize.clamp(1, 100);
     final Response<dynamic> r = await _dio.get<dynamic>(
       'https://drive-pc.quark.cn/1/clouddrive/share/sharepage/detail',
       queryParameters: <String, dynamic>{
@@ -247,9 +273,11 @@ class QuarkPan {
         'stoken': stoken,
         'pdir_fid': pdirFid,
         'force': '0',
-        '_page': '1',
-        '_size': '50',
-        '_sort': 'file_type:asc,updated_at:desc',
+        '_page': '$safePage',
+        '_size': '$safeSize',
+        '_sort': sort.trim().isEmpty
+            ? 'file_type:asc,updated_at:desc'
+            : sort.trim(),
       },
       options: Options(headers: <String, String>{'Cookie': cookieHeader}),
     );
@@ -428,50 +456,87 @@ class QuarkFile {
 
 /// 夸克登录态的本地存档（cookie），供云盘源复用。
 class QuarkCredential {
+  /// Legacy SharedPreferences key, read once for migration then removed.
   static const String _kCookie = 'quark_cookie';
+
+  /// P10-F F3: session Cookie lives in Android Keystore-backed storage.
+  static const String _kSecureCookie = 'cloud.quark.session.v1';
+  static final SecureKeyValueStore _store = KeystoreSecureStore();
   static String _cookie = '';
-  static bool _loaded = false;
 
   /// 只有拿到会话 cookie `__pus`/`__puus` 才算真登录。
   /// 只带 `ctoken` 的是游客页，拿它去调 drive 接口一律 401。
   static bool get isLoggedIn =>
       _cookie.contains('__pus') || _cookie.contains('__puus');
   static String get cookie => _cookie;
+  static bool get isHardwareBacked => _store.isHardwareBacked;
 
   static Future<void> load() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    _cookie = prefs.getString(_kCookie) ?? '';
+    String stored = '';
+    try {
+      stored = (await _store.read(_kSecureCookie)) ?? '';
+    } on SecureStoreException {
+      // Fail closed: never fall back to a plaintext credential.
+      _cookie = '';
+      return;
+    }
+    if (stored.isEmpty) {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String legacy = prefs.getString(_kCookie) ?? '';
+      if (legacy.isNotEmpty) {
+        if (legacy.contains('__pus')) {
+          try {
+            await _store.write(_kSecureCookie, legacy);
+            stored = legacy;
+          } on SecureStoreException {
+            stored = '';
+          }
+        }
+        await prefs.remove(_kCookie);
+      }
+    }
+    _cookie = stored;
     if (!isLoggedIn && _cookie.isNotEmpty) {
       debugPrint('QUARK discard non-session cookie len=${_cookie.length}');
       _cookie = '';
-      await prefs.remove(_kCookie);
+      await _deleteSecure();
     }
     if (isLoggedIn) {
       try {
-        final Map<String, dynamic> info = await QuarkPan().sessionInfo();
+        final QuarkPan pan = QuarkPan()..adoptCookie(_cookie);
+        final Map<String, dynamic> info = await pan.sessionInfo();
         debugPrint('QUARK session probe $info');
         if (info['code']?.toString() != '0') {
           debugPrint('QUARK session invalid -> discard');
           _cookie = '';
-          await prefs.remove(_kCookie);
+          await _deleteSecure();
         }
       } catch (e) {
-        // 401 / 超时都当会话不可用：清掉，让 UI 回到「未登录」并重新走网页登录。
         debugPrint('QUARK session probe failed -> discard: ${e.runtimeType}');
         _cookie = '';
-        await prefs.remove(_kCookie);
+        await _deleteSecure();
       }
+    }
+  }
+
+  static Future<void> _deleteSecure() async {
+    try {
+      await _store.delete(_kSecureCookie);
+    } on SecureStoreException {
+      // Storage failure is reported by isLoggedIn=false; never write plaintext.
     }
   }
 
   static Future<void> save(String cookie) async {
     _cookie = cookie;
+    await _store.write(_kSecureCookie, cookie);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kCookie, cookie);
+    await prefs.remove(_kCookie);
   }
 
   static Future<void> clear() async {
     _cookie = '';
+    await _deleteSecure();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kCookie);
   }
