@@ -7,25 +7,43 @@ import 'package:m3_catvod/l10n/app_strings.dart';
 /// 当前语言 → 英语 → 中文，缺行原样返回 key。
 const Map<String, Map<String, String>> kMineR43Strings =
     <String, Map<String, String>>{
-  'mine.subscriptions': <String, String>{
-    'zh': '订阅源',
-    'en': 'Subscriptions',
-    'es': 'Suscripciones',
-    'fr': 'Abonnements',
-    'ja': '購読ソース',
-    'ko': '구독 소스',
-    'ru': 'Подписки',
-  },
-  'mine.live': <String, String>{
-    'zh': '直播',
-    'en': 'Live',
-    'es': 'En vivo',
-    'fr': 'Direct',
-    'ja': 'ライブ',
-    'ko': '라이브',
-    'ru': 'Эфир',
-  },
-};
+      'mine.subscriptions': <String, String>{
+        'zh': '订阅源',
+        'en': 'Subscriptions',
+        'es': 'Suscripciones',
+        'fr': 'Abonnements',
+        'ja': '購読ソース',
+        'ko': '구독 소스',
+        'ru': 'Подписки',
+      },
+      'mine.live': <String, String>{
+        'zh': '直播',
+        'en': 'Live',
+        'es': 'En vivo',
+        'fr': 'Direct',
+        'ja': 'ライブ',
+        'ko': '라이브',
+        'ru': 'Эфир',
+      },
+      'mine.trustedProxy': <String, String>{
+        'zh': '可信代理（Fake-IP）',
+        'en': 'Trusted proxy (Fake-IP)',
+        'es': 'Proxy confiable (Fake-IP)',
+        'fr': 'Proxy de confiance (Fake-IP)',
+        'ja': '信頼プロキシ（Fake-IP）',
+        'ko': '신뢰 프록시(Fake-IP)',
+        'ru': 'Доверенный прокси (Fake-IP)',
+      },
+      'mine.trustedProxyOff': <String, String>{
+        'zh': '默认关闭',
+        'en': 'Off by default',
+        'es': 'Desactivado por defecto',
+        'fr': 'Désactivé par défaut',
+        'ja': '既定でオフ',
+        'ko': '기본 꺼짐',
+        'ru': 'Отключено по умолчанию',
+      },
+    };
 
 /// 按当前 [AppStrings.language] 取 R4.3 文案。
 String mineR43String(AppStrings s, String key) {

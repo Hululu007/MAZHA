@@ -11,6 +11,7 @@ import 'package:m3_catvod/catvod/cloud_drive_playback.dart';
 import 'package:m3_catvod/catvod/cloud_drive_provider.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
+import 'package:m3_catvod/ui/expressive/expressive_feedback.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
 import 'package:m3_catvod/ui/input.dart';
 import 'package:m3_catvod/ui/pan/aliyun_qr_login_view.dart';
@@ -303,8 +304,7 @@ class _CloudDriveViewState extends State<CloudDriveView> {
     final CloudDriveShare? share = _share;
     if (share == null || _busyFileId != null) return;
     if (!file.isVideo) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请选择视频文件，文件夹请先进入浏览。')));
+      ExpressiveFeedback.warning(context, '请选择视频文件，文件夹请先进入浏览。');
       return;
     }
     final bool? confirmed = await showDialog<bool>(
@@ -316,13 +316,17 @@ class _CloudDriveViewState extends State<CloudDriveView> {
           '转存会在你的网盘里新增一份文件。',
         ),
         actions: <Widget>[
-          TextButton(
+          ExpressiveButton(
+            variant: ExpressiveButtonVariant.text,
+            size: ExpressiveButtonSize.small,
+            label: '取消',
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
           ),
-          TextButton(
+          ExpressiveButton(
+            variant: ExpressiveButtonVariant.text,
+            size: ExpressiveButtonSize.small,
+            label: '转存并播放',
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('转存并播放'),
           ),
         ],
       ),
@@ -747,8 +751,9 @@ class _CloudDriveViewState extends State<CloudDriveView> {
                         } else if (file.isVideo) {
                           unawaited(_play(file));
                         } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('这个文件不是视频，不能直接播放。')),
+                          ExpressiveFeedback.warning(
+                            context,
+                            '这个文件不是视频，不能直接播放。',
                           );
                         }
                       },

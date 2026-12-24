@@ -26,9 +26,11 @@ public final class SpiderJarManagerSelfTest {
         byte[] jar2 = ("PK" + (char) 3 + (char) 4 + "mazha-p10e-jar-v2")
                 .getBytes(StandardCharsets.ISO_8859_1);
         final byte[][] served = {jar};
+        final int[] hits = {0};
         HttpServer server = HttpServer.create(
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/spider.jar", (HttpExchange exchange) -> {
+            hits[0]++;
             byte[] body = served[0];
             exchange.getResponseHeaders().add("Content-Type", "application/java-archive");
             exchange.sendResponseHeaders(200, body.length);
@@ -79,6 +81,26 @@ public final class SpiderJarManagerSelfTest {
             check("new checksum downloads new version", updated.ok && !updated.fromCache
                     && sha2.equals(updated.sha256), updated.error);
             check("different version file", !updated.file.equals(first.file), "");
+
+            String spec2 = url + ";sha256;" + sha2;
+            int hitsBefore = hits[0];
+            SpiderJarManager.Result cached2 = manager.ensure(spec2, null, null, false);
+            check("force=false uses cached jar", cached2.ok && cached2.fromCache
+                    && hits[0] == hitsBefore, cached2.error);
+            SpiderJarManager.Result forced = manager.ensure(spec2, null, null, true);
+            check("force=true bypasses cache and redownloads",
+                    forced.ok && !forced.fromCache && hits[0] == hitsBefore + 1, forced.error);
+            served[0] = jar;
+            SpiderJarManager.Result rejectedRefresh = manager.ensure(spec2, null, null, true);
+            check("failed forced refresh rejects mismatch", !rejectedRefresh.ok, "");
+            SpiderJarManager.Result keptAfterRefresh = manager.ensure(spec2, null, null, false);
+            check("failed forced refresh keeps previous jar",
+                    keptAfterRefresh.ok && keptAfterRefresh.fromCache && forced.file.isFile(), keptAfterRefresh.error);
+            int evicted = manager.evictAll();
+            File[] leftAfterEvict = manager.root().listFiles();
+            check("evictAll removes cached jars",
+                    evicted > 0 && (leftAfterEvict == null || leftAfterEvict.length == 0),
+                    "evicted=" + evicted);
 
             SpiderJarManager strict = new SpiderJarManager(cache, false);
             SpiderJarManager.Result loopback = strict.ensure(url + "?fresh=1", null, null);

@@ -971,9 +971,7 @@ class _ConfigSourceCardState extends ConsumerState<_ConfigSourceCard> {
   }
 
   String _activeUrl() {
-    final ActiveSource? active = ref.read(activeSourceProvider).value;
-    return (active?.url ?? ref.read(subscriptionListProvider).activeUrl ?? '')
-        .trim();
+    return (ref.read(subscriptionListProvider).activeUrl ?? '').trim();
   }
 
   Future<void> _loadSummary() async {

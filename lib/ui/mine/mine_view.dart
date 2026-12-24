@@ -357,8 +357,8 @@ class _MineViewState extends ConsumerState<MineView> {
                     ),
                     _SettingsRow(
                       glyph: AppGlyphs.speed,
-                      title: '可信代理（Fake-IP）',
-                      trailing: '默认关闭',
+                      title: mineR43String(s, 'mine.trustedProxy'),
+                      trailing: mineR43String(s, 'mine.trustedProxyOff'),
                       onTap: () {
                         ExpressiveHaptics.press();
                         Navigator.of(context).push(

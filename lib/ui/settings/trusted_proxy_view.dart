@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:m3_catvod/tvbox/trusted_proxy_policy.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/ui/expressive/expressive_feedback.dart';
+import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
 
 class TrustedProxyView extends StatefulWidget {
   const TrustedProxyView({super.key, this.store, this.onChanged});
@@ -86,8 +88,7 @@ class _TrustedProxyViewState extends State<TrustedProxyView> {
       if (!mounted) return;
       setState(() => _saving = false);
       widget.onChanged?.call(policy);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('可信代理配置已保存并立即生效')));
+      ExpressiveFeedback.success(context, '可信代理配置已保存并立即生效');
     } on Object catch (error) {
       if (mounted) {
         setState(() {
@@ -107,8 +108,7 @@ class _TrustedProxyViewState extends State<TrustedProxyView> {
       _error = null;
     });
     widget.onChanged?.call(TrustedProxyPolicy.disabled);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('可信代理已关闭，严格网络校验已恢复')));
+    ExpressiveFeedback.success(context, '可信代理已关闭，严格网络校验已恢复');
   }
 
   @override
@@ -117,7 +117,7 @@ class _TrustedProxyViewState extends State<TrustedProxyView> {
     return Scaffold(
       appBar: AppBar(title: const Text('可信代理（Fake-IP）')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressivePageLoading()
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: <Widget>[
@@ -290,11 +290,18 @@ class _AddRuleDialogState extends State<_AddRuleDialog> {
         ),
       ),
       actions: <Widget>[
-        TextButton(
+        ExpressiveButton(
+          variant: ExpressiveButtonVariant.text,
+          size: ExpressiveButtonSize.small,
+          label: '取消',
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('添加')),
+        ExpressiveButton(
+          variant: ExpressiveButtonVariant.filled,
+          size: ExpressiveButtonSize.small,
+          label: '添加',
+          onPressed: _submit,
+        ),
       ],
     );
   }
