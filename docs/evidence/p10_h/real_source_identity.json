@@ -1,0 +1,84 @@
+{
+  "source_case_id": "RSC-20261224-7C4AE60E",
+  "config_file_sha256": "7c4ae60ecf001230fe6c70b5f54e2901b72757b4eae0b7c5990fb882769d66f0",
+  "config_version": "8f5b64176a08b639b81a821d1f22b0a7d1963ed2dc789653fb05ad465b4565ff",
+  "site_count": 49,
+  "dependencies_count": 8,
+  "site_types": {
+    "3": 49
+  },
+  "api_categories": {
+    "csp": 46,
+    "js": 3
+  },
+  "ext_present_count": 28,
+  "ext_kinds": {
+    "json": 19,
+    "base64_or_text": 5,
+    "url": 4
+  },
+  "searchable_true": 32,
+  "quickSearch_true": 24,
+  "playerType_nonzero": 6,
+  "header_present": 0,
+  "has_jar": 0,
+  "has_playerUrl": 0,
+  "dependencies": [
+    {
+      "site_case_id": "*",
+      "kind": "spider-jar",
+      "reference_sha256": "01d174f848c768cdcebd4dc74ac4d43e5613828da3d204e893482a3bbf041b76",
+      "resolved_sha256": "01d174f848c768cdcebd4dc74ac4d43e5613828da3d204e893482a3bbf041b76",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-037e90cc15b1",
+      "kind": "ext",
+      "reference_sha256": "9c82aea53cdac772391f41ecdb88f92c7dbef1186bfd60998101068ce05c367f",
+      "resolved_sha256": "9c82aea53cdac772391f41ecdb88f92c7dbef1186bfd60998101068ce05c367f",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-d73a30b7ace4",
+      "kind": "js-spider",
+      "reference_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "resolved_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-d73a30b7ace4",
+      "kind": "ext",
+      "reference_sha256": "be4101fcb54f29558167d36d27485e1bbafcd32cc88d4b3ce8552a987931e566",
+      "resolved_sha256": "be4101fcb54f29558167d36d27485e1bbafcd32cc88d4b3ce8552a987931e566",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-e268bb3f6723",
+      "kind": "js-spider",
+      "reference_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "resolved_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-e268bb3f6723",
+      "kind": "ext",
+      "reference_sha256": "03b8801c9bcecfeb07bf7d2fbac8587ecabb2483cb7e0d94397d56204c26db07",
+      "resolved_sha256": "03b8801c9bcecfeb07bf7d2fbac8587ecabb2483cb7e0d94397d56204c26db07",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-183d7e7f6dfc",
+      "kind": "js-spider",
+      "reference_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "resolved_sha256": "2ba8ec58d7333c0727be433f568507e66cb6d1be80ff93ac7af36b65613b43a6",
+      "ok": true
+    },
+    {
+      "site_case_id": "SITE-183d7e7f6dfc",
+      "kind": "ext",
+      "reference_sha256": "5604154b3a443ce9877a3ea443621f7c59f5bc42f1698d4341ca83685f147047",
+      "resolved_sha256": "5604154b3a443ce9877a3ea443621f7c59f5bc42f1698d4341ca83685f147047",
+      "ok": true
+    }
+  ]
+}

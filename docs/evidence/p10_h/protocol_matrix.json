@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "source_case_id": "RSC-20261224-7C4AE60E",
+  "matrix": "compat_matrix7_matrix.json",
+  "config_facts": {
+    "cache_file": "5c6ba601dab38aa13b8a4a4320ae5bdf0d0b57ec1abdc9fb73cd962e1151c534.json",
+    "site_count": 49,
+    "type_counts": {
+      "3": 49
+    },
+    "api_kinds": {
+      "csp": 46,
+      "js": 3,
+      "other": 0
+    },
+    "parses": 0,
+    "lives": 5,
+    "live_types": {
+      "0": 5
+    },
+    "hosts": 2,
+    "ext_kinds": {
+      "none": 21,
+      "json": 19,
+      "base64_or_text": 5,
+      "url": 4
+    },
+    "config_keys": [
+      "hosts",
+      "lives",
+      "logo",
+      "parses",
+      "sites",
+      "spider",
+      "wallpaper"
+    ]
+  },
+  "stage_pass_counts": {
+    "home_pass": 30,
+    "category_pass": 24,
+    "media3_play_pass": 11,
+    "media3_play_kinds": {
+      "directFile": 4,
+      "hls": 6,
+      "unknown": 1
+    }
+  },
+  "protocols": [
+    {
+      "id": "P-01",
+      "protocol": "TVBox JSON 配置（sites/parses/lives/hosts）",
+      "real_config": "49 站已解析执行；parses=0；lives=5（type {'0': 5}）；hosts=2",
+      "status": "PASS",
+      "evidence": "real_source_identity.json; site_test_matrix.json"
+    },
+    {
+      "id": "P-02",
+      "protocol": "type=3 Spider JAR（csp_* 守护类）",
+      "real_config": "46 站",
+      "status": "PASS",
+      "evidence": "全站逐站执行；46 站均完成内核加载与阶段调用，逐站结果见 site_test_matrix.json"
+    },
+    {
+      "id": "P-03",
+      "protocol": "JS 站点（js_*/.js；FongMi QuickJS 优先、drpy2 legacy 回退、ESM 依赖加载与 req 对象契约）",
+      "real_config": "3 站：虎牙js/斗鱼js/dr_兔小贝；home PASS 3/3，detail PASS 3/3，play PASS 2/3",
+      "status": "PARTIAL",
+      "evidence": "斗鱼js、dr_兔小贝 Media3 真实播放 PASS；虎牙js 线路 3/3 解析但上游 FLV 直播流 Media3 无法推进（playback_timeout）"
+    },
+    {
+      "id": "P-04",
+      "protocol": "网盘分享 detail 旁路（夸克/百度分享链接合成）",
+      "real_config": "YpanSo/BpanSo：detail 通过；线路播放未接入自动分享解析",
+      "status": "BLOCKED_AUTH",
+      "evidence": "R7 全 49 站 sweep 无 ABORTED；YpanSo/BpanSo 线路均被分类为 BLOCKED_AUTH（夸克分享需先解析/百度网盘未实现）"
+    },
+    {
+      "id": "P-05",
+      "protocol": "直播源（lives type=0 远程列表）",
+      "real_config": "5 条（全部 type=0）",
+      "status": "NOT_TESTED",
+      "evidence": "配置读取与 live 运行时由既有基线测试覆盖；本轮 49 站 sweep 不包含 live 源播放"
+    },
+    {
+      "id": "P-06",
+      "protocol": "Media3 HLS",
+      "real_config": "真实站点播放 PASS 6 个",
+      "status": "PASS",
+      "evidence": "PLAYER state playing=true 且 pos 递增；PLAYER init ok size/dur；AndroidXMedia3/1.9.2"
+    },
+    {
+      "id": "P-07",
+      "protocol": "Media3 directFile（mp4/m4a 等）",
+      "real_config": "真实站点播放 PASS 4 个",
+      "status": "PASS",
+      "evidence": "PLAYER state playing=true 且 pos 递增（MTV1/有声小说音频、Aid/dr_兔小贝视频）；另有 1 站返回无扩展名 HTTPS 媒体（kind=unknown），Media3 实测播放成功"
+    },
+    {
+      "id": "P-08",
+      "protocol": "Media3 DASH",
+      "real_config": "真实配置中没有 DASH 站点样本",
+      "status": "NOT_APPLICABLE",
+      "evidence": "dash_compatibility_test.dart / media3_compatibility_test.dart 通过（本地 fixture）"
+    },
+    {
+      "id": "P-09",
+      "protocol": "本地代理 handoff（127.0.0.1 /proxy do=m3u8|mpd，P10-G 回归）",
+      "real_config": "光影等站点经 127.0.0.1 Media3 播放",
+      "status": "PASS",
+      "evidence": "proxy_handoff_compatibility_test.dart；P10-G 修复未关闭 SSRF/环回拦截"
+    },
+    {
+      "id": "P-10",
+      "protocol": "HTTP 站点 type=0 XML / type=1 JSON / type=4 单文件模板",
+      "real_config": "本轮真实配置 49 站全为 type=3；真实样本不包含这些类型",
+      "status": "NOT_APPLICABLE",
+      "evidence": "site_api_compatibility_test.dart（本地 HttpServer fixture）通过；P10-E/F 基线覆盖"
+    },
+    {
+      "id": "P-11",
+      "protocol": "parse 0/1/2/3/4 解析链",
+      "real_config": "真实配置 parses=0",
+      "status": "NOT_APPLICABLE",
+      "evidence": "parse_compatibility_test.dart 与 P10-E 基线通过；本轮无真实 parse 样本"
+    },
+    {
+      "id": "P-12",
+      "protocol": "磁力/BT 等非 HTTP 媒体协议",
+      "real_config": "新6V/UC 的磁力线路在安全校验阶段被拒绝",
+      "status": "FAIL",
+      "evidence": "invalid url（invalid scheme）保护生效；Media3 链路不支持磁力"
+    },
+    {
+      "id": "P-13",
+      "protocol": "Python 蜘蛛运行时",
+      "real_config": "真实配置没有 Python 站点",
+      "status": "NOT_APPLICABLE",
+      "evidence": "P10-E 基线 BLOCKED_DEPENDENCY；本轮不涉及"
+    }
+  ]
+}

@@ -60,7 +60,9 @@ public final class UpstreamTransport {
         /** 仅测试：注入信任本地证书的 SSLContext；生产为 null（系统默认）。 */
         public SSLContext sslContext;
         public AtomicBoolean cancelled = new AtomicBoolean(false);
-        public String userAgent = "M3CatVodProxy/1.0";
+        // TVBox/FongMi 的 OkHttp 默认 UA；站源没有显式给 User-Agent 时沿用它，
+        // 避免自定义代理 UA 被只认标准客户端标识的 CDN 直接 403。
+        public String userAgent = "okhttp/3.15";
 
         public Options copy() {
             Options o = new Options();

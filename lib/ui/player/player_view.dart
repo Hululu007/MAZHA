@@ -158,6 +158,7 @@ class PlayerView extends ConsumerStatefulWidget {
     this.route,
     this.isLive = false,
     this.hasNextChannel = false,
+    this.initialContent,
   });
 
   final String siteKey;
@@ -188,6 +189,13 @@ class PlayerView extends ConsumerStatefulWidget {
 
   /// S9：这次播放的路由身份（站点/轨道/指纹/线路）。没有就是 null，不做推断。
   final RouteContext? route;
+
+  /// 已解析好的首帧播放数据（兼容性认证 harness 使用）。
+  ///
+  /// 有状态站源的 `playerContent` 可能只能成功一次：若验证程序先解析一遍再
+  /// 进播放页，第二次请求会得到空地址，造成“解析成功但播放失败”的假象。
+  /// 仅在首个 query 上使用；切集/换线后仍走正常 `playerProvider`。
+  final PlayerContent? initialContent;
 
   @override
   ConsumerState<PlayerView> createState() => _PlayerViewState();
@@ -235,6 +243,7 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   String? _refreshedKey;
   PlayerContent? _refreshedContent;
   String? _reparseError;
+  String? _primedQueryKey;
 
   /// B2：当前播放位置（毫秒）。换线/刷新重建舞台时用于续播；新任务归零。
   int _livePositionMs = 0;
@@ -308,6 +317,9 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialContent != null) {
+      _primedQueryKey = _queryKeyOf(_query);
+    }
     // P8.2：进播放页不再锁竖屏。方向交给系统与窗口约束决定，
     // 播放器自己按 PlayerLayoutDecision 重新排布（旋转不重建控制器）。
     unawaited(
@@ -1253,195 +1265,195 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
       return notifier.positionOf(legacyPositionKey, durationMs: duration);
     }();
     // 播放页主体：正式包与 UI-2C-3 完全一致（body 直接就是 stage）。
-    final Widget stage = ref
-        .watch(playerProvider(query))
-        .when(
-          loading: () => const ExpressivePageLoading(),
-          error: (error, _) {
-            _restoreOrientation();
-            // 夸克线路缺授权：不给一句「文件找不到」就完事，直接把扫码入口摆在
-            // 错误页上；授权成功后 invalidate 同一个 provider，按原 pwdId/fid 重放。
-            if (error is QuarkAuthRequired) {
-              return PlayerErrorView(
-                message: '$error',
-                actionLabel: '去扫码授权',
-                onAction: () => unawaited(_authorizeQuark(error, query)),
-                onBack: () => Navigator.of(context).maybePop(),
-              );
-            }
-            return PlayerErrorView(
-              message: '$error',
-              actionLabel: '重试',
-              onAction: () => ref.invalidate(playerProvider(query)),
-              onBack: () => Navigator.of(context).maybePop(),
-            );
-          },
-          data: (content) {
-            // B2：成功刷新得到的播放数据优先于 provider 的旧值（同一 query）。
-            final PlayerContent effective = _effectiveContent(query, content)!;
-            final url = effective.url.isNotEmpty
-                ? effective.url
-                : effective.playUrl;
-            if (!_loggedContext) {
-              _loggedContext = true;
-              final RouteContext? ctx = _context;
-              if (ctx != null) {
-                debugPrint(
-                  'ROUTECTX stage=PLAY ${ctx.tag} '
-                  'url.len=${url.length} parse=${effective.parse}',
-                );
-              } else {
-                debugPrint(
-                  'ROUTECTX stage=PLAY missing site=${widget.siteKey}',
-                );
-              }
-            }
-            if (url.isEmpty) {
-              _restoreOrientation();
-              // 取不到地址分两种：可选解析器但没解析出地址（可重新解析），
-              // 以及这条线路根本没有直链（重试无意义，只能换线路）。
-              final bool needsParser = effective.jx.isNotEmpty;
-              return PlayerErrorView(
-                message: _reparseError != null
-                    ? '重新解析失败：$_reparseError'
-                    : needsParser
-                    ? '该源要求解析器：${effective.jx}'
-                    : '这条线路没有直链，换一条线路再试',
-                actionLabel: needsParser ? '重新解析' : '返回换线路',
-                onAction: needsParser
-                    ? () => unawaited(_reparse())
-                    : () => Navigator.of(context).maybePop(),
-                onBack: () => Navigator.of(context).maybePop(),
-              );
-            }
-            sourceLog(
-              'SOURCE_03_B header.map n=${effective.header.length} '
-              'keys=${effective.header.keys.join('|')}',
-            );
-            final int stageInitialPosition =
-                _resumeCarryKey == savePositionKey &&
-                    _resumeCarryMs > initialPosition
-                ? _resumeCarryMs
-                : initialPosition;
-            return PlayerStage(
-              key: ValueKey(
-                '$saveFlag|$saveEpisodeId|$_sessionEpoch|'
-                '${kHlsProbe ? (hlsProbeSelection.value?.id ?? '-') : '-'}',
-              ),
-              siteKey: widget.siteKey,
-              url: _probeUrlOr(url),
-              headers: kHlsProbe && hlsProbeSelection.value != null
-                  ? const <String, String>{}
-                  : effective.header,
-              mediaKind: effective.transport?.kind,
-              vodName: widget.vodName,
-              episodeName: saveEpisodeName,
-              flag: saveFlag,
-              episodeId: saveEpisodeId,
-              episodeUrl: _episodeUrl,
-              autoPlay: settings.autoPlay,
-              // 直播没有可信总时长：进度条与「剩余」都不显示（见 player_time_label.dart）。
-              isLive: widget.isLive,
-              subtitleCues: _subtitle?.cues,
-              subtitleFontScale: ref.watch(subtitleSettingsProvider).fontScale,
-              subtitleDelayMs: ref.watch(subtitleSettingsProvider).delayMs,
-              subtitleQuery: widget.subtitleQuery,
-              onPickSubtitle: _applySubtitleOffer,
-              subtitleLanguage: _subtitle?.language,
-              onDisableSubtitle: _disableSubtitle,
-              initialPosition: stageInitialPosition,
-              initialSpeed: _preferredSpeed,
-              initialAspectIndex: _preferredAspectIndex,
-              onSpeedChanged: (double speed) => _preferredSpeed = speed,
-              onAspectChanged: (int index) => _preferredAspectIndex = index,
-              vod: widget.vod,
-              // P5-3-2：选集面板要如实区分「在播 / 加载中 / 切换失败」。
-              confirmedEpisodeId: _confirmedEpisodeUrl,
-              pendingEpisodeId: _pendingEpisodeUrl,
-              failedEpisodeId: _failedEpisodeUrl,
-              episodeSwitchError: _switchError,
-              mediaInfo: PlayerMediaInfo(
-                vod: widget.vod,
-                tmdb: ref
-                    .watch(
-                      tmdbInfoProvider(
-                        TmdbQuery(
-                          title: widget.vodName,
-                          year: widget.vod?.vodYear ?? '',
-                        ),
-                      ),
-                    )
-                    .value,
-                onOpenRecommendation: _openRecommendation,
-              ),
-              tint: tint,
-              route: widget.route?.copyWith(
-                flag: saveFlag,
-                episodeUrl: saveEpisodeId,
-              ),
-              onPositionChanged: (position, duration) {
-                // P5-3-2：播放位置真的往前走了 = 这一集确实在播。
-                // 换集时 facade 不一定重建，`onFacadeReady` 不会再来一次，
-                // 所以这里必须补一个「已经在播」的确认点，否则面板会永远停在「正在加载」。
-                if (position > 0) {
-                  _confirmEpisodePlaying();
-                }
-                // 观看记录：同一集更新进度，不同集插到最前面。
-                // 直播两样都不做：既没有续播语义，也会把频道塞进「继续观看」。
-                if (!widget.isLive) {
-                  if (position > 0) {
-                    _livePositionMs = position;
-                  }
-                  ref
-                      .read(playbackSettingsProvider.notifier)
-                      .savePosition(
-                        savePositionKey,
-                        position,
-                        durationMs: duration,
-                      );
-                  final vod = widget.vod;
-                  ref
-                      .read(watchHistoryProvider.notifier)
-                      .upsert(
-                        WatchRecord(
-                          sourceKey:
-                              ref.read(activeSourceProvider).value?.sourceKey ??
-                              '',
-                          origin:
-                              ref.read(activeSourceProvider).value?.url ?? '',
-                          siteKey: widget.siteKey,
-                          vodId: saveVodId,
-                          vodName: saveVodName,
-                          vodPic: vod?.vodPic ?? '',
-                          flag: saveFlag,
-                          episodeName: saveEpisodeName,
-                          episodeUrl: saveEpisodeId,
-                          positionMs: position,
-                          durationMs: duration,
-                          updatedAt: DateTime.now().millisecondsSinceEpoch,
-                          routeTrack: widget.route?.track ?? '',
-                          routeFingerprint: widget.route?.fingerprint ?? '',
-                        ),
-                      );
-                }
-              },
-              onSwitchEpisode: _onStageEpisodeSelected,
-              onRetry: _retryPlayback,
-              onReparse: () => unawaited(_reparse()),
-              onSwitchLine: _hasOtherLine
-                  ? () => unawaited(_switchToNextLine())
-                  : null,
-              onNextChannel: widget.isLive && widget.hasNextChannel
-                  ? () => Navigator.of(context).maybePop(true)
-                  : null,
-              onRefreshSession: _refreshSession,
-              onPlaybackError: _onPlaybackError,
-              onPlaybackErrorDiagnostics: _onPlaybackErrorDiagnostics,
-              onFacadeReady: _bindPlaybackGuard,
-              onBack: () => Navigator.of(context).maybePop(),
-            );
-          },
+    // 仅兼容性认证 harness 会传入已解析的首帧数据；只对首个 query 生效。
+    final bool usePrimed =
+        widget.initialContent != null && _primedQueryKey == _queryKeyOf(query);
+    final AsyncValue<PlayerContent> resolution = usePrimed
+        ? AsyncValue<PlayerContent>.data(widget.initialContent!)
+        : ref.watch(playerProvider(query));
+    final Widget stage = resolution.when(
+      loading: () => const ExpressivePageLoading(),
+      error: (error, _) {
+        _restoreOrientation();
+        // 夸克线路缺授权：不给一句「文件找不到」就完事，直接把扫码入口摆在
+        // 错误页上；授权成功后 invalidate 同一个 provider，按原 pwdId/fid 重放。
+        if (error is QuarkAuthRequired) {
+          return PlayerErrorView(
+            message: '$error',
+            actionLabel: '去扫码授权',
+            onAction: () => unawaited(_authorizeQuark(error, query)),
+            onBack: () => Navigator.of(context).maybePop(),
+          );
+        }
+        return PlayerErrorView(
+          message: '$error',
+          actionLabel: '重试',
+          onAction: () => ref.invalidate(playerProvider(query)),
+          onBack: () => Navigator.of(context).maybePop(),
         );
+      },
+      data: (content) {
+        // B2：成功刷新得到的播放数据优先于 provider 的旧值（同一 query）。
+        final PlayerContent effective = _effectiveContent(query, content)!;
+        final url = effective.url.isNotEmpty
+            ? effective.url
+            : effective.playUrl;
+        if (!_loggedContext) {
+          _loggedContext = true;
+          final RouteContext? ctx = _context;
+          if (ctx != null) {
+            debugPrint(
+              'ROUTECTX stage=PLAY ${ctx.tag} '
+              'url.len=${url.length} parse=${effective.parse}',
+            );
+          } else {
+            debugPrint('ROUTECTX stage=PLAY missing site=${widget.siteKey}');
+          }
+        }
+        if (url.isEmpty) {
+          _restoreOrientation();
+          // 取不到地址分两种：可选解析器但没解析出地址（可重新解析），
+          // 以及这条线路根本没有直链（重试无意义，只能换线路）。
+          final bool needsParser = effective.jx.isNotEmpty;
+          return PlayerErrorView(
+            message: _reparseError != null
+                ? '重新解析失败：$_reparseError'
+                : needsParser
+                ? '该源要求解析器：${effective.jx}'
+                : '这条线路没有直链，换一条线路再试',
+            actionLabel: needsParser ? '重新解析' : '返回换线路',
+            onAction: needsParser
+                ? () => unawaited(_reparse())
+                : () => Navigator.of(context).maybePop(),
+            onBack: () => Navigator.of(context).maybePop(),
+          );
+        }
+        sourceLog(
+          'SOURCE_03_B header.map n=${effective.header.length} '
+          'keys=${effective.header.keys.join('|')}',
+        );
+        final int stageInitialPosition =
+            _resumeCarryKey == savePositionKey &&
+                _resumeCarryMs > initialPosition
+            ? _resumeCarryMs
+            : initialPosition;
+        return PlayerStage(
+          key: ValueKey(
+            '$saveFlag|$saveEpisodeId|$_sessionEpoch|'
+            '${kHlsProbe ? (hlsProbeSelection.value?.id ?? '-') : '-'}',
+          ),
+          siteKey: widget.siteKey,
+          url: _probeUrlOr(url),
+          headers: kHlsProbe && hlsProbeSelection.value != null
+              ? const <String, String>{}
+              : effective.header,
+          mediaKind: effective.transport?.kind,
+          vodName: widget.vodName,
+          episodeName: saveEpisodeName,
+          flag: saveFlag,
+          episodeId: saveEpisodeId,
+          episodeUrl: _episodeUrl,
+          autoPlay: settings.autoPlay,
+          // 直播没有可信总时长：进度条与「剩余」都不显示（见 player_time_label.dart）。
+          isLive: widget.isLive,
+          subtitleCues: _subtitle?.cues,
+          subtitleFontScale: ref.watch(subtitleSettingsProvider).fontScale,
+          subtitleDelayMs: ref.watch(subtitleSettingsProvider).delayMs,
+          subtitleQuery: widget.subtitleQuery,
+          onPickSubtitle: _applySubtitleOffer,
+          subtitleLanguage: _subtitle?.language,
+          onDisableSubtitle: _disableSubtitle,
+          initialPosition: stageInitialPosition,
+          initialSpeed: _preferredSpeed,
+          initialAspectIndex: _preferredAspectIndex,
+          onSpeedChanged: (double speed) => _preferredSpeed = speed,
+          onAspectChanged: (int index) => _preferredAspectIndex = index,
+          vod: widget.vod,
+          // P5-3-2：选集面板要如实区分「在播 / 加载中 / 切换失败」。
+          confirmedEpisodeId: _confirmedEpisodeUrl,
+          pendingEpisodeId: _pendingEpisodeUrl,
+          failedEpisodeId: _failedEpisodeUrl,
+          episodeSwitchError: _switchError,
+          mediaInfo: PlayerMediaInfo(
+            vod: widget.vod,
+            tmdb: ref
+                .watch(
+                  tmdbInfoProvider(
+                    TmdbQuery(
+                      title: widget.vodName,
+                      year: widget.vod?.vodYear ?? '',
+                    ),
+                  ),
+                )
+                .value,
+            onOpenRecommendation: _openRecommendation,
+          ),
+          tint: tint,
+          route: widget.route?.copyWith(
+            flag: saveFlag,
+            episodeUrl: saveEpisodeId,
+          ),
+          onPositionChanged: (position, duration) {
+            // P5-3-2：播放位置真的往前走了 = 这一集确实在播。
+            // 换集时 facade 不一定重建，`onFacadeReady` 不会再来一次，
+            // 所以这里必须补一个「已经在播」的确认点，否则面板会永远停在「正在加载」。
+            if (position > 0) {
+              _confirmEpisodePlaying();
+            }
+            // 观看记录：同一集更新进度，不同集插到最前面。
+            // 直播两样都不做：既没有续播语义，也会把频道塞进「继续观看」。
+            if (!widget.isLive) {
+              if (position > 0) {
+                _livePositionMs = position;
+              }
+              ref
+                  .read(playbackSettingsProvider.notifier)
+                  .savePosition(
+                    savePositionKey,
+                    position,
+                    durationMs: duration,
+                  );
+              final vod = widget.vod;
+              ref
+                  .read(watchHistoryProvider.notifier)
+                  .upsert(
+                    WatchRecord(
+                      sourceKey:
+                          ref.read(activeSourceProvider).value?.sourceKey ?? '',
+                      origin: ref.read(activeSourceProvider).value?.url ?? '',
+                      siteKey: widget.siteKey,
+                      vodId: saveVodId,
+                      vodName: saveVodName,
+                      vodPic: vod?.vodPic ?? '',
+                      flag: saveFlag,
+                      episodeName: saveEpisodeName,
+                      episodeUrl: saveEpisodeId,
+                      positionMs: position,
+                      durationMs: duration,
+                      updatedAt: DateTime.now().millisecondsSinceEpoch,
+                      routeTrack: widget.route?.track ?? '',
+                      routeFingerprint: widget.route?.fingerprint ?? '',
+                    ),
+                  );
+            }
+          },
+          onSwitchEpisode: _onStageEpisodeSelected,
+          onRetry: _retryPlayback,
+          onReparse: () => unawaited(_reparse()),
+          onSwitchLine: _hasOtherLine
+              ? () => unawaited(_switchToNextLine())
+              : null,
+          onNextChannel: widget.isLive && widget.hasNextChannel
+              ? () => Navigator.of(context).maybePop(true)
+              : null,
+          onRefreshSession: _refreshSession,
+          onPlaybackError: _onPlaybackError,
+          onPlaybackErrorDiagnostics: _onPlaybackErrorDiagnostics,
+          onFacadeReady: _bindPlaybackGuard,
+          onBack: () => Navigator.of(context).maybePop(),
+        );
+      },
+    );
     return MazhaSystemOverlayRegion(
       // 播放器永远是暗底全屏：状态栏图标固定浅色，不受深浅主题影响，
       // 也不会在进出播放器时闪一下（E2）。

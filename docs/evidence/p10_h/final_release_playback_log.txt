@@ -1,0 +1,28 @@
+12-24 16:10:56.485 14552 20400 I CCodec  : allocate(c2.qti.avc.decoder)
+12-24 16:10:56.511  1834  2787 I QC2Comp : [c2.qti.avc.decoder] KPI_L1: Create: ms=19
+12-24 16:10:56.511  1834  2787 I QC2CompStore: Created component(c2.qti.avc.decoder) id(377) sStore[0xb400007ebddcf7b0]
+12-24 16:10:56.520 14552 20400 I CCodec  : Created component [c2.qti.avc.decoder]
+12-24 16:10:56.520 14552 20400 I CCodec  : [c2.qti.avc.decoder] state->set(ALLOCATED)
+12-24 16:10:56.542 14552 20399 I MediaCodec: [c2.qti.avc.decoder] setting surface generation to 14901249
+12-24 16:10:56.545 14552 20400 D CCodec  : [c2.qti.avc.decoder] buffers are bound to CCodec for this session
+12-24 16:10:56.550 14552 20399 I CCodec  : [c2.qti.avc.decoder] state->set(STARTING)
+12-24 16:10:56.563  1834  2176 I QC2Registry: GetEnabledFilters for c2.qti.avc.decoder
+12-24 16:10:56.564  1834  2176 I QC2Registry: Created 0 filters for pipelined codec c2.qti.avc.decoder
+12-24 16:10:56.583 14552 20400 D CCodecBufferChannel: [c2.qti.avc.decoder#136] Query input allocators returned 0 params => BAD_INDEX (6)
+12-24 16:10:56.596 14552 20400 D CCodecBufferChannel: [c2.qti.avc.decoder#136] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+12-24 16:10:56.596 14552 20400 I CCodecBufferChannel: [c2.qti.avc.decoder#136] start: max output delay 11
+12-24 16:10:56.596 14552 20400 D CCodecBufferChannel: [c2.qti.avc.decoder#136] Query output allocators returned 0 params => BAD_INDEX (6)
+12-24 16:10:56.596 14552 20400 D CCodecBufferChannel: [c2.qti.avc.decoder#136] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-24 16:10:56.597 14552 20400 I CCodecBufferChannel: [c2.qti.avc.decoder#136] Created output block pool with allocatorID 18 => poolID 688 - OK
+12-24 16:10:56.598 14552 20400 D CCodecBufferChannel: [c2.qti.avc.decoder#136] Configured output block pool ids 688 => OK
+12-24 16:10:56.604 14552 20400 I CCodec  : [c2.qti.avc.decoder] state->set(RUNNING)
+12-24 16:10:56.616 14552 20400 I CCodecBufferChannel: [c2.qti.avc.decoder#136] 10 initial input buffers available
+12-24 16:10:56.625  2299 10745 I ResourceManagerService: getMediaResourceInfo (PID : 14552, clientID : -5476376655174930480, non-secure-codec/hw-video-codec:[]:1, 1916x1080 (fps:25) - sw codec : no, encoder : no componentName = c2.qti.avc.decoder bitrate = 17000000)
+12-24 16:10:56.645 14552 20404 D CCodecBufferChannel: [c2.qti.avc.decoder#136] Ignoring stale input buffer done callback: last flush index = 0, frameIndex = 0
+12-24 16:10:56.709 14552 20400 I CCodecBufferChannel: [c2.qti.avc.decoder#136] updating max output delay 19
+12-24 16:10:56.728 14552 20400 D CCodecBuffers: [c2.qti.avc.decoder#136:2D-Output] popFromStashAndRegister: at 1000000000000us, output format changed to AMessage(what = 0x00000000) = {
+12-24 16:10:56.743 14552 14552 I flutter : PLAYER init ok dur=0:03:56.600000 size=1916x1080 aspect=1.7740740740740741
+12-24 16:10:58.744 14552 14552 I flutter : PLAYER state[t2s] pos=1589 buf=54055 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=unwatched posture=FLAT host=<redacted> qlen=28
+12-24 16:11:04.743 14552 14552 I flutter : PLAYER state[t8s] pos=7474 buf=58954 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=unwatched posture=FLAT host=<redacted> qlen=28
+12-24 16:11:12.744 14552 14552 I flutter : PLAYER state[t16s] pos=15485 buf=66500 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=unwatched posture=FLAT host=<redacted> qlen=28
+12-24 16:11:18.744 14552 14552 I flutter : PLAYER state[t22s] pos=21476 buf=71702 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=unwatched posture=FLAT host=<redacted> qlen=28

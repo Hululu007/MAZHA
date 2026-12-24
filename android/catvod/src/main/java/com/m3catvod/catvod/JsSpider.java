@@ -11,6 +11,7 @@ import com.quickjs.JSArray;
 import com.quickjs.JSContext;
 import com.quickjs.JSFunction;
 import com.quickjs.JSObject;
+import com.quickjs.JSValue;
 import com.quickjs.JavaCallback;
 import com.quickjs.QuickJS;
 
@@ -34,7 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * `search(wd, quick)` / `play(flag, id, flags)`，每个函数返回 JSON 字符串。
  *
  * 注入的宿主能力（够大多数源用）：
- * - `req(url[, optionsJson])`：走内核自带的 OkHttp（catvod Net），支持 headers/method/body
+ * - `req(url[, options])`：走内核自带的 OkHttp（catvod Net），支持 headers/method/body/data/redirect，
+ *   返回 TVBox 旧式对象 `{code, headers, content[, error]}`
  * - `joinUrl(base, href)`、`md5(s)`、`sha1(s)`、`base64Encode/base64Decode`
  * - `local.get(key)` / `local.set(key, value)`、`log(...)`
  * 没实现的（pdfh/pdfa 这类 CSS 选择器）会明确抛错，而不是悄悄返回空。
@@ -274,32 +276,45 @@ final class JsSpider extends Spider {
         return null;
     }
 
-    private String request(JSArray args) {
+    /** TVBox/FongMi 旧式 JS 合同的 req：返回 {code, headers, content[, error]}，而不是正文串。 */
+    private Object request(JSArray args) {
+        String options = "{}";
+        if (args != null && args.length() > 1) {
+            JSValue.TYPE type = args.getType(1);
+            if (type == JSValue.TYPE.JS_OBJECT) {
+                JSObject optionObject = args.getObject(1);
+                if (optionObject != null) {
+                    options = optionObject.toJSONObject().toString();
+                }
+            } else if (type == JSValue.TYPE.STRING) {
+                String raw = args.getString(1);
+                if (raw != null && raw.trim().startsWith("{")) {
+                    options = raw.trim();
+                }
+            }
+        }
         try {
             String url = encodeUrl(arg(args, 0));
-            String options = arg(args, 1);
-            Map<String, String> headers = new HashMap<>();
-            String method = "GET";
-            String body = null;
-            if (options != null && options.trim().startsWith("{")) {
-                JSONObject json = new JSONObject(options);
-                JSONObject headerJson = json.optJSONObject("headers");
-                if (headerJson != null) {
-                    for (java.util.Iterator<String> it = headerJson.keys(); it.hasNext(); ) {
-                        String key = it.next();
-                        headers.put(key, headerJson.optString(key));
-                    }
-                }
-                method = json.optString("method", "GET");
-                body = json.optString("body", null);
+            Object[] parts = http.reqParts(url, options);
+            JSONObject meta = new JSONObject(String.valueOf(parts[0]));
+            JSObject result = new JSObject(js);
+            result.set("code", meta.optInt("code", 0));
+            JSONObject responseHeaders = meta.optJSONObject("headers");
+            result.set("headers", responseHeaders == null
+                    ? new JSObject(js) : new JSObject(js, responseHeaders));
+            result.set("content", parts[1] == null ? "" : String.valueOf(parts[1]));
+            if (meta.has("error")) {
+                result.set("error", meta.optString("error"));
             }
-            if ("POST".equalsIgnoreCase(method) && body != null) {
-                return http.post(url, body, headers);
-            }
-            return http.get(url, headers);
+            return result;
         } catch (Throwable error) {
             Log.w(TAG, "req failed: " + error);
-            return "";
+            JSObject result = new JSObject(js);
+            result.set("code", 0);
+            result.set("headers", new JSObject(js));
+            result.set("content", "");
+            result.set("error", String.valueOf(error));
+            return result;
         }
     }
 
@@ -417,20 +432,42 @@ final class JsSpider extends Spider {
         while (matcher.find()) {
             deps.add(matcher.group(1));
         }
+        java.util.Map<String, String> depDefaults = new java.util.LinkedHashMap<>();
+        int slotNo = 0;
         for (String dep : deps) {
             String url = resolveDependency(baseUrl, dep);
+            if (depDefaults.containsKey(url)) {
+                continue;
+            }
             try {
                 String depText = fetchText(url);
+                // __esm_default 是单个全局槽位；每个依赖加载前清掉，避免没有
+                // default 的模块继承上一个模块的默认导出。同时重置 module/exports
+                // 这一对 UMD 垫片：cheerio 会把 module.exports 换成新对象，如果
+                // exports 还指向旧对象，后面的 UMD 库（crypto-js/pako/jinja/json5）
+                // 全挂到已废弃的 exports 上，promoteExports 就再也读不到它们。
+                js.executeVoidScript(
+                        "globalThis.__esm_default=undefined;"
+                                + "globalThis.module={exports:{}};"
+                                + "globalThis.exports=globalThis.module.exports;",
+                        "reset-default.js");
                 js.executeVoidScript(toIife(depText), "dep:" + dep);
                 promoteExports(dep);
+                String slot = "__m3_esm_default_" + (slotNo++);
+                js.executeVoidScript(
+                        "globalThis['" + slot + "']=globalThis.__esm_default;",
+                        "capture-default.js");
+                depDefaults.put(url, slot);
                 Log.i(TAG, "esm dep loaded: " + dep);
             } catch (Throwable error) {
                 Log.w(TAG, "esm dep failed " + dep + ": " + error);
             }
         }
-        // 依赖都就位后，把 import 的默认名指向它的默认导出（模板.js 就是这样用的）
+        // 每个 import 使用它自己依赖的默认导出快照；不能共用 __esm_default，
+        // 否则后加载的库会覆盖前面库的默认导出（cheerio/模板/jinja 全部串位）。
         for (String[] pair : imports) {
-            bindImportName(pair[0], pair[1]);
+            String url = resolveDependency(baseUrl, pair[1]);
+            bindImportName(pair[0], depDefaults.get(url));
         }
         String body = importPattern.matcher(mainText).replaceAll("");
         body = sideImport.matcher(body).replaceAll("");
@@ -473,7 +510,7 @@ final class JsSpider extends Spider {
      * 把 `import X from "..."` / `import {a as b} from "..."` / `import * as N from "..."` 的名字
      * 绑到全局。drpy2 里 `import 模板 from "./模板.js"` 之后直接用 `模板.getMubans()`。
      */
-    private void bindImportName(String clause, String dep) {
+    private void bindImportName(String clause, String defaultSlot) {
         if (clause == null || clause.isEmpty()) {
             return;
         }
@@ -507,8 +544,11 @@ final class JsSpider extends Spider {
             if (name.isEmpty()) {
                 return;
             }
+            String source = defaultSlot == null
+                    ? "globalThis.__esm_default"
+                    : "globalThis['" + defaultSlot + "']";
             js.executeVoidScript(
-                    "(function(){var d=globalThis.__esm_default;"
+                    "(function(){var d=" + source + ";"
                             + "if(d!==undefined&&d!==null){globalThis['" + name + "']=d;}})();",
                     "bind.js");
         } catch (Throwable error) {
@@ -547,7 +587,7 @@ final class JsSpider extends Spider {
                             + "for(var i=0;i<names.length;i++){try{globalThis[names[i]]=e;}catch(x){}}"
                             + "if(e&&(typeof e==='object'||typeof e==='function')){"
                             + "for(var k in e){try{if(globalThis[k]===undefined)globalThis[k]=e[k];}catch(x){}}}"
-                            + "m.exports={};})();",
+                            + "m.exports={};globalThis.exports=m.exports;})();",
                     "promote.js");
         } catch (Throwable error) {
             Log.w(TAG, "promote failed for " + dep + ": " + error);
@@ -612,19 +652,38 @@ final class JsSpider extends Spider {
      */
     private String toIife(String text) {
         java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        java.util.LinkedHashMap<String, String> exportedLocals = new java.util.LinkedHashMap<>();
         java.util.regex.Matcher named = java.util.regex.Pattern.compile(
                 "export\\s+(?:async\\s+)?(?:function|class|const|let|var)\\s+"
                         + "([A-Za-z_$][\\w$]*)").matcher(text);
         while (named.find()) {
             names.add(named.group(1));
+            exportedLocals.put(named.group(1), named.group(1));
         }
         java.util.regex.Matcher listed = java.util.regex.Pattern.compile(
                 "export\\s*\\{([^}]*)\\}").matcher(text);
+        StringBuilder exportAssign = new StringBuilder();
         while (listed.find()) {
             for (String part : listed.group(1).split(",")) {
-                String name = part.trim().split("\\s+as\\s+")[0].trim();
-                if (!name.isEmpty()) {
-                    names.add(name);
+                String[] pair = part.trim().split("\\s+as\\s+");
+                String name = pair[0].trim();
+                if (name.isEmpty()) {
+                    continue;
+                }
+                names.add(name);
+                // Minified ESM modules often export via a list such as
+                // `export{mh as contains,Eh as default,dh as jinja2}`.
+                // Stripping that statement without binding the *exported*
+                // names leaves `import cheerio from ...` with an empty object
+                // and makes drpy2 fail at cheerio.jinja2/jinja.render.
+                String exported = pair.length > 1 ? pair[1].trim() : name;
+                if ("default".equals(exported)) {
+                    exportAssign.append("globalThis.__esm_default=")
+                            .append(name).append(';');
+                } else {
+                    exportedLocals.put(exported, name);
+                    exportAssign.append("try{globalThis['").append(exported)
+                            .append("']=").append(name).append(";}catch(e){}");
                 }
             }
         }
@@ -641,7 +700,22 @@ final class JsSpider extends Spider {
             tail.append("try{globalThis['").append(name).append("']=")
                     .append(name).append(";}catch(e){}");
         }
-        return "(function(){" + downgradeModule(text) + ";" + tail + "})();";
+        // 旧 TVBox 生态里的 drpy2 把 cheerio 当命名空间用（cheerio.jp / cheerio.jinja2）。
+        // cheerio.min.js 是纯 ESM，默认导出只是 load 函数；把同一模块的命名导出
+        // 也挂到默认导出对象上，import cheerio 才同时具备 load/jp/jinja2 等入口。
+        StringBuilder attach = new StringBuilder();
+        if (!exportedLocals.isEmpty()) {
+            attach.append("if(globalThis.__esm_default!==undefined&&globalThis.__esm_default!==null"
+                    + "&&(typeof globalThis.__esm_default==='object'||typeof globalThis.__esm_default==='function')){");
+            for (java.util.Map.Entry<String, String> entry : exportedLocals.entrySet()) {
+                attach.append("try{if(globalThis.__esm_default['").append(entry.getKey())
+                        .append("']===undefined)globalThis.__esm_default['").append(entry.getKey())
+                        .append("']=").append(entry.getValue()).append(";}catch(e){}");
+            }
+            attach.append("}");
+        }
+        return "(function(){" + downgradeModule(text) + ";"
+                + exportAssign + tail + attach + "})();";
     }
 
     private String fetchText(String path) throws Exception {

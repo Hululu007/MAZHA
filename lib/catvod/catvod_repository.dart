@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -1122,6 +1121,27 @@ class CatVodRepository {
               return viaMac;
             }
           }
+          // P10-H：部分网盘搜索源的 vod_id 本身就是分享链接；让站源 spider 再
+          // detail 一次时，第三方 guard 在遇到无权限/失效分享时会直接 finish
+          // Activity（实测 pan 站关闭整个应用，且无异常可捕获）。此时分享链接
+          // 已包含全部需要的信息，直接合成一个单集 Vod 交给通用网盘展开逻辑。
+          // 仅对“明确的网盘分享 URL”生效，普通点播详情仍走站源 spider。
+          final PanDetection panId = detectPanProvider(id: vodId);
+          if (panId.known && panId.evidence == PanEvidence.shareUrl) {
+            sourceLog(
+              'SOURCE_03_D pan.share.detail_bypass site=$siteKey '
+              'provider=${panId.provider.name} id.len=${vodId.length}',
+            );
+            final Vod synthetic = Vod(
+              vodId: vodId,
+              vodName: '网盘分享',
+              vodPlayFrom: '网盘',
+              vodPlayUrl: r'第1集$' + vodId,
+            );
+            final Vod expanded = await _expandPanShare(synthetic);
+            diagOk = true;
+            return expanded;
+          }
           final json = decodeKernelJson(await _api.detail(siteKey, [vodId]));
           final list = json['list'];
           if (list is! List || list.isEmpty) {
@@ -1268,7 +1288,7 @@ class CatVodRepository {
     final Map<String, dynamic> json = raw.length > 64 * 1024
         ? await PerfProbe.instance.measure(
             'search.decode.isolate',
-            () => Isolate.run(() => decodeKernelJson(raw)),
+            () => compute(decodeKernelJson, raw),
           )
         : PerfProbe.instance.measureSync(
             'search.decode.inline',

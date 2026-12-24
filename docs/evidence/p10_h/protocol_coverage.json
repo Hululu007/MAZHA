@@ -1,0 +1,72 @@
+{
+  "sites_total": 49,
+  "stage_status_counts": {
+    "home": {
+      "PASS": 30,
+      "EMPTY": 16,
+      "FAIL": 3
+    },
+    "cat": {
+      "PASS": 24,
+      "FAIL": 3,
+      "NOT_APPLICABLE": 19,
+      "EMPTY": 3
+    },
+    "search": {
+      "NOT_APPLICABLE": 17,
+      "EMPTY": 9,
+      "PASS": 15,
+      "FAIL": 8
+    },
+    "detail": {
+      "EMPTY": 2,
+      "FAIL": 2,
+      "PASS": 25,
+      "NOT_APPLICABLE": 20
+    },
+    "play": {
+      "NOT_TESTED": 34,
+      "PASS": 11,
+      "FAIL": 4
+    }
+  },
+  "play_pass": 11,
+  "play_pass_rate_over_all_sites": 0.2245,
+  "line_ok_total": 30,
+  "line_attempts_total": 73,
+  "line_attempt_status_counts": {
+    "FAIL": 25,
+    "RESOLVED": 30,
+    "EMPTY": 18
+  },
+  "play_runs_total": 23,
+  "play_kinds_pass": {
+    "directFile": 4,
+    "hls": 6,
+    "unknown": 1
+  },
+  "begin": {
+    "version": 3,
+    "started": "2026-12-24T15:11:01.546299",
+    "resume_from": 1,
+    "completed": 0,
+    "aborted": 0
+  },
+  "plan": {
+    "count": 49,
+    "parses": 0,
+    "lives": 5,
+    "from": 1,
+    "to": 999,
+    "resume_from": 1
+  },
+  "done": {
+    "count": 49,
+    "visited": 49,
+    "from": 1,
+    "to": 999,
+    "resume_from": 50,
+    "ms": 533826
+  },
+  "aborted_events": []
+}

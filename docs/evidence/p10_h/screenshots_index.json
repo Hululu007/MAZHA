@@ -1,0 +1,94 @@
+{
+  "screenshots": [
+    {
+      "file": "play_i05_directFile_r1.jpg",
+      "i": 5,
+      "run": 1,
+      "kind": "directFile",
+      "pos": 31502,
+      "dur": 216945,
+      "source": "compat_601_i5_r1_pos31502.png"
+    },
+    {
+      "file": "play_i10_hls_r1.jpg",
+      "i": 10,
+      "run": 1,
+      "kind": "hls",
+      "pos": 13281,
+      "dur": 1745033,
+      "source": "compat_602_i10_r1_pos13281.png"
+    },
+    {
+      "file": "play_i11_hls_r1.jpg",
+      "i": 11,
+      "run": 1,
+      "kind": "hls",
+      "pos": 3615,
+      "dur": 5382840,
+      "source": "compat_603_i11_r1_pos3615.png"
+    },
+    {
+      "file": "play_i14_hls_r1.jpg",
+      "i": 14,
+      "run": 1,
+      "kind": "hls",
+      "pos": 8126,
+      "dur": 4849920,
+      "source": "compat_604_i14_r1_pos8126.png"
+    },
+    {
+      "file": "play_i19_hls_r1.jpg",
+      "i": 19,
+      "run": 1,
+      "kind": "hls",
+      "pos": 3606,
+      "dur": 2337693,
+      "source": "compat_605_i19_r1_pos3606.png"
+    },
+    {
+      "file": "play_i22_hls_r1.jpg",
+      "i": 22,
+      "run": 1,
+      "kind": "hls",
+      "pos": 12645,
+      "dur": 2565696,
+      "source": "compat_606_i22_r1_pos12645.png"
+    },
+    {
+      "file": "play_i24_unknown_r1.jpg",
+      "i": 24,
+      "run": 1,
+      "kind": "unknown",
+      "pos": 4910,
+      "dur": 2567160,
+      "source": "compat_607_i24_r1_pos4910.png"
+    },
+    {
+      "file": "play_i31_directFile_r1.jpg",
+      "i": 31,
+      "run": 1,
+      "kind": "directFile",
+      "pos": 17527,
+      "dur": 399504,
+      "source": "compat_608_i31_r1_pos17527.png"
+    },
+    {
+      "file": "play_i32_directFile_r1.jpg",
+      "i": 32,
+      "run": 1,
+      "kind": "directFile",
+      "pos": 29281,
+      "dur": 224644,
+      "source": "compat_609_i32_r1_pos29281.png"
+    },
+    {
+      "file": "play_i34_hls_r1.jpg",
+      "i": 34,
+      "run": 1,
+      "kind": "hls",
+      "pos": 7935,
+      "dur": 8333,
+      "source": "compat_610_i34_r1_pos7935.png"
+    }
+  ]
+}

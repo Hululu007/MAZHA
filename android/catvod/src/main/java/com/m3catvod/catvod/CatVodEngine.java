@@ -60,6 +60,16 @@ public final class CatVodEngine {
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
     private final Map<String, Spider> spiders = new ConcurrentHashMap<>();
 
+    /**
+     * P10-H：内置自动探针默认开启；仅兼容性认证构建通过桥接显式关闭，
+     * 避免与逐站真实播放认证竞争调度器。正式包保持默认行为不变。
+     */
+    private volatile boolean autoProbeEnabled = true;
+
+    public void setAutoProbeEnabled(boolean enabled) {
+        autoProbeEnabled = enabled;
+    }
+
     /** 给 spider 调用做硬超时用的线程池。 */
     private final java.util.concurrent.ExecutorService io =
             java.util.concurrent.Executors.newCachedThreadPool();
@@ -82,6 +92,13 @@ public final class CatVodEngine {
      * 不再排到 orphan 后面干等 12～29 秒。
      */
     private static final int FOREGROUND_BUDGET_SECONDS = 10;
+
+    /**
+     * P10-H：首页/分类/详情/播放与解析器是“页面级”交互，Dart 侧实际等待 20 s。
+     * 继续沿用 10 s 会把 10~20 s 才返回的真实 TVBox 站点提前标记为 abandoned，
+     * UI 只能看到超时。搜索保持 10 s 预算以配合单源 9 s 的聚合搜索。
+     */
+    private static final int PAGE_BUDGET_SECONDS = 20;
 
     /**
      * spider 专用线程，**必须带 Looper**。
@@ -332,7 +349,11 @@ public final class CatVodEngine {
         // SOURCE-P2-03：探针是低优先级任务——前台调用插队，必要时整批让路。
         scheduler.resumeBackground();
         Log.i(TAG, scheduler.snapshot());
-        new Thread(this::probeSites, "catvod-probe").start();
+        if (autoProbeEnabled) {
+            new Thread(this::probeSites, "catvod-probe").start();
+        } else {
+            Log.i(TAG, "config auto probe disabled by compat sweep");
+        }
         return sites.size();
     }
 
@@ -978,7 +999,7 @@ public final class CatVodEngine {
     }
 
     public String home(String key) throws Exception {
-        String raw = withTimeout(key, true, () -> spider(key).homeContent(true), FOREGROUND_BUDGET_SECONDS);
+        String raw = withTimeout(key, true, () -> spider(key).homeContent(true), PAGE_BUDGET_SECONDS);
         if (raw != null) {
             int classAt = raw.indexOf("\"class\"");
             int listAt = raw.indexOf("\"list\"");
@@ -1009,7 +1030,7 @@ public final class CatVodEngine {
         try {
             String raw = withTimeout(key, true,
                     () -> spider(key).categoryContent(tid, page, quick, extend),
-                    FOREGROUND_BUDGET_SECONDS);
+                    PAGE_BUDGET_SECONDS);
             Log.i(TAG, "category[" + key + "] tid=" + tid + " pg=" + page
                     + " quick=" + quick + " extend=" + extend + " -> " + (raw == null
                     ? "null"
@@ -1022,7 +1043,7 @@ public final class CatVodEngine {
     }
 
     public String detail(String key, List<String> ids) throws Exception {
-        String raw = withTimeout(key, true, () -> spider(key).detailContent(ids), FOREGROUND_BUDGET_SECONDS);
+        String raw = withTimeout(key, true, () -> spider(key).detailContent(ids), PAGE_BUDGET_SECONDS);
         String patched = fillMissingPlayUrl(raw, ids, siteRootOf(key));
         Log.i(TAG, "detail[" + key + "] ids=" + ids + " -> " + (raw == null
                 ? "null"
@@ -1214,7 +1235,7 @@ public final class CatVodEngine {
             String raw = withTimeout(key, true,
                     () -> spider(key).playerContent(flag, id,
                             vipFlags == null ? new ArrayList<>() : vipFlags),
-                    FOREGROUND_BUDGET_SECONDS);
+                    PAGE_BUDGET_SECONDS);
             // P2-08A：不再打印 playerContent 原文（内含 url），只留长度与结构。
             Log.i(TAG, LogSafe.playerResult(key, raw));
             return raw;
@@ -1242,7 +1263,7 @@ public final class CatVodEngine {
     public String liveContent(String key, String flag) throws Exception {
         String raw = withTimeout(key, true,
                 () -> spider(key).liveContent(flag == null ? "" : flag),
-                FOREGROUND_BUDGET_SECONDS);
+                PAGE_BUDGET_SECONDS);
         if (raw == null) return "";
         Log.i(TAG, "live[" + key + "] " + raw.length() + "B");
         return raw;
@@ -1300,7 +1321,7 @@ public final class CatVodEngine {
                     result = method.invoke(null, jxs, target);
                 }
                 return result == null ? "" : result.toString();
-            }, FOREGROUND_BUDGET_SECONDS);
+            }, PAGE_BUDGET_SECONDS);
         } catch (java.lang.reflect.InvocationTargetException error) {
             Throwable cause = error.getCause();
             if (cause instanceof Exception) throw (Exception) cause;

@@ -3,6 +3,7 @@ package com.m3catvod
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.m3catvod.catvod.CatVodEngine
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -239,6 +240,11 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 proxied
             }
 
+            "setAutoProbeEnabled" -> runAsync(result) {
+                engine.setAutoProbeEnabled(call.argument<Boolean>("enabled") ?: true)
+                true
+            }
+
             "dispose" -> runAsync(result) {
                 engine.destroyAll()
                 true
@@ -257,6 +263,13 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 val value = block()
                 handler.post { result.success(value) }
             } catch (error: Throwable) {
+                // P10-H：原生兼容错误只在 Dart 侧变成 PlatformException 消息，
+                // 堆栈需要落 logcat 才能区分上游异常、guard 兼容缺口与安全拦截。
+                Log.w(
+                    "M3CatVodBridge",
+                    "catvod call failed: ${error.javaClass.name}: ${error.message}",
+                    error,
+                )
                 handler.post {
                     result.error(
                         "catvod",

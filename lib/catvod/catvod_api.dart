@@ -31,6 +31,13 @@ class CatVodApi {
     });
   }
 
+  /// P10-H 兼容性认证构建用：关闭内置后台自动探针（默认 true，正式包不变）。
+  Future<void> setAutoProbeEnabled(bool enabled) async {
+    await _channel.invokeMethod<void>('setAutoProbeEnabled', {
+      'enabled': enabled,
+    });
+  }
+
   /// 把 Dart 侧抓到的 TVBox 配置（合并后的 JSON）交给内核建站点表。
   /// [spider] 是订阅里 `spider` 字段（已解析成绝对地址），内核会下载并用
   /// DexClassLoader 加载，`csp_XXX` 类就在这个 jar 里。
@@ -179,7 +186,9 @@ class CatVodApi {
   /// P10-F F2: force re-download/verify all configured jars. Active loaders
   /// are switched only after the caller reapplies the config.
   Future<Map<String, Object?>> refreshSpiderJars() async {
-    return await _channel.invokeMapMethod<String, Object?>('spiderJarRefresh') ??
+    return await _channel.invokeMapMethod<String, Object?>(
+          'spiderJarRefresh',
+        ) ??
         const <String, Object?>{};
   }
 

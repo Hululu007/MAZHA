@@ -257,8 +257,7 @@ class TvBoxHttpClient {
         final String pacHost = proxyHost.contains(':')
             ? '[$proxyHost]'
             : proxyHost;
-        client.findProxy = (Uri target) =>
-            guard.proxyPolicyFor(target) != null
+        client.findProxy = (Uri target) => guard.proxyPolicyFor(target) != null
             ? 'PROXY $pacHost:$proxyPort'
             : 'DIRECT';
         client.connectionFactory =
@@ -663,7 +662,16 @@ class TvBoxHttpSiteRuntime {
       } else {
         final Map<String, String> out = <String, String>{};
         for (final String pair in text.split('&')) {
-          final int i = pair.indexOf('=');
+          final int eq = pair.indexOf('=');
+          final int colon = pair.indexOf(':');
+          final int i;
+          if (eq < 0) {
+            i = colon;
+          } else if (colon < 0) {
+            i = eq;
+          } else {
+            i = eq < colon ? eq : colon;
+          }
           if (i > 0) {
             out[pair.substring(0, i).trim()] = pair.substring(i + 1).trim();
           }

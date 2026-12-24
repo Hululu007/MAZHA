@@ -9,6 +9,7 @@ import 'package:m3_catvod/common/poster_palette.dart';
 import 'package:m3_catvod/catvod/catvod_api.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/config/app_config.dart';
+import 'package:m3_catvod/dev/compat_sweep.dart';
 import 'package:m3_catvod/dev/legacy_probe.dart';
 import 'package:m3_catvod/dev/kernel_selftest.dart';
 import 'package:m3_catvod/dev/player_proto/proto_entry.dart';
@@ -110,6 +111,13 @@ void main(List<String> args) {
     // CatVodSpider 内核：只有 Android 有 native 侧，其它平台走纯 UI 预览
     if (defaultTargetPlatform == TargetPlatform.android) {
       await CatVodApi.instance.init(cacheDir: (await catVodCacheDir()).path);
+      if (kCompatSweep) {
+        try {
+          await CatVodApi.instance.setAutoProbeEnabled(false);
+        } on Object catch (error) {
+          debugPrint('compat sweep: disable auto probe failed: $error');
+        }
+      }
     }
     container.read(catVodReadyProvider.notifier).markReady();
 
@@ -137,6 +145,14 @@ void main(List<String> args) {
         child: const M3CatVodApp(),
       ),
     );
+    if (kCompatSweep) {
+      unawaited(
+        Future<void>.delayed(
+          const Duration(seconds: 2),
+          () => runCompatSweep(container),
+        ),
+      );
+    }
     // P10-F F1/F5: validate and refresh enabled config sources after network
     // recovery. Cached valid configs stay active while offline.
     unawaited(() async {
@@ -150,9 +166,7 @@ void main(List<String> args) {
         ConfigSourceAutoRefresher(
           manager,
           onRefreshed: () async {
-            await container
-                .read(activeSourceProvider.notifier)
-                .reloadCurrent();
+            await container.read(activeSourceProvider.notifier).reloadCurrent();
           },
         ).start(activeUrl: activeUrl);
       } on Object catch (error) {
