@@ -9,6 +9,8 @@
 
 本轮把源码配置、JS HTTP、播放解析、网盘分享和播放落地收敛到统一入口，并补齐了导致线上表现不稳定的几类结构性问题：
 
+- **最终判定：PARTIAL**（P11 核心重构、自动化、Release/Fold6 与仓库交付已完成；原生 runtime、真实网盘授权和全类型站源覆盖仍有明确缺口，按域判定见 §7；不得把本判定表述为全量 PASS）。
+
 - 配置加载现在会保留 `stale/error` 可信度元数据；配置切换/关闭会话时会释放 JS 客户端；启动时不再在 widget build 里发起夸克凭据网络探活。
 - JS 站源的网络请求统一经过受 `TvBoxNetworkGuard` 保护的 `TvBoxHttpClient`，脚本看到真实状态码/响应头/响应体，不再被固定伪装为 `200`；请求头不再在宿主重放时丢失。
 - `PlaybackResolver` 统一 direct/parser/sniff 三路解析，parser 失败不再被嗅探兜底静默掩盖；解析头会合并进后续 MediaPlan/代理决策。
@@ -139,4 +141,20 @@
 - 提交记录：
   - `a3cd716b1d5ccce3db12c64eb6d162b4b7b379ce` — `feat(p11): unify config, transport, playback and cloud providers`（41 文件，代码/测试）。
   - 报告与证据：`docs(p11): add reconstruction report and device evidence`（本文件、FongMi 报告与 `docs/evidence/p11/`；SHA 见 `git log -1` 与最终交付回复）。
+  - 最终覆盖率判定补齐：`docs(p11): record final coverage verdict`（本报告 §1/§7；SHA 见 `git log -1`）。
 - 推送后三方核对：2026-12-24 推送 `origin/main` 后核对 `git rev-parse HEAD`、`git rev-parse origin/main`、`git ls-remote origin refs/heads/main` 三值一致；最终交付 HEAD 为本次 P11 文档/证据提交（自身 SHA 见最终交付回复与 `git log -1`）。
+
+## 7. 覆盖率与最终判定
+
+**最终判定：PARTIAL。** 本次 P11 的审计、重构、自动化、Release/Fold6 验收与仓库交付动作已经完成；产品能力按真实覆盖率和真实限制分别判定，不把“流程完成”写成“全部能力 PASS”。
+
+| 能力/交付域 | 判定 | 真实覆盖与证据 |
+|---|---|---|
+| P11 Dart 主链路：配置/Source、Request/HTTP、JS HTTP、PlaybackResolver、Diagnostics | **PASS**（自动化与 Release 主路径） | 全量测试 `+3011 ~9` 通过、41 文件 analyze 无问题；普通 Release 2528 在 Fold6 使用真实 MTV1 点播源起播 |
+| 网盘聚合/Provider/授权（P4 与云盘/QR 专项） | **PARTIAL** | Quark/Aliyun/Baidu/UC 已进入统一 Registry；Baidu/UC 分享协议以注入 transport 的夹具测试验证；真实账号扫码/refresh、Aliyun 提取码与 refresh_token、多账号、“我的云盘”自有文件 UI 仍未完成，真实账号直链未做全量验收 |
+| 全类型站源真实样本 | **PARTIAL** | 真实配置 49/49 完成 sweep；最终 play 11 PASS / 2 FAIL / 36 NOT_TESTED。2 个 FAIL 为花生（上游 403）与九五（上游 404）；36 个 NOT_TESTED 不计为通过，因此真实播放覆盖不是 49/49 |
+| 原生 kernel-vod、代理与外部 runtime | **BLOCKED** | kernel-vod 仍仅 off/probe/selfTest，未作为生产路由；原生代理 URL `h` 凭据与 `totalBudgetMs` 未修；外部 QuickJS runtime APK、Python/Node runtime 资产缺失，FongMi QuickJS 兼容链路按上游资产阻塞 |
+| FongMi 宿主/SDK/Spider 能力对标 | **PASS**（审计交付） | FongMi/TV `230763ca99d8f99d25f7674d6845210d01cbd397`、CatVodSpider `9d387321898c0e62e8185a73b65d866683328cd1` 的源码跟踪、能力矩阵、缺口表见本报告与 `MAZHA_P11_FONGMI_COMPARISON_R1.md`；仅作行为对照，未复制 GPL 代码 |
+| 自动化/Release/Fold6/仓库与 P9 保护 | **PASS**（交付证据） | 全量测试、静态分析、Release 2528 构建与安装、Fold6 播放/内外屏切换；提交 `a3cd716b1d5ccce3db12c64eb6d162b4b7b379ce` 与 `0cb5a2a9485b07ca7b4b41008725fd5a1513260b` 已推送，三方 SHA 一致；P9 27 文件 `changed=0 missing=0` |
+
+结论边界：本报告的 `PASS` 只指向对应证据覆盖的自动化或真机范围；`PARTIAL` 表示主链路已可用但真实账号/全类型样本/后续能力仍有缺口；`BLOCKED` 表示当前仓库与上游资产条件下缺少可交付路径。`FAIL` 的 2 个真实站点保留在 sweep 结果中，未伪装成 `NOT_TESTED` 或 `PASS`。
