@@ -20,6 +20,7 @@ import 'package:m3_catvod/ui/subscription/subscription_success_sheet.dart';
 import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/catvod/catvod_api.dart';
 import 'package:m3_catvod/tvbox/config_source_manager.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart'
     as expressive_icon;
@@ -28,7 +29,10 @@ import 'package:material_ui/material_ui.dart';
 /// 打开「订阅源」页（首页空态、首页右上角、我的页入口都走这里）。
 ///
 /// [initialInput] 用于从链接匹配结果带入地址，不改变原有添加流程。
-Future<void> openSubscriptionPage(BuildContext context, {String? initialInput}) {
+Future<void> openSubscriptionPage(
+  BuildContext context, {
+  String? initialInput,
+}) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => SubscriptionView(initialInput: initialInput),
@@ -235,8 +239,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     final int fileCount = singleFiles.length;
     final colorScheme = context.colorScheme;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
-    final Duration swapDuration =
-        reduce ? Duration.zero : ExpressiveTokens.durationInstant;
+    final Duration swapDuration = reduce
+        ? Duration.zero
+        : ExpressiveTokens.durationInstant;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -348,8 +353,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                               padding: const EdgeInsets.only(
                                                 right: 2,
                                               ),
-                                              child: expressive_icon
-                                                  .ExpressiveIconButton(
+                                              child:
+                                                  expressive_icon.ExpressiveIconButton(
                                                     icon: const GlyphIcon(
                                                       AppGlyphs.close,
                                                       size: 16,
@@ -370,9 +375,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                                 right: 10,
                                               ),
                                               child: ExpressiveButton(
-                                                variant:
-                                                    ExpressiveButtonVariant
-                                                        .tonal,
+                                                variant: ExpressiveButtonVariant
+                                                    .tonal,
                                                 size:
                                                     ExpressiveButtonSize.small,
                                                 label: '粘贴',
@@ -918,11 +922,52 @@ class _ConfigSourceCard extends ConsumerStatefulWidget {
 class _ConfigSourceCardState extends ConsumerState<_ConfigSourceCard> {
   bool _busy = false;
   String? _summary;
+  String? _jarSummary;
 
   @override
   void initState() {
     super.initState();
     Future<void>.microtask(_loadSummary);
+    Future<void>.microtask(_loadJarSummary);
+  }
+
+  Future<void> _loadJarSummary() async {
+    try {
+      final Map<String, Object?> status = await CatVodApi.instance
+          .spiderJarStatus();
+      final Object? jars = status['jars'];
+      final Object? errors = status['errors'];
+      final int jarCount = jars is List ? jars.length : 0;
+      final int errorCount = errors is Map ? errors.length : 0;
+      if (!mounted) return;
+      setState(() {
+        _jarSummary = jarCount == 0 && errorCount == 0
+            ? 'Spider JAR：尚未加载'
+            : 'Spider JAR：缓存 $jarCount 个'
+                  '${errorCount == 0 ? '' : ' · 最近失败 $errorCount 项'}';
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() => _jarSummary = 'Spider JAR：状态读取不可用（内核尚未就绪）');
+    }
+  }
+
+  Future<String> _refreshJars() async {
+    final Map<String, Object?> result = await CatVodApi.instance
+        .refreshSpiderJars();
+    final Object? refreshed = result['refreshedSpecs'];
+    final int count = refreshed is List ? refreshed.length : 0;
+    if (_activeUrl().isNotEmpty) {
+      await ref.read(activeSourceProvider.notifier).reloadCurrent();
+    }
+    await _loadJarSummary();
+    return '已刷新 $count 个 Spider JAR 缓存并重新应用当前配置';
+  }
+
+  Future<String> _clearJars() async {
+    final int removed = await CatVodApi.instance.clearSpiderJarCache();
+    await _loadJarSummary();
+    return '已清理 $removed 个 Spider JAR 缓存，下次应用配置时重新下载';
   }
 
   String _activeUrl() {
@@ -1041,7 +1086,9 @@ class _ConfigSourceCardState extends ConsumerState<_ConfigSourceCard> {
             const SizedBox(height: 8),
             Text(
               _summary!,
-              style: AppTextStyle.caption1.of(context).copyWith(color: cs.primary),
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: cs.primary),
             ),
           ],
           const SizedBox(height: 10),
@@ -1067,6 +1114,34 @@ class _ConfigSourceCardState extends ConsumerState<_ConfigSourceCard> {
                 size: ExpressiveButtonSize.small,
                 label: '回滚版本',
                 onPressed: _busy ? null : () => _run(_rollback),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: cs.outlineVariant),
+          const SizedBox(height: 10),
+          Text(
+            _jarSummary ?? 'Spider JAR：检查中…',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ExpressiveButton(
+                variant: ExpressiveButtonVariant.tonal,
+                size: ExpressiveButtonSize.small,
+                label: '刷新 JAR',
+                onPressed: _busy ? null : () => _run(_refreshJars),
+              ),
+              ExpressiveButton(
+                variant: ExpressiveButtonVariant.text,
+                size: ExpressiveButtonSize.small,
+                label: '清理 JAR 缓存',
+                onPressed: _busy ? null : () => _run(_clearJars),
               ),
             ],
           ),

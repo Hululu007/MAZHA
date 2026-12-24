@@ -91,6 +91,32 @@ public final class SpiderJarManager {
         return Collections.unmodifiableList(new ArrayList<>(last.values()));
     }
 
+    /** P10-F F2: clear all downloaded jars; active loaders remain usable until reconfig. */
+    public synchronized int evictAll() {
+        int removed = 0;
+        if (root.isDirectory()) {
+            File[] files = root.listFiles();
+            if (files != null) {
+                for (File f : files) removed += deleteTree(f);
+            }
+        }
+        last.clear();
+        current.clear();
+        return removed;
+    }
+
+    private static int deleteTree(File f) {
+        if (f == null) return 0;
+        int count = 0;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File child : children) count += deleteTree(child);
+            }
+        }
+        return f.delete() ? count + 1 : count;
+    }
+
     /**
      * Ensure a verified jar exists for a TVBox spider spec.  Supported forms are
      * the existing {@code URL[;md5;HASH]} plus an optional {@code ;sha256;HASH}.
@@ -98,6 +124,15 @@ public final class SpiderJarManager {
      * each redirect hop.
      */
     public Result ensure(String raw, Listener listener, AtomicBoolean cancel) {
+        return ensure(raw, listener, cancel, false);
+    }
+
+    /**
+     * P10-F F2: forceRefresh skips a cached jar hit and conditional metadata so
+     * an updated upstream artifact is downloaded and re-verified. The previous
+     * current jar stays in place until the new download passes every check.
+     */
+    public Result ensure(String raw, Listener listener, AtomicBoolean cancel, boolean forceRefresh) {
         String input = raw == null ? "" : raw.trim();
         String expectedSha = null;
         int shaAt = input.toLowerCase(Locale.ROOT).indexOf(";sha256;");
@@ -122,7 +157,7 @@ public final class SpiderJarManager {
         File previous = currentFile(dir);
         // Reuse a verified cache entry.  If a checksum was supplied, verify the
         // file again; this also catches a partially written/corrupted cache.
-        if (previous != null && previous.isFile() && isZip(previous)) {
+        if (!forceRefresh && previous != null && previous.isFile() && isZip(previous)) {
             String cachedMd5 = null;
             try {
                 cachedMd5 = SpiderJarSpec.md5Of(previous);
@@ -150,7 +185,7 @@ public final class SpiderJarManager {
             File tmp = new File(dir, ".download-" + System.nanoTime() + ".part");
             String etag = null;
             String lastModified = null;
-            if (previous != null && previous.isFile()) {
+            if (!forceRefresh && previous != null && previous.isFile()) {
                 // Lightweight conditional metadata; a 304 reuses the local file.
                 File meta = new File(dir, "current.meta");
                 if (meta.isFile()) {

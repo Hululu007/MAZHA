@@ -121,6 +121,8 @@ public final class CatVodEngine {
     private volatile String spiderRef;
     /** P10-E1: verified download/cache manager; loaders remain owned by this engine. */
     private SpiderJarManager jarManager;
+    private volatile String spiderRaw = "";
+    private final java.util.Map<String, String> jarErrors = new ConcurrentHashMap<>();
     /** Per-site jar loaders, keyed by the site jar spec. */
     private final Map<String, DexClassLoader> siteLoaders = new ConcurrentHashMap<>();
     /** 自检挑出来的「真能出片」的站点（首页会自动切过去）。 */
@@ -308,6 +310,13 @@ public final class CatVodEngine {
             if (!installSpiderJar(spider)) {
                 throw new java.io.IOException("全局 spider jar 加载失败，保留旧配置");
             }
+            spiderRaw = spider.trim();
+        } else {
+            // A new config without a global jar must not silently reuse the
+            // previous config's DexClassLoader.
+            dexLoader = null;
+            spiderRef = null;
+            spiderRaw = "";
         }
 
         destroyAll();
@@ -1329,9 +1338,12 @@ public final class CatVodEngine {
             // 统一交给 manager：它同时理解 URL;md5;HASH 与可选的 ;sha256;HASH。
             SpiderJarManager.Result result = jarManager.ensure(raw, null, null);
             if (result == null || !result.ok || result.file == null) {
-                Log.w(TAG, "spider jar rejected: " + (result == null ? "no-result" : result.error));
+                String error = result == null ? "no-result" : String.valueOf(result.error);
+                Log.w(TAG, "spider jar rejected: " + error);
+                jarErrors.put("global:" + cacheKey, classifyJarFailure(error));
                 return false;
             }
+            jarErrors.remove("global:" + cacheKey);
             File jar = result.file;
             File dexOut = new File(cacheDir, "dex");
             //noinspection ResultOfMethodCallIgnored
@@ -1362,6 +1374,7 @@ public final class CatVodEngine {
         } catch (Throwable t) {
             // manager 已保留旧缓存；这里更不替换正在使用的 dexLoader。
             Log.w(TAG, "spider jar failed: " + t);
+            jarErrors.put("global:" + cacheKey, classifyJarFailure(String.valueOf(t)));
             return false;
         }
     }
@@ -1516,6 +1529,89 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
         }
     }
 
+    private static String classifyJarFailure(String error) {
+        String e = error == null ? "" : error.toLowerCase(java.util.Locale.ROOT);
+        if (e.contains("invalid-spec")) return "invalid_spec";
+        if (e.contains("checksum") || e.contains("md5-mismatch") || e.contains("sha256-mismatch")) {
+            return "checksum";
+        }
+        if (e.contains("not-a-jar-zip")) return "not_jar";
+        if (e.contains("cache-dir")) return "cache_io";
+        if (e.contains("cancelled")) return "cancelled";
+        if (e.contains("classnotfound") || e.contains("noclassdeffound")) {
+            return "missing_dependency";
+        }
+        if (e.contains("dexclassloader") || e.contains("dex2oat") || e.contains("optimized")) {
+            return "dex_load";
+        }
+        return "io";
+    }
+
+    /** P10-F F2: query downloaded jar versions, cache hits and classified errors. */
+    public synchronized Map<String, Object> spiderJarStatus() {
+        java.util.List<Map<String, Object>> jars = new java.util.ArrayList<>();
+        if (jarManager != null) {
+            for (SpiderJarManager.Result r : jarManager.snapshot()) {
+                Map<String, Object> item = new java.util.LinkedHashMap<>();
+                item.put("url", r.url);
+                item.put("ok", r.ok);
+                item.put("md5", r.md5);
+                item.put("sha256", r.sha256);
+                item.put("bytes", r.bytes);
+                item.put("fromCache", r.fromCache);
+                item.put("error", r.error);
+                item.put("path", r.file == null ? "" : r.file.getAbsolutePath());
+                jars.add(item);
+            }
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("jars", jars);
+        out.put("errors", new java.util.LinkedHashMap<>(jarErrors));
+        out.put("globalSpec", spiderRaw);
+        out.put("sites", sites.size());
+        return out;
+    }
+
+    /**
+     * Force-download and re-verify every configured jar. Active loaders are
+     * intentionally untouched until the caller reapplies the config, so a
+     * failed refresh keeps the running spider version.
+     */
+    public synchronized Map<String, Object> refreshSpiderJars() {
+        if (jarManager == null) {
+            jarManager = new SpiderJarManager(cacheDir);
+        }
+        java.util.LinkedHashSet<String> specs = new java.util.LinkedHashSet<>();
+        if (spiderRaw != null && !spiderRaw.isEmpty()) specs.add(spiderRaw);
+        for (Site s : sites.values()) {
+            if (s.jar != null && !s.jar.trim().isEmpty()) specs.add(s.jar.trim());
+        }
+        for (String spec : specs) {
+            try {
+                SpiderJarManager.Result r = jarManager.ensure(spec, null, null, true);
+                if (r == null || !r.ok) {
+                    jarErrors.put("refresh:" + spec, classifyJarFailure(
+                            r == null ? "no-result" : r.error));
+                } else {
+                    jarErrors.remove("refresh:" + spec);
+                }
+            } catch (Throwable t) {
+                jarErrors.put("refresh:" + spec, classifyJarFailure(String.valueOf(t)));
+            }
+        }
+        Map<String, Object> out = spiderJarStatus();
+        out.put("refreshedSpecs", specs.size());
+        out.put("applied", false);
+        return out;
+    }
+
+    /** P10-F F2: delete cached jar files; next setConfig downloads them again. */
+    public synchronized int clearSpiderJarCache() {
+        int removed = jarManager == null ? 0 : jarManager.evictAll();
+        jarErrors.clear();
+        return removed;
+    }
+
     private synchronized DexClassLoader loadSiteLoader(Site site) throws Exception {
         if (site.jar == null || site.jar.trim().isEmpty()) {
             return null;
@@ -1530,8 +1626,11 @@ Log.w(TAG, "spider Init.init skipped: " + root + " @ " + firstFrame(root));
         }
         SpiderJarManager.Result result = jarManager.ensure(spec, null, null);
         if (!result.ok || result.file == null) {
-            throw new IOException("站点 jar 下载/校验失败：" + result.error);
+            String error = String.valueOf(result.error);
+            jarErrors.put("site:" + site.key, classifyJarFailure(error));
+            throw new IOException("站点 jar 下载/校验失败：" + error);
         }
+        jarErrors.remove("site:" + site.key);
         File dexOut = new File(cacheDir, "dex-site");
         //noinspection ResultOfMethodCallIgnored
         dexOut.mkdirs();

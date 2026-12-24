@@ -170,6 +170,26 @@ class CatVodApi {
         '';
   }
 
+  /// P10-F F2: downloaded jar versions, cache hits and classified errors.
+  Future<Map<String, Object?>> spiderJarStatus() async {
+    return await _channel.invokeMapMethod<String, Object?>('spiderJarStatus') ??
+        const <String, Object?>{};
+  }
+
+  /// P10-F F2: force re-download/verify all configured jars. Active loaders
+  /// are switched only after the caller reapplies the config.
+  Future<Map<String, Object?>> refreshSpiderJars() async {
+    return await _channel.invokeMapMethod<String, Object?>('spiderJarRefresh') ??
+        const <String, Object?>{};
+  }
+
+  /// P10-F F2: delete the jar cache; next config apply downloads again.
+  Future<int> clearSpiderJarCache() async {
+    final Map<String, Object?>? raw = await _channel
+        .invokeMapMethod<String, Object?>('spiderJarClear');
+    return (raw?['removed'] as num?)?.toInt() ?? 0;
+  }
+
   /// 释放内核（退出/切换订阅时调用）。
   Future<void> dispose() async {
     await _channel.invokeMethod<void>('dispose');

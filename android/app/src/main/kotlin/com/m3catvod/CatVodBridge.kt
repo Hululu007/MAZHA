@@ -124,6 +124,13 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 )
             }
 
+            // P10-F F2: spider jar version/cache/error status and lifecycle.
+            "spiderJarStatus" -> result.success(engine.spiderJarStatus())
+            "spiderJarRefresh" -> runAsync(result) { engine.refreshSpiderJars() }
+            "spiderJarClear" -> runAsync(result) {
+                mapOf("removed" to engine.clearSpiderJarCache())
+            }
+
             "sniff" -> {
                 val pageUrl = requireArg(call, "url")
                 val timeoutMs = call.argument<Any>("timeoutMs")?.toString()?.toLongOrNull()
