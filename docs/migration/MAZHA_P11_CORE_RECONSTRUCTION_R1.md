@@ -142,7 +142,7 @@
   - `a3cd716b1d5ccce3db12c64eb6d162b4b7b379ce` — `feat(p11): unify config, transport, playback and cloud providers`（41 文件，代码/测试）。
   - 报告与证据：`docs(p11): add reconstruction report and device evidence`（本文件、FongMi 报告与 `docs/evidence/p11/`；SHA 见 `git log -1` 与最终交付回复）。
   - 最终覆盖率判定补齐：`docs(p11): record final coverage verdict`（本报告 §1/§7；SHA 见 `git log -1`）。
-- 推送后三方核对：2026-12-24 推送 `origin/main` 后核对 `git rev-parse HEAD`、`git rev-parse origin/main`、`git ls-remote origin refs/heads/main` 三值一致；最终交付 HEAD 为本次 P11 文档/证据提交（自身 SHA 见最终交付回复与 `git log -1`）。
+- 推送后三方核对：2026-12-24 推送 `origin/main` 后核对 `git rev-parse HEAD`、`git rev-parse origin/main`、`git ls-remote origin refs/heads/main` 三值一致；最终交付 HEAD 为包含本报告最终判定补充提交的最新 `main`，具体 SHA 见最终交付回复与 `git log -1`（本段不嵌入会随提交变化的 SHA）。
 
 ## 7. 覆盖率与最终判定
 
