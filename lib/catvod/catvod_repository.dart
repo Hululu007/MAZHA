@@ -17,7 +17,6 @@ import 'package:m3_catvod/catvod/catvod_api.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/catvod/quark_pan.dart';
 import 'package:m3_catvod/catvod/quark_tv_api.dart';
-import 'package:m3_catvod/catvod/quark_web_api.dart';
 import 'package:m3_catvod/catvod/maccms.dart';
 import 'package:m3_catvod/catvod/kernel_route.dart';
 import 'package:m3_catvod/catvod/live/epg_parser.dart';
@@ -27,6 +26,7 @@ import 'package:m3_catvod/catvod/js/js_script_cache.dart';
 import 'package:m3_catvod/catvod/js/js_site_client.dart';
 import 'package:m3_catvod/catvod/js/js_spider_engine.dart';
 import 'package:m3_catvod/catvod/media_plan.dart';
+import 'package:m3_catvod/catvod/playback_resolver.dart';
 import 'package:m3_catvod/catvod/pan_provider.dart';
 import 'package:m3_catvod/catvod/cloud_drive_playback.dart';
 import 'package:m3_catvod/catvod/cloud_drive_provider.dart';
@@ -50,11 +50,25 @@ class ParsedConfig {
     required this.config,
     required this.sourceUrl,
     required this.elapsedMs,
+    this.fromCache = false,
+    this.stale = false,
+    this.error = '',
+    this.version = '',
   });
 
   final TvBoxConfig config;
   final String sourceUrl;
   final int elapsedMs;
+
+  /// P11: configuration trust metadata from [ConfigLoadResult]. These are
+  /// carried through parsing so a stale cache fallback is never mistaken for a
+  /// freshly verified subscription.
+  final bool fromCache;
+  final bool stale;
+  final String error;
+  final String version;
+
+  bool get hasTrustWarning => stale || error.isNotEmpty;
 
   int get siteCount => config.sites.length;
 }
@@ -78,8 +92,12 @@ class CatVodRepository {
     LiveSourceManager? liveSourceManager,
     SpiderExtResolver? extResolver,
     TvBoxPersistentCache? persistentCache,
+    TvBoxConfigRepository? configRepository,
+    CloudDriveProviderRegistry? cloudDriveRegistry,
+    CloudDrivePlaybackRegistry? cloudPlaybackRegistry,
     bool? preferNativeJs,
   }) : _preferNativeJs = preferNativeJs ?? Platform.isAndroid,
+       _injectedDio = dio != null,
        _persistentCache = persistentCache ?? TvBoxPersistentCache(),
        _dio =
            dio ??
@@ -99,6 +117,14 @@ class CatVodRepository {
            parseEngine ?? ParseEngine(api: api ?? CatVodApi.instance),
        _providedLiveManager = liveSourceManager {
     _routeStore = routeStore;
+    _configRepository = configRepository;
+    _cloudDrives = cloudDriveRegistry ?? cloudDriveProviders;
+    _cloudPlayback =
+        cloudPlaybackRegistry ??
+        (cloudDriveRegistry == null
+            ? cloudDrivePlaybackRegistry
+            : CloudDrivePlaybackRegistry(providers: _cloudDrives));
+    _playbackResolver = PlaybackResolver(parseEngine: _parseEngine, api: _api);
     _extResolver =
         extResolver ?? SpiderExtResolver(persistentCache: _persistentCache);
     _liveManager =
@@ -114,10 +140,14 @@ class CatVodRepository {
       '(KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 
   final Dio _dio;
+  final bool _injectedDio;
   final bool _preferNativeJs;
   final CatVodApi _api;
   final TvBoxHttpSiteRuntime _httpRuntime;
   final ParseEngine _parseEngine;
+  late final PlaybackResolver _playbackResolver;
+  late final CloudDriveProviderRegistry _cloudDrives;
+  late final CloudDrivePlaybackRegistry _cloudPlayback;
   final TvBoxPersistentCache _persistentCache;
   late final SpiderExtResolver _extResolver;
   final SiteRegistry _siteRegistry = SiteRegistry();
@@ -192,7 +222,16 @@ class CatVodRepository {
   CatVodApi get api => _api;
 
   /// 解析用户输入，返回配置与耗时（毫秒）。
-  Future<ParsedConfig> parse(String input) async {
+  ///
+  /// [force]/[expectedSha256]/[verifyDependencies] are forwarded to the
+  /// versioned config repository; callers that cannot tolerate a stale cache
+  /// can force a refresh or pin the raw body digest.
+  Future<ParsedConfig> parse(
+    String input, {
+    bool force = false,
+    String? expectedSha256,
+    bool verifyDependencies = false,
+  }) async {
     sourceLog(
       'SOURCE_03_B subscription.read len=${input.length} '
       'kind=${input.startsWith('http') ? 'url' : 'inline'}',
@@ -215,14 +254,25 @@ class CatVodRepository {
     // P10-E7：单份配置地址先走带版本缓存/条件请求/依赖解析的仓库。
     // 索引页、HTML 发现页或依赖列表仍交给下面的订阅发现层处理。
     try {
-      final ConfigLoadResult cached = await (await _configRepo()).load(text);
+      final ConfigLoadResult cached = await (await _configRepo()).load(
+        text,
+        force: force,
+        expectedSha256: expectedSha256,
+        verifyDependencies: verifyDependencies,
+      );
       if (cached.snapshot.config.isValid) {
         sourceLog(
           'SOURCE_03_C config.cache version=${cached.snapshot.version.substring(0, cached.snapshot.version.length > 12 ? 12 : cached.snapshot.version.length)} '
           'fromCache=${cached.fromCache} stale=${cached.stale} '
+          'hasError=${cached.error.isNotEmpty} '
           'dependencies=${cached.snapshot.dependencies.length}',
         );
-        return _finish(cached.snapshot.config, text, watch);
+        if (cached.stale && cached.error.isNotEmpty) {
+          sourceLog(
+            'SOURCE_03_C config.staleFallback errorType=${cached.error.runtimeType}',
+          );
+        }
+        return _finish(cached.snapshot.config, text, watch, load: cached);
       }
     } on Object catch (error) {
       sourceLog('SOURCE_03_C config.cache fallback=$error');
@@ -288,7 +338,12 @@ class CatVodRepository {
     );
   }
 
-  ParsedConfig _finish(TvBoxConfig config, String sourceUrl, Stopwatch watch) {
+  ParsedConfig _finish(
+    TvBoxConfig config,
+    String sourceUrl,
+    Stopwatch watch, {
+    ConfigLoadResult? load,
+  }) {
     watch.stop();
     if (!config.isValid) {
       throw const FormatException('配置里没有 sites（不是 TVBox 订阅）');
@@ -301,6 +356,10 @@ class CatVodRepository {
       config: config,
       sourceUrl: sourceUrl,
       elapsedMs: watch.elapsedMilliseconds,
+      fromCache: load?.fromCache ?? false,
+      stale: load?.stale ?? false,
+      error: load?.error ?? '',
+      version: load?.snapshot.version ?? '',
     );
   }
 
@@ -336,6 +395,10 @@ class CatVodRepository {
       sourceLog('SOURCE_03_B config.apply failed=$error restored=true');
       rethrow;
     }
+    // P11: Dart-side JS site clients are config-scoped. Drop the old epoch
+    // only after the new kernel config commits, so a failed apply keeps the
+    // previous working JS clients alive.
+    _disposeJsClients();
     if (_routeMode != RouteMode.off) {
       // 路由是影子能力：不阻塞订阅解析，失败只打日志；
       // 但业务入口会等这一次算完（_applying），避免首个观测落成 missing。
@@ -362,9 +425,27 @@ class CatVodRepository {
   /// and leaves the site visible instead of dropping the whole config.
   Future<TvBoxConfig> _resolveSiteExts(TvBoxConfig config) async {
     if (config.sites.isEmpty) return config;
-    final List<TvBoxSite> resolved = await Future.wait(
-      config.sites.map(_resolveSiteExt),
+    // P11: ext resolution touches the network once per site. Keep it bounded so
+    // a 49-site subscription cannot fire 49 simultaneous fetches, and preserve
+    // input order for deterministic site keys.
+    final List<TvBoxSite> resolved = List<TvBoxSite>.filled(
+      config.sites.length,
+      config.sites.first,
     );
+    int next = 0;
+    Future<void> worker() async {
+      while (true) {
+        final int index = next++;
+        if (index >= config.sites.length) return;
+        resolved[index] = await _resolveSiteExt(config.sites[index]);
+      }
+    }
+
+    const int maxWorkers = 4;
+    final int workers = config.sites.length < maxWorkers
+        ? config.sites.length
+        : maxWorkers;
+    await Future.wait(List<Future<void>>.generate(workers, (_) => worker()));
     return config.withSites(resolved);
   }
 
@@ -380,7 +461,9 @@ class CatVodRepository {
         RegExp(r'^[A-Za-z0-9+/=_-]{8,}$').hasMatch(ext);
     if (!external) return site;
     try {
-      final ResolvedSpiderExt value = await _extResolver.resolve(site);
+      final ResolvedSpiderExt value = await _extResolver
+          .resolve(site)
+          .timeout(const Duration(seconds: 30));
       if (value.text.isNotEmpty && value.text != ext) {
         sourceLog(
           'SOURCE_03_B ext.resolved site=${site.key} '
@@ -545,7 +628,12 @@ class CatVodRepository {
   /// 触发点只有三种真实事件：换站（旧站会话结束）、App 退到后台/销毁、显式关停。
   /// 页面返回不算会话关闭（页面退出 ≠ 会话关闭），所以 PlayerView 不做这个动作。
   Future<void> closeSession(String reason) async {
+    // JS clients are owned by this session regardless of the route-observation
+    // mode. Release them before either early return, otherwise route=off or a
+    // second close leaks the QuickJS/JS client epoch.
+    _disposeJsClients();
     if (_routeMode == RouteMode.off) {
+      _sessionOpen = false;
       return;
     }
     if (!_sessionOpen) {
@@ -572,8 +660,6 @@ class CatVodRepository {
   Future<void> _doClose(String reason) async {
     // 先置位再 await：任何后续请求都必须先重开会话，不能「关了还当开着」。
     _sessionOpen = false;
-    // JS 站源的 QuickJS 引擎跟着会话一起收，避免关会话后还留着运行时。
-    _disposeJsClients();
     final String? key = _activeSiteKey;
     try {
       if (key != null && key.isNotEmpty) {
@@ -616,6 +702,7 @@ class CatVodRepository {
       'SOURCE_03_C live.list name=${live.name} url=${live.url} format=${loaded.format} '
       'bytes=${loaded.bytes} groups=${playlist.groups.length} '
       'channels=${playlist.channelCount} epg=${loaded.epg.isEmpty ? 0 : 1} '
+      'fromCache=${loaded.fromCache} hasError=${loaded.error.isNotEmpty} '
       'head=${loaded.preview}',
     );
     return LiveLoad(
@@ -624,6 +711,8 @@ class CatVodRepository {
       format: loaded.format,
       preview: loaded.preview,
       epg: loaded.epg,
+      fromCache: loaded.fromCache,
+      error: loaded.error.isEmpty ? null : loaded.error,
     );
   }
 
@@ -760,25 +849,43 @@ class CatVodRepository {
   /// 直播清单必须走 `decodeLiveText`，否则 M3U 里的 `//host` 会被当注释吃掉。
   Future<List<int>> _getBytes(String url) async {
     Future<List<int>> once() async {
-      final response = await _dio.get<List<int>>(
-        url,
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: const {
-            // 饭太硬这类站会看 UA：浏览器 UA 会被 301 到导航页，
-            // 播放器 UA 才拿到真正的配置（配置还常被塞进图片末尾）。
-            'User-Agent': 'okhttp/3.15',
-            'Accept': '*/*',
-          },
-        ),
+      if (_injectedDio) {
+        final response = await _dio.get<List<int>>(
+          url,
+          options: Options(
+            responseType: ResponseType.bytes,
+            headers: const {
+              // 饭太硬这类站会看 UA：浏览器 UA 会被 301 到导航页，
+              // 播放器 UA 才拿到真正的配置（配置还常被塞进图片末尾）。
+              'User-Agent': 'okhttp/3.15',
+              'Accept': '*/*',
+            },
+          ),
+        );
+        return response.data ?? const <int>[];
+      }
+      // P11 P2: 生产路径统一走受 guard 保护的传输；Dio 只在测试显式注入时
+      // 继续作为兼容替身，避免订阅发现/直播清单绕过 SSRF 与可信代理策略。
+      final HttpResponseData response = await _httpRuntime.client.get(
+        Uri.parse(url),
+        siteKey: 'subscription',
+        headers: const {'User-Agent': 'okhttp/3.15', 'Accept': '*/*'},
+        timeout: const Duration(seconds: 15),
+        maxBytes: 16 * 1024 * 1024,
       );
-      return response.data ?? const <int>[];
+      return response.bytes;
     }
 
     try {
       return await once();
     } on DioException {
       // 移动网络下 TLS 握手/首包偶尔超时，给一次重试的机会，避免误判「源挂了」
+      return await once();
+    } on TimeoutException {
+      return await once();
+    } on SocketException {
+      return await once();
+    } on HttpException {
       return await once();
     }
   }
@@ -1179,70 +1286,34 @@ class CatVodRepository {
     final String firstUrl = groups.first.episodes.isEmpty
         ? ''
         : groups.first.episodes.first.url;
-    final RegExp shareRe = RegExp(r'pan\.quark\.cn/s/([A-Za-z0-9_\-]+)');
-    final RegExpMatch? hit = shareRe.firstMatch(firstUrl);
-    if (hit == null) {
+    final PanDetection detection = detectPanProvider(id: firstUrl);
+    if (detection.evidence != PanEvidence.shareUrl) {
       return vod;
     }
-    final String pwdId = hit.group(1)!;
-    final String passcode =
-        RegExp(r'[?&]pwd=([A-Za-z0-9]+)').firstMatch(firstUrl)?.group(1) ?? '';
+    final CloudDriveProvider? provider = _cloudDrives[detection.providerId];
+    if (provider == null) {
+      return vod;
+    }
     try {
-      // 列目录不需要登录，但与播放共用同一个网页桥，省一套会话。
-      if (QuarkWebApi.instance.ready) {
-        final String stoken = await QuarkWebApi.instance.shareToken(
-          pwdId,
-          passcode,
-        );
-        final List<({String fid, String name, int size})> files =
-            await QuarkWebApi.instance.listShare(pwdId, stoken);
-        if (files.isNotEmpty) {
-          debugPrint(
-            'QUARK share $pwdId files=${files.length} first=${files.first.name}',
-          );
-          sourceLog(
-            'SOURCE_03_B pan.share.extract src=web pwdId.len=${pwdId.length} '
-            'passcode.len=${passcode.length} files=${files.length} '
-            'first.name=${files.first.name}',
-          );
-          final List<Episode> eps = <Episode>[
-            for (final ({String fid, String name, int size}) f in files)
-              Episode(
-                name: '[${_sizeText(f.size)}] ${f.name}',
-                url: 'quark://$pwdId/${f.fid}',
-              ),
-          ];
-          return vod.withEpisodes(<EpisodeGroup>[
-            for (final EpisodeGroup g in groups)
-              EpisodeGroup(
-                flag: g.flag,
-                label: g.label,
-                sourceName: g.sourceName,
-                lineName: g.lineName,
-                slot: g.slot,
-                mode: g.mode,
-                quality: g.quality,
-                episodes: eps,
-              ),
-          ]);
-        }
-      }
-      final QuarkPan pan = QuarkPan()..cookie = QuarkCredential.cookie;
-      final String stoken = await pan.shareToken(pwdId, passcode);
-      final List<QuarkFile> files = await pan.listShareDeep(pwdId, stoken);
+      final CloudDriveShare share = await provider.resolveShare(firstUrl);
+      final List<CloudDriveFile> files = await _listPanFilesDeep(
+        provider,
+        share,
+      );
       if (files.isEmpty) {
         return vod;
       }
-      debugPrint(
-        'QUARK share $pwdId files=${files.length} first=${files.first.name}',
-      );
       final List<Episode> eps = <Episode>[
-        for (final QuarkFile f in files)
+        for (final CloudDriveFile f in files)
           Episode(
-            name: '[${f.sizeText}] ${f.name}',
-            url: 'quark://$pwdId/${f.fid}',
+            name: '[${_sizeText(f.size)}] ${f.name}',
+            url: _episodeUrlForPanFile(provider.providerId, share, f),
           ),
       ];
+      sourceLog(
+        'SOURCE_03_B pan.share.expand provider=${provider.providerId} '
+        'files=${files.length}',
+      );
       return vod.withEpisodes(<EpisodeGroup>[
         for (final EpisodeGroup g in groups)
           EpisodeGroup(
@@ -1256,10 +1327,67 @@ class CatVodRepository {
             episodes: eps,
           ),
       ]);
-    } catch (e) {
-      debugPrint('QUARK share expand failed: $e');
+    } on CloudDriveException catch (error) {
+      sourceLog(
+        'SOURCE_03_B pan.share.expand_failed '
+        'provider=${provider.providerId} code=${error.code}',
+      );
+      return vod;
+    } on Object catch (error) {
+      sourceLog(
+        'SOURCE_03_B pan.share.expand_failed '
+        'provider=${provider.providerId} err=${error.runtimeType}',
+      );
       return vod;
     }
+  }
+
+  String _episodeUrlForPanFile(
+    String providerId,
+    CloudDriveShare share,
+    CloudDriveFile file,
+  ) {
+    if (providerId == 'quark') {
+      return 'quark://${share.shareId}/${file.id}';
+    }
+    return _cloudPlayback.register(
+      providerId: providerId,
+      share: share,
+      file: file,
+    );
+  }
+
+  Future<List<CloudDriveFile>> _listPanFilesDeep(
+    CloudDriveProvider provider,
+    CloudDriveShare share, {
+    int maxDepth = 3,
+    int maxFiles = 200,
+  }) async {
+    final List<CloudDriveFile> out = <CloudDriveFile>[];
+    final Set<String> visited = <String>{'root'};
+    Future<void> walk(String parentId, int depth) async {
+      if (depth > maxDepth || out.length >= maxFiles) return;
+      for (int page = 1; page <= 5; page++) {
+        final List<CloudDriveFile> batch = await provider.listFiles(
+          share,
+          parentId: parentId,
+          page: page,
+          pageSize: 100,
+        );
+        for (final CloudDriveFile f in batch) {
+          if (out.length >= maxFiles) return;
+          if (f.isDir) {
+            if (visited.add(f.id)) await walk(f.id, depth + 1);
+          } else {
+            out.add(f);
+          }
+        }
+        if (batch.length < 100) break;
+      }
+    }
+
+    await walk('root', 0);
+    return out;
   }
 
   Future<List<Vod>> search({
@@ -1336,10 +1464,10 @@ class CatVodRepository {
         id,
         effectiveVipFlags,
       );
-      return _finalizeJsPlayback(
+      return _resolvePlaybackContent(
         content,
-        siteKey: jsSite.key,
         flag: flag,
+        siteKey: jsSite.key,
         forceProxy: forceProxy,
       );
     }
@@ -1370,22 +1498,46 @@ class CatVodRepository {
       );
     }
     if (pan.provider == PanProvider.quark) {
-      // 站源给的就是 quark:// 时保持原有链路；分享链接形态另说（需要 stoken）。
-      if (id.startsWith('quark://')) return _playQuark(id);
+      // 站源给的就是 quark:// 时保持原有扫码授权 + TV 转存链路；完整分享
+      // URL 走统一 Share Resolver，内部的目录结果仍映射回 quark:// 选集。
+      if (id.startsWith('quark://')) {
+        final PlayerContent content = await _playQuark(id);
+        return _finalizePlayback(
+          content,
+          content.url,
+          refresh: MediaRefreshSource.panAuthorization,
+          forceProxy: forceProxy,
+        );
+      }
+      if (pan.evidence == PanEvidence.shareUrl) {
+        return _playPanShare(id, flag: flag, forceProxy: forceProxy);
+      }
       throw const SourcePlayException(
-        '夸克分享链接需要先解析成播放地址，MAZHA 这一版还没有接这条链路。'
-        '可在「我的 → 网盘账号」用扫码登录后走站点自带的转存线路。',
+        '这条夸克线路缺少可识别的分享或文件信息，暂时无法解析播放地址。',
+        code: 'pan_scheme_unsupported',
+        stage: 'resolve',
       );
     }
     if (pan.provider == PanProvider.quarkTv) {
-      return _playQuarkOwn(id.substring('quarkown://'.length));
+      final PlayerContent content = await _playQuarkOwn(
+        id.substring('quarkown://'.length),
+      );
+      return _finalizePlayback(
+        content,
+        content.url,
+        refresh: MediaRefreshSource.panAuthorization,
+        forceProxy: forceProxy,
+      );
     }
     if (pan.known) {
-      // 百度（嘟嘟）/ UC（优汐）/ 阿里：识别得出来，但没有解析器。
-      // 明确拒绝，绝不借用夸克的 token/stoken/转存接口。
+      if (pan.evidence == PanEvidence.shareUrl &&
+          _cloudDrives[pan.providerId] != null) {
+        return _playPanShare(id, flag: flag, forceProxy: forceProxy);
+      }
       throw SourcePlayException(
-        '这条线路属于${pan.providerLabel}，MAZHA 目前只接入了夸克网盘；'
-        '${pan.providerLabel}的解析器还没实现，不会借用夸克接口硬播。',
+        '这条线路属于${pan.providerLabel}，但当前地址缺少可直接解析的分享信息。',
+        code: 'pan_scheme_unsupported',
+        stage: 'resolve',
       );
     }
     if (!_sites.containsKey(siteKey) &&
@@ -1424,9 +1576,11 @@ class CatVodRepository {
     );
   });
 
-  /// Shared playback hand-off for HTTP/kernel sites. Addresses returned by a
-  /// parser or sniffer go through the same ProxyDecision/SSRF path as direct
-  /// media URLs; a parser failure never downgrades to an unvalidated fetch.
+  /// Shared playback hand-off for HTTP/JS/kernel sites.
+  ///
+  /// P11 P3: address resolution is delegated to [PlaybackResolver], which owns
+  /// TVBox `parse` semantics and preserves parser/header/error information.
+  /// ProxyDecision/SSRF and Media3 transport remain in `_finalizePlayback`.
   Future<PlayerContent> _resolvePlaybackContent(
     PlayerContent content, {
     required String flag,
@@ -1437,16 +1591,19 @@ class CatVodRepository {
     if (url.startsWith('clouddrive://')) {
       return _playCloudDrive(url, forceProxy: forceProxy);
     }
+    final PanDetection pan = detectPanProvider(id: url, lineName: flag);
+    if (pan.evidence == PanEvidence.shareUrl &&
+        _cloudDrives[pan.providerId] != null) {
+      return _playPanShare(url, flag: flag, forceProxy: forceProxy);
+    }
     sourceLog(
       'SOURCE_03_B media.resolve site=$siteKey flag=$flag parse=${content.parse} '
       'hdr=${content.header.length} url.host=${Uri.tryParse(url)?.host ?? '-'} '
       'url.len=${url.length}',
     );
-    sourceLog(
-      'SOURCE_03_B header.extract n=${content.header.length} '
-      'keys=${content.header.keys.join('|')}',
-    );
-    if (content.parse == 0 || url.isEmpty || _looksLikeMedia(url)) {
+    if (url.trim().isEmpty) {
+      // Preserve the kernel-source contract: an empty result is handed to the
+      // playback sink, which reports the real "no playable URL" failure.
       return _finalizePlayback(
         content,
         url,
@@ -1454,46 +1611,102 @@ class CatVodRepository {
         forceProxy: forceProxy,
       );
     }
-    String? media;
     try {
-      final ParsedMedia? parsed = await _parseEngine.parse(
-        parsers: _parsers,
+      final PlaybackResolution resolution = await _playbackResolver.resolve(
+        content: content,
         flag: flag,
-        url: url,
-        header: content.header,
+        parsers: _parsers,
       );
-      if (parsed != null) {
-        media = parsed.url;
-        sourceLog(
-          'SOURCE_03_B media.parse ok parser=${parsed.parser.name} '
-          'media.host=${Uri.tryParse(media)?.host ?? '-'}',
+      sourceLog(
+        'SOURCE_03_B media.resolved ${resolution.summary()} site=$siteKey',
+      );
+      final PlayerContent resolved = content
+          .withResolvedUrl(resolution.url)
+          .withHeaders(resolution.headers);
+      return await _finalizePlayback(
+        resolved,
+        resolution.url,
+        refresh: MediaRefreshSource.siteSource,
+        forceProxy: forceProxy,
+      );
+    } on PlaybackResolutionException catch (error) {
+      sourceLog(
+        'SOURCE_03_B media.resolve failed code=${error.code} '
+        'retryable=${error.retryable} cause=${error.cause?.runtimeType ?? '-'}',
+      );
+      throw SourcePlayException(
+        '${error.message}（${Uri.tryParse(url)?.host ?? '未知站点'}）',
+        code: error.code,
+        stage: 'resolve',
+        cause: error.cause ?? error,
+      );
+    }
+  }
+
+  /// P11: one entry for any provider-owned share URL. Detail pages expand the
+  /// share into episodes; this path also covers a Spider that returns a share
+  /// URL directly from `player()`. Quark keeps its QR/TV transfer hand-off,
+  /// while Baidu/UC use the unified provider and opaque playback handle.
+  Future<PlayerContent> _playPanShare(
+    String id, {
+    String flag = '',
+    bool forceProxy = false,
+  }) async {
+    final PanDetection pan = detectPanProvider(id: id, lineName: flag);
+    final CloudDriveProvider? provider = _cloudDrives[pan.providerId];
+    if (pan.evidence != PanEvidence.shareUrl || provider == null) {
+      throw const SourcePlayException(
+        '无法识别该网盘分享地址',
+        code: 'pan_unsupported',
+        stage: 'resolve',
+      );
+    }
+    try {
+      final CloudDriveShare share = await provider.resolveShare(id);
+      final List<CloudDriveFile> files = await _listPanFilesDeep(
+        provider,
+        share,
+      );
+      if (files.isEmpty) {
+        throw const SourcePlayException(
+          '分享里没有可播放的文件',
+          code: 'pan_empty',
+          stage: 'resolve',
         );
       }
-    } on ParseFailure catch (error) {
-      sourceLog('SOURCE_03_B media.parse failed kind=${error.kind.name}');
-    } on Object catch (error) {
-      sourceLog('SOURCE_03_B media.parse failed err=${error.runtimeType}');
-    }
-    // parse=1 且解析器没有给出结果时，保留原有 WebView 嗅探兜底。
-    if (media == null || media.isEmpty) {
-      media = await _api.sniff(url, timeoutMs: 15000);
+      final CloudDriveFile file = files.firstWhere(
+        (CloudDriveFile f) => f.isVideo,
+        orElse: () => files.first,
+      );
+      if (provider.providerId == 'quark') {
+        final PlayerContent content = await _playQuark(
+          'quark://${share.shareId}/${file.id}',
+        );
+        return await _finalizePlayback(
+          content,
+          content.url,
+          refresh: MediaRefreshSource.panAuthorization,
+          forceProxy: forceProxy,
+        );
+      }
+      final String handle = _cloudPlayback.register(
+        providerId: provider.providerId,
+        share: share,
+        file: file,
+      );
+      return await _playCloudDrive(handle, forceProxy: forceProxy);
+    } on CloudDriveException catch (error) {
       sourceLog(
-        'SOURCE_03_B media.sniff ${media == null || media.isEmpty ? 'fail' : 'ok'} '
-        'page.host=${Uri.tryParse(url)?.host ?? '-'} '
-        'media.host=${media == null || media.isEmpty ? '-' : (Uri.tryParse(media)?.host ?? '-')}',
+        'SOURCE_03_C pan.share.play_failed '
+        'provider=${provider.providerId} code=${error.code}',
       );
-    }
-    if (media == null || media.isEmpty) {
       throw SourcePlayException(
-        '这条线路需要解析，但自动解析没有取到播放地址（${Uri.tryParse(url)?.host ?? '未知站点'}），先换一条线路试试。',
+        '网盘播放失败：${error.message}',
+        code: error.code,
+        stage: 'resolve',
+        cause: error,
       );
     }
-    return _finalizePlayback(
-      content.withResolvedUrl(media),
-      media,
-      refresh: MediaRefreshSource.siteSource,
-      forceProxy: forceProxy,
-    );
   }
 
   /// P10-F F3/F4: resolve a cloud-drive playback handle through the unified
@@ -1505,8 +1718,9 @@ class CatVodRepository {
     bool forceProxy = false,
   }) async {
     try {
-      final CloudDriveDownload download = await cloudDrivePlaybackRegistry
-          .resolveDownload(id);
+      final CloudDriveDownload download = await _cloudPlayback.resolveDownload(
+        id,
+      );
       sourceLog(
         'SOURCE_03_C clouddrive.play provider=${download.providerId} '
         'hdr=${download.headers.length} url.host=${Uri.tryParse(download.url)?.host ?? '-'} '
@@ -1527,7 +1741,12 @@ class CatVodRepository {
       sourceLog(
         'SOURCE_03_C clouddrive.failed provider=${error.providerId} code=${error.code}',
       );
-      throw SourcePlayException('网盘播放失败：${error.message}');
+      throw SourcePlayException(
+        '网盘播放失败：${error.message}',
+        code: error.code,
+        stage: 'resolve',
+        cause: error,
+      );
     }
   }
 
@@ -1846,24 +2065,47 @@ class CatVodRepository {
       return const _MediaProbe();
     }
     try {
-      final response = await _dio.get<ResponseBody>(
-        uri.toString(),
-        options: Options(
-          responseType: ResponseType.stream,
+      int status;
+      String type;
+      String rangeHeader;
+      int? length;
+      if (_injectedDio) {
+        final response = await _dio.get<ResponseBody>(
+          uri.toString(),
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: const {'Range': 'bytes=0-1'},
+            followRedirects: true,
+            validateStatus: (_) => true,
+            sendTimeout: const Duration(seconds: 6),
+            receiveTimeout: const Duration(seconds: 6),
+          ),
+        );
+        status = response.statusCode ?? 0;
+        type = (response.headers.value(Headers.contentTypeHeader) ?? '')
+            .toLowerCase();
+        rangeHeader = response.headers.value('content-range') ?? '';
+        length =
+            _lengthFromRange(rangeHeader) ??
+            _toInt(response.headers.value(Headers.contentLengthHeader));
+        unawaited(response.data?.stream.drain<void>().catchError((_) {}));
+      } else {
+        // P11 P2: 媒体探测同样走受保护传输，逐跳校验重定向，不绕过代理安全层。
+        final HttpResponseData response = await _httpRuntime.client.request(
+          uri,
+          siteKey: 'media-probe',
+          method: 'GET',
           headers: const {'Range': 'bytes=0-1'},
-          followRedirects: true,
-          validateStatus: (_) => true,
-          sendTimeout: const Duration(seconds: 6),
-          receiveTimeout: const Duration(seconds: 6),
-        ),
-      );
-      final status = response.statusCode ?? 0;
-      final type = (response.headers.value(Headers.contentTypeHeader) ?? '')
-          .toLowerCase();
-      final String rangeHeader = response.headers.value('content-range') ?? '';
-      final int? length =
-          _lengthFromRange(rangeHeader) ??
-          _toInt(response.headers.value(Headers.contentLengthHeader));
+          timeout: const Duration(seconds: 6),
+          maxBytes: 1024 * 1024,
+        );
+        status = response.statusCode;
+        type = (response.headers.value('content-type') ?? '').toLowerCase();
+        rangeHeader = response.headers.value('content-range') ?? '';
+        length =
+            _lengthFromRange(rangeHeader) ??
+            _toInt(response.headers.value('content-length'));
+      }
       // 206 = 服务端按区间返回；200 = 忽略了 Range（整段返回）。
       final bool? supportsRange = status == 206
           ? true
@@ -1873,7 +2115,6 @@ class CatVodRepository {
         'range=${supportsRange == null ? 'unknown' : (supportsRange ? '206' : '200')} '
         'len=${length ?? -1}',
       );
-      unawaited(response.data?.stream.drain<void>().catchError((_) {}));
       if (status >= 400) {
         debugPrint('PLAY probe BLOCKED ${uri.host}: 源站返回 HTTP $status');
       } else if (type.startsWith('text/html')) {
@@ -2094,58 +2335,6 @@ class CatVodRepository {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-  bool _looksLikeMedia(String url) {
-    final lower = url.toLowerCase();
-    return lower.contains('.m3u8') ||
-        lower.contains('.mpd') ||
-        lower.contains('.mp4') ||
-        lower.contains('.flv') ||
-        lower.contains('.m4s');
-  }
-
-  /// P10-D：JS 站源同样经过统一的播放解析、代理决策与安全检查。
-  ///
-  /// 过去 JS 站直接返回 `PlayerContent`，导致 HLS/DASH/带 Header 的地址
-  /// 绕过本地代理、SSRF 校验和统一诊断。现在与原生内核共享 `_finalizePlayback`。
-  Future<PlayerContent> _finalizeJsPlayback(
-    PlayerContent content, {
-    required String siteKey,
-    required String flag,
-    required bool forceProxy,
-  }) async {
-    final String url = content.url.isNotEmpty ? content.url : content.playUrl;
-    sourceLog(
-      'SOURCE_03_B media.resolve site=$siteKey flag=$flag parse=${content.parse} '
-      'hdr=${content.header.length} source=js '
-      'url.host=${Uri.tryParse(url)?.host ?? '-'} url.len=${url.length}',
-    );
-    if (content.parse == 0 || url.isEmpty || _looksLikeMedia(url)) {
-      return _finalizePlayback(
-        content,
-        url,
-        refresh: MediaRefreshSource.siteSource,
-        forceProxy: forceProxy,
-      );
-    }
-    final String? media = await _api.sniff(url, timeoutMs: 15000);
-    sourceLog(
-      'SOURCE_03_B media.sniff ${media == null || media.isEmpty ? 'fail' : 'ok'} '
-      'page.host=${Uri.tryParse(url)?.host ?? '-'} '
-      'media.host=${media == null || media.isEmpty ? '-' : (Uri.tryParse(media)?.host ?? '-')}',
-    );
-    if (media == null || media.isEmpty) {
-      throw SourcePlayException(
-        '这条线路需要解析，但自动解析没有取到播放地址（${Uri.tryParse(url)?.host ?? '未知站点'}），先换一条线路试试。',
-      );
-    }
-    return _finalizePlayback(
-      content.withResolvedUrl(media),
-      media,
-      refresh: MediaRefreshSource.siteSource,
-      forceProxy: forceProxy,
-    );
-  }
-
   // ── JS 站源（进程内 QuickJS）────────────────────────────────────
   final Map<String, JsSiteClient> _jsClients = <String, JsSiteClient>{};
   JsScriptCache? _jsScriptCache;
@@ -2347,9 +2536,23 @@ class CatVodRepository {
 ///
 /// 带上人话原因，播放页直接显示，不再只给一个黑屏或「播放失败」。
 class SourcePlayException implements Exception {
-  const SourcePlayException(this.message);
+  const SourcePlayException(
+    this.message, {
+    this.code = 'playback_failed',
+    this.stage = 'playback',
+    this.cause,
+  });
 
   final String message;
+
+  /// Stable machine-readable failure code (for diagnostics/UI branching).
+  final String code;
+
+  /// Pipeline stage where the failure happened (resolve/proxy/transport...).
+  final String stage;
+
+  /// Original low-level cause, kept for crash/diagnostic logs.
+  final Object? cause;
 
   @override
   String toString() => message;

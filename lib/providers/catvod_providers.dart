@@ -101,7 +101,8 @@ class ActiveSource {
   bool get hasSource => url.isNotEmpty;
   bool get ready => phase == ActiveSourcePhase.ready && config != null;
   bool get loading =>
-      phase == ActiveSourcePhase.switching || phase == ActiveSourcePhase.loading;
+      phase == ActiveSourcePhase.switching ||
+      phase == ActiveSourcePhase.loading;
 
   ActiveSource copyWith({
     String? url,
@@ -152,7 +153,9 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
     final String target = url.trim();
     final int generation = ++_generation;
     final ActiveSource current = state.value ?? const ActiveSource();
-    sourceLog('SOURCE_02_ACTIVE switch target=$target cur=${current.url} gen=$generation mounted=${ref.mounted}');
+    sourceLog(
+      'SOURCE_02_ACTIVE switch target=$target cur=${current.url} gen=$generation mounted=${ref.mounted}',
+    );
     if (current.url == target && current.ready) {
       return;
     }
@@ -255,7 +258,7 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
     final ActiveSource current = state.value ?? const ActiveSource();
     final bool wasActive =
         ref.read(subscriptionListProvider).activeUrl == url ||
-            current.url.trim() == url.trim();
+        current.url.trim() == url.trim();
     await ref.read(subscriptionListProvider.notifier).remove(url);
     // remove() 只写 prefs，内存里的 urls/activeUrl 还是旧值；不 reload 就会
     // 拿「刚被删掉的地址」当 remaining.first 再切一次。
@@ -345,10 +348,14 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
     try {
       final ParsedConfig parsed = await PerfProbe.instance.measure(
         'parse.config',
-        () => repository.parse(url).timeout(const Duration(seconds: 45)),
+        () => repository
+            .parse(url, verifyDependencies: true)
+            .timeout(const Duration(seconds: 45)),
       );
       if (!ref.mounted) {
-        sourceLog('SOURCE_02_ACTIVE guard-after-parse url=$url mounted=false gen=$generation');
+        sourceLog(
+          'SOURCE_02_ACTIVE guard-after-parse url=$url mounted=false gen=$generation',
+        );
         return const ActiveSource();
       }
       if (generation != _generation) {
@@ -381,7 +388,9 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
       await subscriptions.markHealth(url);
       // 只有真正就绪才写回 activeUrl：失败源不会被悄悄设成「当前使用」。
       if (!ref.mounted) {
-        sourceLog('SOURCE_02_ACTIVE guard-after-apply url=$url mounted=false gen=$generation');
+        sourceLog(
+          'SOURCE_02_ACTIVE guard-after-apply url=$url mounted=false gen=$generation',
+        );
         return const ActiveSource();
       }
       if (generation != _generation) {
@@ -392,12 +401,11 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
       if (ref.read(subscriptionListProvider).activeUrl != url) {
         await subscriptions.setActive(url);
       }
-      ref.read(lastParseProvider.notifier).set(
-        ParseTiming(
-          millis: watch.elapsedMilliseconds,
-          siteCount: count,
-        ),
-      );
+      ref
+          .read(lastParseProvider.notifier)
+          .set(
+            ParseTiming(millis: watch.elapsedMilliseconds, siteCount: count),
+          );
       sourceLog(
         'SOURCE_02_ACTIVE ready key=$key sites=$count '
         'gen=$generation parse=${parsed.elapsedMs}ms total=${watch.elapsedMilliseconds}ms',
@@ -423,9 +431,9 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
           generation: generation,
         );
       }
-      ref.read(lastParseProvider.notifier).set(
-        ParseTiming(millis: watch.elapsedMilliseconds, error: '$error'),
-      );
+      ref
+          .read(lastParseProvider.notifier)
+          .set(ParseTiming(millis: watch.elapsedMilliseconds, error: '$error'));
       await ref
           .read(subscriptionListProvider.notifier)
           .markHealth(url, error: '$error');
@@ -445,7 +453,9 @@ class ActiveSourceController extends AsyncNotifier<ActiveSource> {
 }
 
 /// P10-F F1 configuration-source manager (shared cache with [CatVodRepository]).
-final configSourceManagerProvider = FutureProvider<ConfigSourceManager>((ref) async {
+final configSourceManagerProvider = FutureProvider<ConfigSourceManager>((
+  ref,
+) async {
   return ref.read(catVodRepositoryProvider).configSourceManager();
 });
 
@@ -667,7 +677,10 @@ final aggregateSearchProvider =
       final version = ref.watch(configVersionProvider);
       final session = await coordinator
           .run(keyword: trimmed, configVersion: version, sources: sources)
-          .lastWhere((s) => s.done, orElse: () => throw StateError('search-cancelled'));
+          .lastWhere(
+            (s) => s.done,
+            orElse: () => throw StateError('search-cancelled'),
+          );
       return session.hits;
     });
 
@@ -763,7 +776,9 @@ final aggregateSourcesProvider = Provider<List<SourceDescriptor>>((ref) {
   // 冷启动时指纹是异步算出来的：这里"看到"指纹的那一刻把待恢复的自动健康度
   // 补上（`restore()` 在 fingerprint 未知时会挂起自动段）。放在这里是因为
   // 任何一次聚合搜索都必然先读这个 provider —— 比依赖 ref.listen 的时序更硬。
-  ref.read(sourceHealthProvider).bindConfigVersion(ref.watch(configVersionProvider));
+  ref
+      .read(sourceHealthProvider)
+      .bindConfigVersion(ref.watch(configVersionProvider));
   final sites = ref.watch(searchableSitesProvider);
   return [
     for (final site in sites)
@@ -811,18 +826,17 @@ final sourceHealthProvider = Provider<SourceHealthStore>((ref) {
 });
 
 /// 聚合协调器：注入真实的单站搜索函数，测试可整体替换。
-final aggregateCoordinatorProvider = Provider<AggregateSearchCoordinator>((ref) {
+final aggregateCoordinatorProvider = Provider<AggregateSearchCoordinator>((
+  ref,
+) {
   final repo = ref.watch(catVodRepositoryProvider);
   final api = CatVodApi.instance;
   final coordinator = AggregateSearchCoordinator(
     search: (siteKey, keyword) =>
         repo.search(siteKey: siteKey, keyword: keyword),
     // 带 taskId 的版本：让内核知道这条搜索是谁，超时/换词时才能精确取消。
-    searchTask: (siteKey, keyword, taskId) => repo.search(
-      siteKey: siteKey,
-      keyword: keyword,
-      taskId: taskId,
-    ),
+    searchTask: (siteKey, keyword, taskId) =>
+        repo.search(siteKey: siteKey, keyword: keyword, taskId: taskId),
     cancelSearch: (taskId, reason) =>
         api.cancelSearch(taskId: taskId, reason: reason),
     health: ref.watch(sourceHealthProvider),
@@ -840,8 +854,8 @@ final aggregateCoordinatorProvider = Provider<AggregateSearchCoordinator>((ref) 
 });
 
 /// 搜索页用的增量会话流：新关键词 → 新 provider 实例 → 旧会话作废。
-final searchSessionProvider =
-    StreamProvider.autoDispose.family<SearchSession, String>((ref, keyword) {
+final searchSessionProvider = StreamProvider.autoDispose
+    .family<SearchSession, String>((ref, keyword) {
       final sources = ref.watch(aggregateSourcesProvider);
       final version = ref.watch(configVersionProvider);
       final coordinator = ref.watch(aggregateCoordinatorProvider);
@@ -872,7 +886,12 @@ final searchSessionProvider =
 /// 顶部 re-export，旧调用方（`detail_view.dart` 等）无需改 import。
 
 /// 播放地址解析结果。
-typedef PlayerQuery = ({String siteKey, String flag, String id, bool forceProxy});
+typedef PlayerQuery = ({
+  String siteKey,
+  String flag,
+  String id,
+  bool forceProxy,
+});
 
 /// E-W1：待恢复的播放请求。
 ///
@@ -903,18 +922,16 @@ class PendingPlaybackNotifier extends Notifier<PendingPlaybackStore> {
     return ctx;
   }
 
-  PendingPlaybackContext? take(PlayerQuery query, {int? nowMs}) => state.takeIfMatches(
-    siteKey: query.siteKey,
-    flag: query.flag,
-    id: query.id,
-    nowMs: nowMs,
-  );
+  PendingPlaybackContext? take(PlayerQuery query, {int? nowMs}) =>
+      state.takeIfMatches(
+        siteKey: query.siteKey,
+        flag: query.flag,
+        id: query.id,
+        nowMs: nowMs,
+      );
 
-  bool settle(PlayerQuery query) => state.settle(
-    siteKey: query.siteKey,
-    flag: query.flag,
-    id: query.id,
-  );
+  bool settle(PlayerQuery query) =>
+      state.settle(siteKey: query.siteKey, flag: query.flag, id: query.id);
 
   void clear() {
     if (state.current == null) return;
@@ -950,8 +967,12 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
           'PLAYER flag=${query.flag} url.len=${content.url.length} '
           'jx=${content.jx} parse=${content.parse}',
         );
-        final int diagMs = DateTime.now().difference(diagStartedAt).inMilliseconds;
-        final String diagUrl = content.url.isEmpty ? content.playUrl : content.url;
+        final int diagMs = DateTime.now()
+            .difference(diagStartedAt)
+            .inMilliseconds;
+        final String diagUrl = content.url.isEmpty
+            ? content.playUrl
+            : content.url;
         if (diagUrl.trim().isEmpty) {
           diag.emit(
             DiagEvent.playerUrlEmpty,
@@ -970,7 +991,9 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
           final DiagUrlSummary summary = DiagUrlSummary.of(diagUrl);
           final String kind = summary.ext == 'm3u8'
               ? 'hls'
-              : (summary.ext == 'mp4' || summary.ext == 'mkv' ? 'file' : 'other');
+              : (summary.ext == 'mp4' || summary.ext == 'mkv'
+                    ? 'file'
+                    : 'other');
           diag.emit(
             DiagEvent.playerUrlReturned,
             stage: DiagStage.resolve,
@@ -989,10 +1012,7 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
         // 真正的起播（PLAYER_PREPARED/PLAYBACK_STARTED）由播放器侧上报，
         // 这里绝不因为 URL 回来了就当成能播。
         if (content.url.trim().isNotEmpty) {
-          health.recordPlayback(
-            query.siteKey,
-            PlaybackLevel.playUrlReturned,
-          );
+          health.recordPlayback(query.siteKey, PlaybackLevel.playUrlReturned);
           final record = health.recordOf(query.siteKey);
           debugPrint(
             'AGG playback sid=${query.siteKey} level=${record.playback.name} '
@@ -1002,18 +1022,21 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
         // E-W1：解析成功 → 这条待恢复请求已完成，清掉，避免下次误重放。
         ref.read(pendingPlaybackProvider.notifier).settle(query);
         return content;
-      }).catchError((Object error, StackTrace stack) {
+      })
+      .catchError((Object error, StackTrace stack) {
         // E-W1：需要授权时把这次请求原样记下（只记标识），授权回来后由播放页重放。
         if (error is QuarkAuthRequired) {
           final PanDetection pan = detectPanProvider(
             id: query.id,
             lineName: query.flag,
           );
-          ref.read(pendingPlaybackProvider.notifier).stash(
-            query: query,
-            provider: pan.known ? pan.provider : PanProvider.quark,
-            lineName: query.flag,
-          );
+          ref
+              .read(pendingPlaybackProvider.notifier)
+              .stash(
+                query: query,
+                provider: pan.known ? pan.provider : PanProvider.quark,
+                lineName: query.flag,
+              );
         }
         final DiagErrorSummary summary = DiagErrorSummary.of(error);
         diag.emit(

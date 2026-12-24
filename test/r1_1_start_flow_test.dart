@@ -44,7 +44,12 @@ class _FakeRepo extends CatVodRepository {
   final List<String> parsedUrls = <String>[];
 
   @override
-  Future<ParsedConfig> parse(String input) async {
+  Future<ParsedConfig> parse(
+    String input, {
+    bool force = false,
+    String? expectedSha256,
+    bool verifyDependencies = false,
+  }) async {
     parsedUrls.add(input);
     if (error != null) {
       throw error!;
@@ -280,7 +285,9 @@ void main() {
     expect(platform.levels, contains(ExpressiveHapticLevel.snap));
     // 不出现高频连续震动：关键节点各一次。
     final int selectionCount = platform.levels
-        .where((ExpressiveHapticLevel l) => l == ExpressiveHapticLevel.selection)
+        .where(
+          (ExpressiveHapticLevel l) => l == ExpressiveHapticLevel.selection,
+        )
         .length;
     final int expandCount = platform.levels
         .where((ExpressiveHapticLevel l) => l == ExpressiveHapticLevel.expand)

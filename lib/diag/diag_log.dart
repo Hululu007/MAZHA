@@ -34,11 +34,51 @@ final StringBuffer _buffer = StringBuffer();
 Timer? _flushTimer;
 bool _dirReady = false;
 
+/// 将一行诊断内容脱敏后再写入：URL 的 query/fragment、Cookie/Token/口令与
+/// Bearer 头都可能携带完整签名地址，日志只保留来源与阶段信息。
+String redactDiagnosticLine(String message) {
+  String out = message.replaceAllMapped(RegExp(r'https?://[^\s]+'), (
+    Match match,
+  ) {
+    final String raw = match.group(0)!;
+    final String trailing = RegExp(r'[),.;]+$').firstMatch(raw)?.group(0) ?? '';
+    final String address = trailing.isEmpty
+        ? raw
+        : raw.substring(0, raw.length - trailing.length);
+    final Uri? uri = Uri.tryParse(address);
+    if (uri == null || uri.host.isEmpty) {
+      return '<redacted-url>$trailing';
+    }
+    final bool secret =
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.userInfo.isNotEmpty ||
+        uri.path.toLowerCase().contains('token');
+    if (secret) {
+      final String port = uri.hasPort ? ':${uri.port}' : '';
+      return '${uri.scheme}://${uri.host}$port/<redacted>$trailing';
+    }
+    return raw;
+  });
+  out = out.replaceAllMapped(
+    RegExp(
+      r'(cookie|authorization|proxy-authorization|token|stoken|bduss|__pus|__puus|pwd|password|passcode|sign|signature|bdclnd|randsk|access_token|refresh_token)(\s*[=:]\s*|\s+)([^\s,;]+)',
+      caseSensitive: false,
+    ),
+    (Match match) => '${match.group(1)}=<redacted>',
+  );
+  out = out.replaceAll(
+    RegExp(r'Bearer\s+[A-Za-z0-9._~+/=-]+', caseSensitive: false),
+    'Bearer <redacted>',
+  );
+  return out;
+}
+
 void sourceLog(String message) {
   _buffer
     ..write(DateTime.now().toIso8601String())
     ..write(' ')
-    ..write(message)
+    ..write(redactDiagnosticLine(message))
     ..write('\n');
   // 单行都超过 64 KB 时不再等定时器（避免缓冲过大），立刻落盘。
   if (_buffer.length > 64 * 1024) {

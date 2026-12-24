@@ -23,9 +23,16 @@ class SiteBinding {
 
 /// P10-E2: registry + lifecycle gate for TVBox sites.
 class SiteRegistry {
-  SiteRegistry({this.maxConcurrent = 4});
+  SiteRegistry({
+    this.maxConcurrent = 4,
+    this.acquireTimeout = const Duration(seconds: 30),
+  });
 
   final int maxConcurrent;
+
+  /// A caller waiting for a concurrency slot must not wait forever when other
+  /// sites are stuck in slow upstream calls.
+  final Duration acquireTimeout;
   final Map<String, SiteBinding> _bindings = <String, SiteBinding>{};
   final Map<String, Future<void>> _locks = <String, Future<void>>{};
   final Set<String> _disabled = <String>{};
@@ -154,7 +161,19 @@ class SiteRegistry {
     while (_running >= maxConcurrent) {
       final Completer<void> waiter = Completer<void>();
       _waiters.add(waiter);
-      await waiter.future;
+      try {
+        await waiter.future.timeout(acquireTimeout);
+      } on TimeoutException {
+        _waiters.remove(waiter);
+        // A slot may have been granted at the same moment the timeout fired.
+        // Forward it to the next waiter instead of leaking it.
+        if (waiter.isCompleted) _release();
+        throw TimeoutException(
+          '站点并发队列等待超过 ${acquireTimeout.inSeconds}s '
+          '(maxConcurrent=$maxConcurrent)',
+          acquireTimeout,
+        );
+      }
     }
     _running++;
   }

@@ -7,7 +7,6 @@ import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/catvod/aggregate_models.dart';
 import 'package:m3_catvod/catvod/source_health.dart';
 import 'package:m3_catvod/catvod/spider_failure.dart';
-import 'package:m3_catvod/diag/diag_log.dart';
 import 'package:m3_catvod/diag/perf_probe.dart';
 
 /// 一个站源在一次搜索里的状态。
@@ -234,11 +233,19 @@ class SourceDescriptor {
   String get key => site.key;
   String get name => site.name;
 
-  /// 站源类型（0 xml / 1 json / 3 csp 内置 / 4 js）。
+  /// 站源类型（0 xml / 1 json / 3 spider / 4 HTTP 扩展）。
   ///
-  /// 只用于**结果分类**：JS 源的内核会把异常吞成 `"{}"`，
-  /// 因此它的"空结果"只能算 [SourceSearchStatus.unknown]，不能冒充 empty。
+  /// FongMi 的 type 表示加载槽位而不是运行时：type=3 可装 JAR/JS/远程 Spider，
+  /// type=4 是 HTTP 扩展。JS 运行时只能按 api 形态判断，不能把 type=4 直接当 JS。
   int get type => site.type;
+
+  /// 该描述符是否走 Dart/JS 运行时（而非 JAR、CMS HTTP 或网盘分享）。
+  bool get isJsRuntime {
+    final String api = (site.api ?? '').trim().toLowerCase();
+    return api.startsWith('js_') ||
+        api.endsWith('.js') ||
+        (api.startsWith('http') && api.contains('.js?'));
+  }
 }
 
 /// 日志回调。默认走 `debugPrint`，测试可注入内存收集器。
@@ -326,8 +333,9 @@ bool isHitStale(AggregateHit hit, String currentConfigVersion) {
 }
 
 /// 进入详情所需的参数：**只从结果自身**取，不读全局当前站源。
-({String siteKey, String vodId, String vodName}) detailArgsOf(AggregateHit hit) =>
-    (siteKey: hit.sourceKey, vodId: hit.vodId, vodName: hit.vod.vodName);
+({String siteKey, String vodId, String vodName}) detailArgsOf(
+  AggregateHit hit,
+) => (siteKey: hit.sourceKey, vodId: hit.vodId, vodName: hit.vod.vodName);
 
 /// 会话被作废时用来打断 worker 的等待（内部信号，不外泄）。
 class _SessionAbandoned implements Exception {
@@ -427,20 +435,28 @@ class AggregateSearchCoordinator {
     }
     final cancel = cancelSearch;
     if (cancel == null) {
-      _log('AGG life sid=$sessionId state=cancel-skipped '
-          'reason=$reason tasks=${tasks.length} (no cancel channel)');
+      _log(
+        'AGG life sid=$sessionId state=cancel-skipped '
+        'reason=$reason tasks=${tasks.length} (no cancel channel)',
+      );
       return;
     }
-    _log('AGG life sid=$sessionId state=cancel reason=$reason '
-        'tasks=${tasks.length}');
+    _log(
+      'AGG life sid=$sessionId state=cancel reason=$reason '
+      'tasks=${tasks.length}',
+    );
     for (final entry in tasks.entries) {
       try {
         final bool stopped = await cancel(entry.value, reason);
-        _log('AGG life sid=$sessionId src=${entry.key} task=${entry.value} '
-            'state=cancel-result stopped=$stopped reason=$reason');
+        _log(
+          'AGG life sid=$sessionId src=${entry.key} task=${entry.value} '
+          'state=cancel-result stopped=$stopped reason=$reason',
+        );
       } on Object catch (error) {
-        _log('AGG life sid=$sessionId src=${entry.key} task=${entry.value} '
-            'state=cancel-failed err=${error.runtimeType}');
+        _log(
+          'AGG life sid=$sessionId src=${entry.key} task=${entry.value} '
+          'state=cancel-failed err=${error.runtimeType}',
+        );
       }
     }
   }
@@ -578,10 +594,11 @@ class AggregateSearchCoordinator {
     final int dynCapMs = uniqueSources.length >= 120
         ? 12000
         : uniqueSources.length >= 60
-            ? 15000
-            : basePerSourceMs;
-    final int perSourceMs =
-        dynCapMs < basePerSourceMs ? dynCapMs : basePerSourceMs;
+        ? 15000
+        : basePerSourceMs;
+    final int perSourceMs = dynCapMs < basePerSourceMs
+        ? dynCapMs
+        : basePerSourceMs;
     final Map<String, int> runtimeHistogram = _runtimeHistogram(uniqueSources);
     final int lowExpectation = uniqueSources
         .where((d) => (_attempts[d.key] ?? 0) >= 3 && (_hits[d.key] ?? 0) == 0)
@@ -751,7 +768,11 @@ class AggregateSearchCoordinator {
           // 让统计能分清「缺类」「下载失败」「加固壳」而不是一律 PlatformException。
           final SpiderFailure spiderFailure = busy || network || siteTimeout
               ? const SpiderFailure(kind: SpiderFailureKind.unknown)
-              : SpiderFailure.fromError(error, sourceKey: d.key, siteName: d.name);
+              : SpiderFailure.fromError(
+                  error,
+                  sourceKey: d.key,
+                  siteName: d.name,
+                );
           states[d.key] = states[d.key]!.copyWith(
             status: busy
                 ? SourceSearchStatus.busy
@@ -807,8 +828,9 @@ class AggregateSearchCoordinator {
       }
     }
 
-    final workerCount =
-        concurrency < 1 ? 1 : (concurrency > queue.length ? queue.length : concurrency);
+    final workerCount = concurrency < 1
+        ? 1
+        : (concurrency > queue.length ? queue.length : concurrency);
     if (workerCount == 0) {
       budgetTimer.cancel();
       emit(done: true);
@@ -862,7 +884,8 @@ class AggregateSearchCoordinator {
     // 会计恒等式：每个唯一源必须且只能落进一个桶，且会话收口时没有在途请求。
     // 只比 accounted 与 eligibleCount 会把「健康度挡掉的源」误判成丢源。
     int bucket(SourceSearchStatus st) => s.where((x) => x.status == st).length;
-    final int bucketSum = bucket(SourceSearchStatus.hasResults) +
+    final int bucketSum =
+        bucket(SourceSearchStatus.hasResults) +
         bucket(SourceSearchStatus.empty) +
         bucket(SourceSearchStatus.timeout) +
         bucket(SourceSearchStatus.failed) +
@@ -900,8 +923,8 @@ class AggregateSearchCoordinator {
       'total=$accounted buckets=$bucketSum '
       'accounted=$accounted ok=$accountingOk',
     );
-      // B2：会话收口时打一行主 Isolate 度量（事件循环滞后 + 各段耗时）。
-      PerfProbe.instance.flush('agg sid=$sessionId');
+    // B2：会话收口时打一行主 Isolate 度量（事件循环滞后 + 各段耗时）。
+    PerfProbe.instance.flush('agg sid=$sessionId');
 
     _inflight.remove(sessionId);
     _sessionCancel.remove(sessionId);
@@ -973,14 +996,14 @@ class AggregateSearchCoordinator {
   ///
   /// - 网盘类（`ext` 带 `Cloud-drive`）：空列表通常意味着"我的云盘没内容/没登录"，
   ///   沿用既有口径记 [SourceSearchStatus.needsAuth]；
-  /// - JS 源（`type == 4`）：内核 `JsSpider.onJsThread(..., "{}")` 会把任何异常
-  ///   吞成 `{}`，Dart 侧只看到空 —— 只能记 [SourceSearchStatus.unknown]；
-  /// - 其余（Java `csp_*`）：内核正常返回空列表，记 [SourceSearchStatus.empty]。
+  /// - JS 运行时源（api 为 `js_*`/`.js`/`.js?`）：内核 `JsSpider.onJsThread(..., "{}")`
+  ///   会把任何异常吞成 `{}`，Dart 侧只看到空 —— 只能记 [SourceSearchStatus.unknown]；
+  /// - 其余（CMS HTTP、Java `csp_*`）：内核正常返回空列表，记 [SourceSearchStatus.empty]。
   static SourceSearchStatus _emptyStatusOf(SourceDescriptor d) {
     if (d.requiresLogin) {
       return SourceSearchStatus.needsAuth;
     }
-    if (d.type == 4) {
+    if (d.isJsRuntime) {
       return SourceSearchStatus.unknown;
     }
     return SourceSearchStatus.empty;
@@ -1011,7 +1034,9 @@ class AggregateSearchCoordinator {
         rethrow;
       }
       final int remaining =
-          overallBudget.inMilliseconds - elapsed() - busyRetryBackoff.inMilliseconds;
+          overallBudget.inMilliseconds -
+          elapsed() -
+          busyRetryBackoff.inMilliseconds;
       if (remaining <= 0) {
         rethrow;
       }
@@ -1076,32 +1101,32 @@ class AggregateSearchCoordinator {
 }
 
 /// `kind=a:162,b:3` 形式的一行归因，按键名排序，空表给 `none`。
-  /// 按 api 形态分组的直方图（只用于日志解释，不做能力判定）。
-  Map<String, int> _runtimeHistogram(List<SourceDescriptor> list) {
-    final Map<String, int> out = <String, int>{};
-    for (final SourceDescriptor d in list) {
-      final String api = (d.site.api ?? '').toLowerCase();
-      final String kind = api.startsWith('csp_')
-          ? 'java'
-          : (api.startsWith('js_') || api.endsWith('.js'))
-              ? 'js'
-              : api.endsWith('.py')
-                  ? 'py'
-                  : api.startsWith('http')
-                      ? 'cms'
-                      : 'other';
-      out[kind] = (out[kind] ?? 0) + 1;
-    }
-    return out;
+/// 按 api 形态分组的直方图（只用于日志解释，不做能力判定）。
+Map<String, int> _runtimeHistogram(List<SourceDescriptor> list) {
+  final Map<String, int> out = <String, int>{};
+  for (final SourceDescriptor d in list) {
+    final String api = (d.site.api ?? '').toLowerCase();
+    final String kind = api.startsWith('csp_')
+        ? 'java'
+        : (api.startsWith('js_') || api.endsWith('.js'))
+        ? 'js'
+        : api.endsWith('.py')
+        ? 'py'
+        : api.startsWith('http')
+        ? 'cms'
+        : 'other';
+    out[kind] = (out[kind] ?? 0) + 1;
   }
+  return out;
+}
 
-  String _histogramText(Map<String, int> histogram) {
-    if (histogram.isEmpty) {
-      return 'none';
-    }
-    final List<String> keys = histogram.keys.toList()..sort();
-    return keys.map((k) => '$k:${histogram[k]}').join(',');
+String _histogramText(Map<String, int> histogram) {
+  if (histogram.isEmpty) {
+    return 'none';
   }
+  final List<String> keys = histogram.keys.toList()..sort();
+  return keys.map((k) => '$k:${histogram[k]}').join(',');
+}
 
 String _kindSummary(Map<String, int> kinds) {
   if (kinds.isEmpty) {

@@ -27,21 +27,21 @@ class FakeSpider {
   }
 }
 
-Vod _vod(String id, String name) => Vod(
-  vodId: id,
-  vodName: name,
-  vodPic: '',
-  vodRemarks: '',
-  vodYear: '2026',
-);
+Vod _vod(String id, String name) =>
+    Vod(vodId: id, vodName: name, vodPic: '', vodRemarks: '', vodYear: '2026');
 
-SourceDescriptor _desc(String key, {int type = 3, bool requiresLogin = false}) {
+SourceDescriptor _desc(
+  String key, {
+  int type = 3,
+  bool requiresLogin = false,
+  String? api,
+}) {
   return SourceDescriptor(
     site: TvBoxSite(
       key: key,
       name: key,
       type: type,
-      api: 'csp_$key',
+      api: api ?? 'csp_$key',
       ext: requiresLogin ? '{"Cloud-drive":"1"}' : null,
       searchable: 1,
       quickSearch: 0,
@@ -93,9 +93,8 @@ void main() {
       // 会被记成 unknown（见 aggregate_search_coordinator.dart 的 P3-2/N2 规则），
       // 本用例要验的是「站点连续坏三次会被降级」，所以必须抛真实的 SiteTimeout。
       final spider = FakeSpider({
-        'A': () => Future<List<Vod>>.error(
-          Exception('站点 8s 内没有响应（SiteTimeout）'),
-        ),
+        'A': () =>
+            Future<List<Vod>>.error(Exception('站点 8s 内没有响应（SiteTimeout）')),
       });
       final coordinator = makeCoordinator(store, spider);
 
@@ -140,9 +139,7 @@ void main() {
           if (round.isEven) {
             return Future<List<Vod>>.error(StateError('boom'));
           }
-          return Future<List<Vod>>.error(
-            Exception('站点 8s 内没有响应（SiteTimeout）'),
-          );
+          return Future<List<Vod>>.error(Exception('站点 8s 内没有响应（SiteTimeout）'));
         },
       });
       final coordinator = makeCoordinator(store, spider);
@@ -170,9 +167,7 @@ void main() {
     test('5) BUSY 不触发降级，也不算命中', () async {
       final store = SourceHealthStore(configVersion: 'fp2:v1');
       final spider = FakeSpider({
-        'A': () => Future<List<Vod>>.error(
-          Exception('源站忙：上一次请求仍在执行，请稍后重试'),
-        ),
+        'A': () => Future<List<Vod>>.error(Exception('源站忙：上一次请求仍在执行，请稍后重试')),
       });
       final coordinator = makeCoordinator(store, spider);
       for (var i = 0; i < 4; i++) {
@@ -210,7 +205,7 @@ void main() {
       final session = await runOnce(
         coordinator,
         store,
-        sources: [_desc('A', type: 4)],
+        sources: [_desc('A', type: 3, api: 'js_A')],
       );
       expect(session.sources.single.status, SourceSearchStatus.unknown);
       final record = store.recordOf('A');
@@ -316,10 +311,7 @@ void main() {
       expect(record.state, SourceHealthState.unhealthy);
       expect(record.unhealthySince, now);
       expect(
-        store.canHalfOpen(
-          'A',
-          now: now.add(const Duration(minutes: 10)),
-        ),
+        store.canHalfOpen('A', now: now.add(const Duration(minutes: 10))),
         isFalse,
       );
     });
@@ -327,7 +319,9 @@ void main() {
     test('13) 人工隔离优先：自动恢复不解除人工隔离', () async {
       final store = SourceHealthStore(configVersion: 'fp2:v1');
       store.isolateManually('A', '人工观察');
-      final spider = FakeSpider({'A': () async => [_vod('1', '飞虎')]});
+      final spider = FakeSpider({
+        'A': () async => [_vod('1', '飞虎')],
+      });
       final coordinator = makeCoordinator(store, spider);
 
       now = now.add(const Duration(days: 3));

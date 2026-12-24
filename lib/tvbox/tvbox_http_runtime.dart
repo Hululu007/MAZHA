@@ -230,6 +230,36 @@ class TvBoxHttpClient {
     );
   }
 
+  /// 通用受保护请求：脚本宿主、业务运行时和其他桥接层都必须经由这里。
+  ///
+  /// 与 [get] 共用同一套 DNS/私网守卫、重定向逐跳检查、Cookie 隔离和大小
+  /// 上限；[method] 支持任意 HTTP 方法，[body] 为原始正文（UTF-8）。
+  Future<HttpResponseData> request(
+    Uri uri, {
+    required String siteKey,
+    String method = 'GET',
+    Map<String, String> headers = const <String, String>{},
+    String? body,
+    Duration timeout = const Duration(seconds: 12),
+    int maxBytes = 8 * 1024 * 1024,
+    int maxRedirects = 5,
+  }) {
+    final String normalized = method.trim().toUpperCase();
+    if (normalized.isEmpty) {
+      throw ArgumentError.value(method, 'method', 'HTTP method 不能为空');
+    }
+    return _send(
+      uri,
+      siteKey: siteKey,
+      headers: headers,
+      timeout: timeout,
+      maxBytes: maxBytes,
+      maxRedirects: maxRedirects,
+      method: normalized,
+      body: body,
+    );
+  }
+
   Future<HttpResponseData> _send(
     Uri uri, {
     required String siteKey,
@@ -241,6 +271,8 @@ class TvBoxHttpClient {
     String? body,
   }) async {
     Uri current = uri;
+    String currentMethod = method;
+    String? currentBody = body;
     Map<String, String> currentHeaders = Map<String, String>.from(headers);
     for (int hop = 0; hop <= maxRedirects; hop++) {
       if (current.scheme != 'http' && current.scheme != 'https') {
@@ -288,12 +320,15 @@ class TvBoxHttpClient {
             };
       }
       try {
-        final HttpClientRequest request = method == 'POST'
-            ? await client.postUrl(current).timeout(timeout)
-            : await client.getUrl(current).timeout(timeout);
+        final HttpClientRequest request = await client
+            .openUrl(currentMethod, current)
+            .timeout(timeout);
         request.followRedirects = false;
         currentHeaders.forEach((String key, String value) {
-          if (key.toLowerCase() != 'host' && value.isNotEmpty) {
+          final String lower = key.toLowerCase();
+          if (lower != 'host' &&
+              lower != 'content-length' &&
+              value.isNotEmpty) {
             request.headers.set(key, value);
           }
         });
@@ -319,8 +354,8 @@ class TvBoxHttpClient {
             'Mozilla/5.0 (Linux; Android 15) M3CatVod',
           );
         }
-        if (body != null) {
-          request.write(body);
+        if (currentBody != null) {
+          request.write(currentBody);
         }
         final HttpClientResponse response = await request.close().timeout(
           timeout,
@@ -341,6 +376,18 @@ class TvBoxHttpClient {
             throw HttpException('重定向缺少 Location', uri: current);
           }
           final Uri next = current.resolve(location);
+          final int statusCode = response.statusCode;
+          if ((statusCode == 303 && currentMethod != 'HEAD') ||
+              ((statusCode == 301 || statusCode == 302) &&
+                  currentMethod == 'POST')) {
+            currentMethod = 'GET';
+            currentBody = null;
+            currentHeaders = Map<String, String>.from(currentHeaders)
+              ..removeWhere((String key, _) {
+                final String lower = key.toLowerCase();
+                return lower == 'content-type' || lower == 'content-length';
+              });
+          }
           if (next.host.toLowerCase() != current.host.toLowerCase()) {
             currentHeaders = Map<String, String>.from(currentHeaders)
               ..removeWhere(

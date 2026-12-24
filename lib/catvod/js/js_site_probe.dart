@@ -15,7 +15,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
+import 'package:m3_catvod/catvod/js/js_http_transport.dart';
 import 'package:m3_catvod/catvod/js/js_script_cache.dart';
 import 'package:m3_catvod/catvod/js/js_spider_engine.dart';
 import 'package:m3_catvod/catvod/js/js_vod_parse.dart';
@@ -62,14 +62,11 @@ class JsSiteProbeResult {
   /// 页面直接显示的一行。
   String get summaryLine {
     if (ok) {
-      return '$siteKey · ${action} 返回 ${preview.length >= 80 ? 80 : preview.length} 字符预览';
+      return '$siteKey · $action 返回 ${preview.length >= 80 ? 80 : preview.length} 字符预览';
     }
     return '$siteKey · $detail';
   }
 }
-
-/// 引擎构造器（测试注入用；生产默认 [JsSpiderEngine.new]）。
-typedef JsEngineFactory = JsSpiderEngine Function();
 
 /// 依次尝试的首页动作：drpy 系列常见 `homeContent`，也有写 `home` / `homeVod` 的。
 const List<String> kJsHomeActions = <String>['homeContent', 'home', 'homeVod'];
@@ -138,8 +135,9 @@ Future<JsSiteProbeResult> probeJsSite({
   String lastError = '';
   int fetches = 0;
   // `req()` 缺响应时由 Dart 侧补取：这里数清补了几次，页面据此显示「真跑过网络」。
-  final JsHttpFetcher base = httpFetcher ?? dioJsHttpFetch;
-  Future<String> fetch(JsHttpRequest request) {
+  final JsHttpFetcher base =
+      httpFetcher ?? createTvBoxJsHttpFetcher(siteKey: siteKey);
+  Future<JsHttpResponse> fetch(JsHttpRequest request) {
     fetches++;
     return base(request);
   }
@@ -364,31 +362,6 @@ String _truncate(String text, {int limit = 120}) {
     return oneLine;
   }
   return '${oneLine.substring(0, limit)}…';
-}
-
-/// 生产用的同步取回器：脚本的 req() 缺响应时由它真去拉一次。
-///
-/// 只取正文、不解码业务语义；4xx/5xx 也照样返回正文（蜘蛛自己会判断），
-/// 网络异常则如实抛出，让上层看到失败。
-Future<String> dioJsHttpFetch(JsHttpRequest request) async {
-  final Dio dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 12),
-      receiveTimeout: const Duration(seconds: 18),
-      sendTimeout: const Duration(seconds: 12),
-      followRedirects: true,
-      maxRedirects: 4,
-      responseType: ResponseType.bytes,
-      validateStatus: (int? _) => true,
-    ),
-  );
-  final Response<List<int>> response = await dio.request<List<int>>(
-    request.url,
-    data: request.isPost ? request.body : null,
-    options: Options(method: request.method),
-  );
-  final List<int> bytes = response.data ?? const <int>[];
-  return utf8.decode(bytes, allowMalformed: true);
 }
 
 /// 一次分类探针的结果（`tid` 为空表示首页没给分类表）。

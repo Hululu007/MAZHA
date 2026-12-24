@@ -7,6 +7,9 @@ import 'esm_transform.dart';
 import 'js_host_libs.dart';
 import 'js_script_cache.dart';
 
+/// JS 引擎构造器（测试注入用；生产默认 [JsSpiderEngine.new]）。
+typedef JsEngineFactory = JsSpiderEngine Function();
+
 /// TVBox JS 蜘蛛的执行引擎（移植自 MisaTV `js_spider_worker.dart` 的执行约定）。
 ///
 /// 上游用一个独立 isolate 承载 QuickJS：因为 `req()` 这类同步网络调用会卡 UI，
@@ -165,11 +168,17 @@ class JsSpiderEngine {
   }
 
   /// 直接往宿主缓存里塞一条网络响应（测试与预取都用它）。
-  void seedHttp(String key, String body) {
-    _ensureRuntime();
+  void seedHttp(
+    String key,
+    String body, {
+    int statusCode = 200,
+    Map<String, String> headers = const <String, String>{},
+  }) {
+    final JavascriptRuntime runtime = _ensureRuntime();
     _evalOrThrow(
-      _ensureRuntime(),
-      '__m3HttpSeed(${jsonQuote(key)}, ${jsonQuote(body)})',
+      runtime,
+      '__m3HttpSeed(${jsonQuote(key)}, ${jsonQuote(body)}, $statusCode, '
+          'JSON.parse(${jsonQuote(jsonEncode(headers))}))',
       '预置网络响应失败',
     );
   }
@@ -226,12 +235,17 @@ class JsSpiderEngine {
         throw JsSpiderException('请求缺口无法解析：$signaled');
       }
       for (final JsHttpRequest request in missing) {
-        final String body = await fetcher(request);
-        seedHttp(request.key, body);
+        final JsHttpResponse response = await fetcher(request);
+        seedHttp(
+          request.key,
+          response.body,
+          statusCode: response.statusCode,
+          headers: response.headers,
+        );
       }
     }
     throw JsSpiderException(
-      '网络重放 $maxRounds 轮仍未拿到 ${action} 需要的响应（可能是蜘蛛自己死循环请求）',
+      '网络重放 $maxRounds 轮仍未拿到 $action 需要的响应（可能是蜘蛛自己死循环请求）',
     );
   }
 
@@ -241,14 +255,25 @@ class JsSpiderEngine {
   List<JsHttpRequest> _takeMissingRequests(String text) {
     final List<JsHttpRequest> out = <JsHttpRequest>[];
     try {
-      final String raw = evaluateToString(
+      final JsEvalResult result = _ensureRuntime().evaluate(
         'JSON.stringify(__m3HttpTakeMissing())',
       );
-      final Object? decoded = jsonDecode(raw);
-      if (decoded is List) {
-        for (final Object? item in decoded) {
-          if (item is String) {
-            out.add(JsHttpRequest.fromKey(item));
+      if (!result.isError) {
+        final Object? decoded = jsonDecode(result.stringResult);
+        if (decoded is List) {
+          for (final Object? item in decoded) {
+            if (item is Map) {
+              out.add(
+                JsHttpRequest.fromJson(
+                  item.map<String, dynamic>(
+                    (Object? key, Object? value) =>
+                        MapEntry<String, dynamic>('$key', value),
+                  ),
+                ),
+              );
+            } else if (item is String) {
+              out.add(JsHttpRequest.fromKey(item));
+            }
           }
         }
       }
@@ -315,36 +340,128 @@ function joinUrl(base, path) {
   return base.replace(/\/+$/, '') + '/' + String(path).replace(/^\/+/, '');
 }
 // P4 收口：`req()` 在进程内 QuickJS 里没有同步网络，用「先记录缺口、Dart 取回、重放」的方式补上。
+// 响应统一以对象保存：status/code/headers/body 都来自真实网络，不允许宿主猜成 200。
 var __m3HttpCache = {};
 var __m3HttpMissing = [];
-function __m3HttpReset() { __m3HttpCache = {}; __m3HttpMissing.length = 0; return true; }
-function __m3HttpKey(method, url, body) {
-  var m = String(method || 'GET').toUpperCase();
-  return m + ' ' + String(url) + (body ? ' #' + String(body) : '');
+var __m3HttpDetails = {};
+function __m3HttpReset() {
+  __m3HttpCache = {};
+  __m3HttpMissing.length = 0;
+  __m3HttpDetails = {};
+  return true;
 }
-function __m3HttpSeed(key, body) { __m3HttpCache[key] = String(body); return true; }
+function __m3HttpHeaderSignature(headers) {
+  var normalized = {};
+  for (var name in (headers || {})) {
+    if (Object.prototype.hasOwnProperty.call(headers, name)) {
+      normalized[String(name).toLowerCase()] = String(headers[name]);
+    }
+  }
+  var names = Object.keys(normalized).sort();
+  var parts = [];
+  for (var i = 0; i < names.length; i++) {
+    parts.push(names[i] + ':' + normalized[names[i]]);
+  }
+  return parts.join('\n');
+}
+function __m3HttpHash(text) {
+  var hash = 2166136261;
+  for (var i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return ('00000000' + (hash >>> 0).toString(16)).slice(-8);
+}
+function __m3HttpKey(method, url, body, headers) {
+  var m = String(method || 'GET').toUpperCase();
+  var key = m + ' ' + String(url);
+  var signature = __m3HttpHeaderSignature(headers);
+  if (signature) {
+    key += ' ##h' + __m3HttpHash(signature);
+  }
+  if (body) {
+    key += ' #' + String(body);
+  }
+  return key;
+}
+function __m3HttpSeed(key, body, status, headers) {
+  var code = (typeof status === 'number') ? status : 200;
+  var values = (headers && typeof headers === 'object') ? headers : {};
+  __m3HttpCache[key] = {
+    content: String(body),
+    body: String(body),
+    code: code,
+    status: code,
+    ok: code >= 200 && code < 300,
+    headers: values
+  };
+  return true;
+}
 function __m3HttpTakeMissing() {
-  var out = __m3HttpMissing.slice();
+  var out = [];
+  for (var i = 0; i < __m3HttpMissing.length; i++) {
+    var key = __m3HttpMissing[i];
+    var detail = __m3HttpDetails[key];
+    if (detail) {
+      out.push(detail);
+    } else {
+      out.push(key);
+    }
+  }
   __m3HttpMissing.length = 0;
   return out;
 }
-function req(url, options, postType) {
+function __m3HttpGet(url, options, postType) {
   if (url && typeof url === 'object') { options = url; url = options.url; }
   options = options || {};
-  var method = options.method || (postType ? 'POST' : 'GET');
-  var body = options.body != null ? options.body : (options.postBody || '');
-  var key = __m3HttpKey(method, url, body);
+  var method = String(options.method || (postType ? 'POST' : 'GET')).toUpperCase();
+  var body = options.body != null ? options.body : (options.postBody != null ? options.postBody : '');
+  var headers = {};
+  var rawHeaders = options.headers || options.header;
+  if (rawHeaders && typeof rawHeaders === 'object') {
+    for (var name in rawHeaders) {
+      if (Object.prototype.hasOwnProperty.call(rawHeaders, name)) {
+        headers[name] = String(rawHeaders[name]);
+      }
+    }
+  }
+  if (options.data != null) {
+    body = (typeof options.data === 'string') ? options.data : JSON.stringify(options.data);
+  } else if (body && typeof body === 'object') {
+    body = JSON.stringify(body);
+  }
+  if (body && typeof body === 'object') { body = JSON.stringify(body); }
+  body = (body === undefined || body === null) ? '' : String(body);
+  if (options.data != null && typeof options.data !== 'string') {
+    var hasJsonType = false;
+    for (var hname in headers) {
+      if (String(hname).toLowerCase() === 'content-type') { hasJsonType = true; }
+    }
+    if (!hasJsonType) { headers['content-type'] = 'application/json'; }
+  }
+  var key = __m3HttpKey(method, url, body, headers);
   if (Object.prototype.hasOwnProperty.call(__m3HttpCache, key)) {
     return __m3HttpCache[key];
+  }
+  if (!Object.prototype.hasOwnProperty.call(__m3HttpDetails, key)) {
+    __m3HttpDetails[key] = {
+      key: key,
+      method: method,
+      url: String(url),
+      body: body,
+      headers: headers
+    };
   }
   if (__m3HttpMissing.indexOf(key) < 0) { __m3HttpMissing.push(key); }
   throw new Error('__M3_HTTP_MISSING__ ' + key);
 }
+function req(url, options, postType) {
+  return __m3HttpGet(url, options, postType).body;
+}
 // 蜘蛛脚本对「网络函数」的写法不统一：海阔系的 `http()/request()` 返回响应对象，
-// `req()` 返回正文串。这里把三种都指到同一条重放通道，返回对象形状照海阔给。
+// `req()` 返回正文串。两者走同一条重放通道，并携带真实状态、响应头与 URL。
 function __m3HttpResponse(url, options) {
-  var body = req(url, options);
-  return { content: body, body: body, code: 200, status: 200, ok: true, headers: {} };
+  return __m3HttpGet(url, options);
 }
 function http(url, options) { return __m3HttpResponse(url, options); }
 function request(url, options) { return __m3HttpResponse(url, options); }
@@ -420,13 +537,15 @@ String jsonQuote(String raw) {
 /// 一次被 `req()` 记下的请求缺口。
 ///
 /// key 形如 `GET https://x/a` 或 `POST https://x/b #body`，与 JS 侧
-/// `__m3HttpKey` 逐字一致——它是缓存键，不能自己重新拼。
+/// `__m3HttpKey` 逐字一致——它是缓存键，不能自己重新拼。带请求头的请求在
+/// key 里附加 ` ##h<8-hex>` 签名，避免同一 URL 混用不同认证头时回放错响应。
 class JsHttpRequest {
   const JsHttpRequest({
     required this.key,
     required this.method,
     required this.url,
     required this.body,
+    this.headers = const <String, String>{},
   });
 
   factory JsHttpRequest.fromKey(String key) {
@@ -436,6 +555,10 @@ class JsHttpRequest {
     }
     final String method = key.substring(0, firstSpace);
     String rest = key.substring(firstSpace + 1);
+    final Match? headerSignature = RegExp(r' ##h[0-9a-f]{8}').firstMatch(rest);
+    if (headerSignature != null) {
+      rest = rest.replaceRange(headerSignature.start, headerSignature.end, '');
+    }
     String body = '';
     final int hash = rest.indexOf(' #');
     if (hash >= 0) {
@@ -445,16 +568,61 @@ class JsHttpRequest {
     return JsHttpRequest(key: key, method: method, url: rest, body: body);
   }
 
+  factory JsHttpRequest.fromJson(Map<String, dynamic> json) {
+    final String method = (json['method'] ?? 'GET').toString().toUpperCase();
+    final String url = (json['url'] ?? '').toString();
+    final String body = (json['body'] ?? '').toString();
+    String key = (json['key'] ?? '').toString();
+    if (key.isEmpty) {
+      key = '$method $url${body.isNotEmpty ? ' #$body' : ''}';
+    }
+    final Map<String, String> headers = <String, String>{};
+    final Object? rawHeaders = json['headers'];
+    if (rawHeaders is Map) {
+      rawHeaders.forEach((Object? name, Object? value) {
+        final String headerName = '${name ?? ''}'.trim();
+        if (headerName.isNotEmpty && value != null) {
+          headers[headerName] = '$value';
+        }
+      });
+    }
+    return JsHttpRequest(
+      key: key,
+      method: method,
+      url: url,
+      body: body,
+      headers: headers,
+    );
+  }
+
   final String key;
   final String method;
   final String url;
   final String body;
+  final Map<String, String> headers;
 
   bool get isPost => method.toUpperCase() != 'GET';
 }
 
-/// 取回一个请求的响应正文；抛异常表示这次取失败（会如实冒泡给调用方）。
-typedef JsHttpFetcher = Future<String> Function(JsHttpRequest request);
+/// 取回一个请求的完整响应；抛异常表示这次取失败（会如实冒泡给调用方）。
+class JsHttpResponse {
+  const JsHttpResponse({
+    required this.body,
+    this.statusCode = 200,
+    this.headers = const <String, String>{},
+    this.url = '',
+  });
+
+  final String body;
+  final int statusCode;
+  final Map<String, String> headers;
+  final String url;
+
+  bool get ok => statusCode >= 200 && statusCode < 300;
+}
+
+/// 取回一个请求的完整响应；抛异常表示这次取失败（会如实冒泡给调用方）。
+typedef JsHttpFetcher = Future<JsHttpResponse> Function(JsHttpRequest request);
 
 class JsSpiderException implements Exception {
   JsSpiderException(this.message);

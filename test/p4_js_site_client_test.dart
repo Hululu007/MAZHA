@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/catvod/js/js_script_cache.dart';
 import 'package:m3_catvod/catvod/js/js_site_client.dart';
-import 'package:m3_catvod/catvod/js/js_site_probe.dart';
 import 'package:m3_catvod/catvod/js/js_spider_engine.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 
@@ -80,7 +79,7 @@ module.exports = rule;
       httpFetcher: (JsHttpRequest request) async {
         urls.add(request.url);
         if (request.url.startsWith('/api/home')) {
-          return jsonEncode(<String, Object>{
+          return _response(<String, Object>{
             'class': <Object>[
               <String, String>{'type_id': 'movie', 'type_name': '电影'},
             ],
@@ -90,7 +89,7 @@ module.exports = rule;
           });
         }
         if (request.url.startsWith('/api/search')) {
-          return jsonEncode(<String, Object>{
+          return _response(<String, Object>{
             'items': <Object>[
               <String, String>{
                 'id': '101',
@@ -102,17 +101,17 @@ module.exports = rule;
           });
         }
         if (request.url.startsWith('/api/list')) {
-          return jsonEncode(<String, Object>{
+          return _response(<String, Object>{
             'list': <Object>[
               <String, String>{'vod_id': '201', 'vod_name': '分类片'},
             ],
           });
         }
         if (request.url.startsWith('/api/detail')) {
-          return jsonEncode(<String, Object>{'id': '101', 'name': '第一部'});
+          return _response(<String, Object>{'id': '101', 'name': '第一部'});
         }
         if (request.url.startsWith('/api/play')) {
-          return jsonEncode(<String, Object>{
+          return _response(<String, Object>{
             'parse': 0,
             'url': 'http://video.local/1.m3u8',
             'header': <String, String>{'Referer': 'https://site.local/'},
@@ -293,21 +292,21 @@ module.exports = rule;
     });
 
     test('jsScriptUrlOf 去 js: 前缀、只取分号前的地址', () {
-      final TvBoxSite prefixed = TvBoxSite(
+      const TvBoxSite prefixed = TvBoxSite(
         key: 'a',
         name: 'A',
         type: 4,
         api: 'js:https://a.com/spider.js;type=1',
       );
       expect(jsScriptUrlOf(prefixed), 'https://a.com/spider.js');
-      final TvBoxSite plain = TvBoxSite(
+      const TvBoxSite plain = TvBoxSite(
         key: 'b',
         name: 'B',
         type: 4,
         api: 'https://b.com/s.js',
       );
       expect(jsScriptUrlOf(plain), 'https://b.com/s.js');
-      final TvBoxSite cms = TvBoxSite(
+      const TvBoxSite cms = TvBoxSite(
         key: 'c',
         name: 'C',
         type: 4,
@@ -326,3 +325,6 @@ class _StaticFetcher implements JsScriptFetcher {
   @override
   Future<String> get(String url, int timeoutSeconds) async => source;
 }
+
+JsHttpResponse _response(Object value) =>
+    JsHttpResponse(body: jsonEncode(value));

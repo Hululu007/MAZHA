@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:m3_catvod/catvod/catvod_models.dart';
+import 'package:m3_catvod/catvod/js/js_http_transport.dart';
 import 'package:m3_catvod/catvod/js/js_script_cache.dart';
-import 'package:m3_catvod/catvod/js/js_site_probe.dart';
 import 'package:m3_catvod/catvod/js/js_spider_engine.dart';
 import 'package:m3_catvod/catvod/js/js_vod_parse.dart';
 
@@ -16,12 +16,7 @@ import 'package:m3_catvod/config/tvbox_config.dart';
 /// 并且走 [JsSpiderEngine.invokeWithHttp]，也就是 `req()` 缺响应时由 Dart 侧
 /// 补取后重放的那条通道。
 class JsSiteClient {
-  JsSiteClient._({
-    required this.siteKey,
-    required JsSpiderEngine engine,
-    required JsHttpFetcher fetcher,
-  }) : _engine = engine,
-       _fetcher = fetcher;
+  JsSiteClient._(this.siteKey, this._engine, this._fetcher);
 
   /// 打开一个站源：装载宿主库 → 取脚本 → `init(ext)`。
   static Future<JsSiteClient> open({
@@ -47,9 +42,9 @@ class JsSiteClient {
       timeoutSeconds: timeoutSeconds,
     );
     return JsSiteClient._(
-      siteKey: site.key,
-      engine: engine,
-      fetcher: httpFetcher ?? dioJsHttpFetch,
+      site.key,
+      engine,
+      httpFetcher ?? createTvBoxJsHttpFetcher(siteKey: site.key),
     );
   }
 
@@ -60,7 +55,7 @@ class JsSiteClient {
   /// 本次会话里由 Dart 侧补取的真实网络次数。
   int fetches = 0;
 
-  Future<String> _fetch(JsHttpRequest request) {
+  Future<JsHttpResponse> _fetch(JsHttpRequest request) {
     fetches++;
     return _fetcher(request);
   }

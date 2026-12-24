@@ -8,9 +8,14 @@
 import 'package:m3_catvod/catvod/aliyun_auth.dart';
 import 'package:m3_catvod/catvod/aliyun_pan.dart';
 import 'package:m3_catvod/catvod/aliyun_token_store.dart';
+import 'package:m3_catvod/catvod/baidu_pan.dart';
+import 'package:m3_catvod/catvod/baidu_session.dart';
 import 'package:m3_catvod/catvod/cloud_drive_cache.dart';
+import 'package:m3_catvod/catvod/cloud_http.dart';
 import 'package:m3_catvod/catvod/quark_pan.dart';
 import 'package:m3_catvod/catvod/quark_tv_api.dart';
+import 'package:m3_catvod/catvod/uc_pan.dart';
+import 'package:m3_catvod/catvod/uc_session.dart';
 import 'package:m3_catvod/tvbox/tvbox_persistent_cache.dart';
 
 class CloudDriveException implements Exception {
@@ -482,7 +487,10 @@ class QuarkCloudDriveProvider implements CloudDriveProvider {
           '分享令牌缺失，请重新解析分享链接',
         );
       }
-      final QuarkPan pan = await _client(requireLogin: true);
+      // Public share listing works without a Quark account; only download /
+      // transfer requires one. Keeping this step anonymous preserves the
+      // detail-page behavior where episodes are visible before login.
+      final QuarkPan pan = await _client(requireLogin: false);
       final List<QuarkFile> files = await pan.listShare(
         share.shareId,
         stoken,
@@ -946,6 +954,673 @@ class AliyunCloudDriveProvider implements CloudDriveProvider {
   }
 }
 
+String _driveAccountId(String prefix, String cookie) {
+  final String raw = cookie.trim();
+  if (raw.isEmpty) return 'anonymous';
+  return '${prefix}_${TvBoxPersistentCache.sha256Hex(raw).substring(0, 16)}';
+}
+
+CloudDriveException _cloudDriveError(String providerId, Object error) {
+  if (error is CloudDriveException) return error;
+  if (error is CloudPanException) {
+    return CloudDriveException(
+      providerId,
+      error.code,
+      error.message,
+      needsAuth: error.needsAuth,
+      retryable: error.retryable,
+    );
+  }
+  return _wrap(providerId, error);
+}
+
+/// P11: real Baidu Pan adapter built on [BaiduPanClient].
+///
+/// Share links can be browsed anonymously; obtaining a signed download URL
+/// requires a logged-in Baidu cookie (BDUSS). Direct share playback does not
+/// copy the file into the user's drive.
+class BaiduCloudDriveProvider implements CloudDriveProvider {
+  BaiduCloudDriveProvider({
+    BaiduPanClient? pan,
+    BaiduCredential? credential,
+    DateTime Function()? clock,
+  }) : _pan = pan ?? BaiduPanClient(),
+       _credential = credential ?? BaiduCredential(),
+       _clock = clock ?? DateTime.now;
+
+  final BaiduPanClient _pan;
+  final BaiduCredential _credential;
+  final DateTime Function() _clock;
+  final Map<String, CloudDriveFile> _selected = <String, CloudDriveFile>{};
+
+  @override
+  String get providerId => 'baidu';
+
+  Future<String> _cookie() async {
+    await _credential.load();
+    return BaiduCredential.cookie;
+  }
+
+  Map<String, Object?> _shareExtra(BaiduShareInfo info) => <String, Object?>{
+    'short': info.short,
+    'surl': info.surl,
+    'shareId': info.shareId,
+    'uk': info.uk,
+    'sekey': info.sekey,
+    'shareCookie': info.shareCookie,
+    'sharePasscode': info.passcode,
+  };
+
+  BaiduShareInfo? _infoOf(Map<String, Object?> extra) {
+    final String short = '${extra['short'] ?? ''}';
+    final String shareId = '${extra['shareId'] ?? ''}';
+    final String uk = '${extra['uk'] ?? ''}';
+    final String sekey = '${extra['sekey'] ?? ''}';
+    if (short.isEmpty || shareId.isEmpty || uk.isEmpty) return null;
+    return BaiduShareInfo(
+      short: short,
+      surl: '${extra['surl'] ?? verifySurl(short)}',
+      passcode: '${extra['sharePasscode'] ?? ''}',
+      shareId: shareId,
+      uk: uk,
+      sekey: sekey,
+      shareCookie: '${extra['shareCookie'] ?? ''}',
+    );
+  }
+
+  Future<BaiduShareInfo> _ensureInfo(CloudDriveShare share) async {
+    final BaiduShareInfo? existing = _infoOf(share.extra);
+    if (existing != null) return existing;
+    final BaiduShareInfo info = await _pan.resolveShare(
+      share.url,
+      passcode: share.passcode,
+      accountCookie: await _cookie(),
+    );
+    return info;
+  }
+
+  @override
+  Future<CloudDriveAccount> authenticate({Map<String, String>? options}) async {
+    try {
+      final String supplied = (options?['cookie'] ?? '').trim();
+      final String cookie = supplied.isNotEmpty ? supplied : await _cookie();
+      if (cookie.isEmpty || !BaiduCredential.isSessionCookie(cookie)) {
+        throw const CloudDriveException(
+          'baidu',
+          'auth_required',
+          '请先在「网盘账号」完成百度网盘登录',
+          needsAuth: true,
+        );
+      }
+      final BaiduSessionResult result = await refreshBaiduSession(cookie);
+      if (result.changed) await _credential.save(result.cookie);
+      if (!result.loggedIn) {
+        if (result.unknown) {
+          throw const CloudDriveException(
+            'baidu',
+            'validation_unknown',
+            '暂时无法确认百度网盘会话状态',
+            retryable: true,
+          );
+        }
+        throw const CloudDriveException(
+          'baidu',
+          'auth_required',
+          '百度网盘会话已失效，请重新登录',
+          needsAuth: true,
+        );
+      }
+      return CloudDriveAccount(
+        providerId: providerId,
+        accountId: _driveAccountId('b', result.cookie),
+        displayName: '百度网盘',
+      );
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<CloudDriveSession?> currentSession() async {
+    final String cookie = await _cookie();
+    if (!BaiduCredential.isSessionCookie(cookie)) return null;
+    return CloudDriveSession(
+      providerId: providerId,
+      accountId: _driveAccountId('b', cookie),
+      accessToken: cookie,
+    );
+  }
+
+  @override
+  Future<CloudDriveSession> refreshToken() async {
+    await validateSession();
+    return (await currentSession())!;
+  }
+
+  @override
+  Future<void> validateSession() async {
+    try {
+      final String cookie = await _cookie();
+      if (cookie.isEmpty || !BaiduCredential.isSessionCookie(cookie)) {
+        throw const CloudDriveException(
+          'baidu',
+          'auth_required',
+          '请先登录百度网盘',
+          needsAuth: true,
+        );
+      }
+      final BaiduSessionResult result = await refreshBaiduSession(cookie);
+      if (result.changed) await _credential.save(result.cookie);
+      if (!result.loggedIn) {
+        if (result.unknown) {
+          throw const CloudDriveException(
+            'baidu',
+            'validation_unknown',
+            '暂时无法确认百度网盘会话状态',
+            retryable: true,
+          );
+        }
+        throw const CloudDriveException(
+          'baidu',
+          'auth_required',
+          '百度网盘会话已失效，请重新登录',
+          needsAuth: true,
+        );
+      }
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<void> logout() => revokeSession();
+
+  @override
+  Future<void> revokeSession() async {
+    await _credential.clear();
+    _selected.clear();
+  }
+
+  @override
+  Future<CloudDriveShare> resolveShare(
+    String link, {
+    String passcode = '',
+  }) async {
+    try {
+      final BaiduShareInfo info = await _pan.resolveShare(
+        link,
+        passcode: passcode,
+        accountCookie: await _cookie(),
+      );
+      return CloudDriveShare(
+        providerId: providerId,
+        shareId: info.shareId,
+        url: link,
+        passcode: info.passcode,
+        title: '百度网盘',
+        extra: _shareExtra(info),
+      );
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<List<CloudDriveFile>> listFiles(
+    CloudDriveShare share, {
+    String parentId = 'root',
+    int page = 1,
+    int pageSize = 50,
+    String sort = '',
+  }) async {
+    try {
+      final BaiduShareInfo info = await _ensureInfo(share);
+      final List<BaiduPanFile> files = await _pan.listShare(
+        info,
+        parentId: parentId,
+        page: page,
+        pageSize: pageSize,
+        accountCookie: await _cookie(),
+      );
+      final List<CloudDriveFile> out = <CloudDriveFile>[];
+      for (final BaiduPanFile item in files) {
+        final String id = item.isDir
+            ? (item.path.isNotEmpty ? item.path : item.fsId)
+            : item.fsId;
+        final CloudDriveFile file = CloudDriveFile(
+          providerId: providerId,
+          id: id,
+          name: item.name,
+          isDir: item.isDir,
+          size: item.size,
+          parentId: parentId,
+        );
+        _selected[id] = file;
+        if (item.fsId != id) _selected[item.fsId] = file;
+        out.add(file);
+      }
+      return out;
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<CloudDriveFile?> selectFile(String fileId) async => _selected[fileId];
+
+  Future<CloudDriveDownload> _download(
+    CloudDriveShare share,
+    BaiduShareInfo info,
+    CloudDriveFile file,
+  ) async {
+    if (file.isDir) {
+      throw const CloudDriveException('baidu', 'not_a_file', '目录没有可播放的下载地址');
+    }
+    final BaiduDownloadTarget target = await _pan.resolveDownload(
+      info,
+      BaiduPanFile(
+        fsId: file.id,
+        name: file.name,
+        isDir: file.isDir,
+        size: file.size,
+        path: '',
+      ),
+      accountCookie: await _cookie(),
+    );
+    final DateTime now = _clock();
+    _selected[file.id] = file;
+    return CloudDriveDownload(
+      providerId: providerId,
+      fileId: file.id,
+      url: target.url,
+      headers: target.headers,
+      fetchedAt: now,
+      expiresAt: now.add(const Duration(minutes: 15)),
+      extra: <String, Object?>{
+        'shareUrl': share.url,
+        'sharePasscode': share.passcode,
+        'fileParentId': file.parentId,
+      },
+    );
+  }
+
+  @override
+  Future<CloudDriveDownload> resolveDownload(
+    CloudDriveShare share,
+    CloudDriveFile file, {
+    bool persistToDrive = false,
+  }) async {
+    try {
+      final BaiduShareInfo info = await _ensureInfo(share);
+      return await _download(share, info, file);
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<CloudDriveDownload> refreshDownloadUrl(
+    CloudDriveDownload previous,
+  ) async {
+    try {
+      final String url = '${previous.extra['shareUrl'] ?? ''}';
+      final String passcode = '${previous.extra['sharePasscode'] ?? ''}';
+      if (url.isEmpty) {
+        throw const CloudDriveException(
+          'baidu',
+          'refresh_not_possible',
+          '缺少分享地址，请重新解析该文件',
+        );
+      }
+      final CloudDriveShare share = await resolveShare(url, passcode: passcode);
+      final CloudDriveFile file = CloudDriveFile(
+        providerId: providerId,
+        id: previous.fileId,
+        name: '',
+        isDir: false,
+        parentId: '${previous.extra['fileParentId'] ?? ''}',
+      );
+      return await _download(share, await _ensureInfo(share), file);
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<Map<String, String>> getPlaybackHeaders(String url) async =>
+      <String, String>{
+        'User-Agent': baiduPanDownloadUa,
+        'Referer': 'https://pan.baidu.com/',
+        'Accept': '*/*',
+      };
+}
+
+/// P11: real UC drive adapter built on [UcPanClient].
+class UcCloudDriveProvider implements CloudDriveProvider {
+  UcCloudDriveProvider({
+    UcPanClient? pan,
+    UcCredential? credential,
+    DateTime Function()? clock,
+  }) : _pan = pan ?? UcPanClient(),
+       _credential = credential ?? UcCredential(),
+       _clock = clock ?? DateTime.now;
+
+  final UcPanClient _pan;
+  final UcCredential _credential;
+  final DateTime Function() _clock;
+  final Map<String, UcPanFile> _files = <String, UcPanFile>{};
+  final Map<String, CloudDriveFile> _selected = <String, CloudDriveFile>{};
+
+  @override
+  String get providerId => 'uc';
+
+  Future<String> _cookie() async {
+    await _credential.load();
+    return UcCredential.cookie;
+  }
+
+  Map<String, Object?> _shareExtra(UcShareInfo info) => <String, Object?>{
+    'pwdId': info.pwdId,
+    'stoken': info.stoken,
+    'shareCookie': info.shareCookie,
+    'sharePasscode': info.passcode,
+  };
+
+  UcShareInfo? _infoOf(Map<String, Object?> extra) {
+    final String pwdId = '${extra['pwdId'] ?? ''}';
+    final String stoken = '${extra['stoken'] ?? ''}';
+    if (pwdId.isEmpty || stoken.isEmpty) return null;
+    return UcShareInfo(
+      pwdId: pwdId,
+      passcode: '${extra['sharePasscode'] ?? ''}',
+      stoken: stoken,
+      shareCookie: '${extra['shareCookie'] ?? ''}',
+    );
+  }
+
+  Future<UcShareInfo> _ensureInfo(CloudDriveShare share) async {
+    final UcShareInfo? existing = _infoOf(share.extra);
+    if (existing != null) return existing;
+    return _pan.resolveShare(share.url, passcode: share.passcode);
+  }
+
+  @override
+  Future<CloudDriveAccount> authenticate({Map<String, String>? options}) async {
+    try {
+      final String supplied = (options?['cookie'] ?? '').trim();
+      final String cookie = supplied.isNotEmpty ? supplied : await _cookie();
+      if (cookie.isEmpty || !UcCredential.isSessionCookie(cookie)) {
+        throw const CloudDriveException(
+          'uc',
+          'auth_required',
+          '请先在「网盘账号」完成 UC 网盘登录',
+          needsAuth: true,
+        );
+      }
+      final UcSessionResult result = await refreshUcSession(cookie);
+      if (result.changed) await _credential.save(result.cookie);
+      if (!result.loggedIn) {
+        if (result.unknown) {
+          throw const CloudDriveException(
+            'uc',
+            'validation_unknown',
+            '暂时无法确认 UC 网盘会话状态',
+            retryable: true,
+          );
+        }
+        throw const CloudDriveException(
+          'uc',
+          'auth_required',
+          'UC 网盘会话已失效，请重新登录',
+          needsAuth: true,
+        );
+      }
+      return CloudDriveAccount(
+        providerId: providerId,
+        accountId: _driveAccountId('u', result.cookie),
+        displayName: result.nickname.isNotEmpty ? result.nickname : 'UC 网盘',
+      );
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<CloudDriveSession?> currentSession() async {
+    final String cookie = await _cookie();
+    if (!UcCredential.isSessionCookie(cookie)) return null;
+    return CloudDriveSession(
+      providerId: providerId,
+      accountId: _driveAccountId('u', cookie),
+      accessToken: cookie,
+    );
+  }
+
+  @override
+  Future<CloudDriveSession> refreshToken() async {
+    await validateSession();
+    return (await currentSession())!;
+  }
+
+  @override
+  Future<void> validateSession() async {
+    try {
+      final String cookie = await _cookie();
+      if (cookie.isEmpty || !UcCredential.isSessionCookie(cookie)) {
+        throw const CloudDriveException(
+          'uc',
+          'auth_required',
+          '请先登录 UC 网盘',
+          needsAuth: true,
+        );
+      }
+      final UcSessionResult result = await refreshUcSession(cookie);
+      if (result.changed) await _credential.save(result.cookie);
+      if (!result.loggedIn) {
+        if (result.unknown) {
+          throw const CloudDriveException(
+            'uc',
+            'validation_unknown',
+            '暂时无法确认 UC 网盘会话状态',
+            retryable: true,
+          );
+        }
+        throw const CloudDriveException(
+          'uc',
+          'auth_required',
+          'UC 网盘会话已失效，请重新登录',
+          needsAuth: true,
+        );
+      }
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<void> logout() => revokeSession();
+
+  @override
+  Future<void> revokeSession() async {
+    await _credential.clear();
+    _files.clear();
+    _selected.clear();
+  }
+
+  @override
+  Future<CloudDriveShare> resolveShare(
+    String link, {
+    String passcode = '',
+  }) async {
+    try {
+      final UcShareInfo info = await _pan.resolveShare(
+        link,
+        passcode: passcode,
+      );
+      return CloudDriveShare(
+        providerId: providerId,
+        shareId: info.pwdId,
+        url: link,
+        passcode: info.passcode,
+        title: 'UC 网盘',
+        extra: _shareExtra(info),
+      );
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<List<CloudDriveFile>> listFiles(
+    CloudDriveShare share, {
+    String parentId = 'root',
+    int page = 1,
+    int pageSize = 50,
+    String sort = '',
+  }) async {
+    try {
+      final UcShareInfo info = await _ensureInfo(share);
+      final List<UcPanFile> files = await _pan.listShare(
+        info,
+        parentId: parentId,
+        page: page,
+        pageSize: pageSize,
+        cookie: await _cookie(),
+      );
+      final List<CloudDriveFile> out = <CloudDriveFile>[];
+      for (final UcPanFile item in files) {
+        final CloudDriveFile file = CloudDriveFile(
+          providerId: providerId,
+          id: item.fid,
+          name: item.name,
+          isDir: item.isDir,
+          size: item.size,
+          parentId: parentId,
+        );
+        _files[item.fid] = item;
+        _selected[item.fid] = file;
+        out.add(file);
+      }
+      return out;
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<CloudDriveFile?> selectFile(String fileId) async => _selected[fileId];
+
+  Future<UcPanFile?> _findFile(UcShareInfo info, CloudDriveFile file) async {
+    final UcPanFile? known = _files[file.id];
+    if (known != null) return known;
+    final String parentId = file.parentId.isEmpty ? 'root' : file.parentId;
+    for (int page = 1; page <= 20; page++) {
+      final List<UcPanFile> files = await _pan.listShare(
+        info,
+        parentId: parentId,
+        page: page,
+        pageSize: 100,
+        cookie: await _cookie(),
+      );
+      for (final UcPanFile item in files) {
+        _files[item.fid] = item;
+      }
+      final UcPanFile? hit = _files[file.id];
+      if (hit != null) return hit;
+      if (files.length < 100) break;
+    }
+    return null;
+  }
+
+  Future<CloudDriveDownload> _download(
+    CloudDriveShare share,
+    UcShareInfo info,
+    CloudDriveFile file,
+  ) async {
+    if (file.isDir) {
+      throw const CloudDriveException('uc', 'not_a_file', '目录没有可播放的下载地址');
+    }
+    final UcPanFile? uf = await _findFile(info, file);
+    if (uf == null) {
+      throw const CloudDriveException(
+        'uc',
+        'file_token_missing',
+        '分享文件令牌缺失，请重新加载文件列表后再试',
+      );
+    }
+    final UcDownloadTarget target = await _pan.resolveDownload(
+      info,
+      uf,
+      cookie: await _cookie(),
+    );
+    final DateTime now = _clock();
+    _selected[file.id] = file;
+    return CloudDriveDownload(
+      providerId: providerId,
+      fileId: file.id,
+      url: target.url,
+      headers: target.headers,
+      fetchedAt: now,
+      expiresAt: now.add(const Duration(minutes: 10)),
+      extra: <String, Object?>{
+        'shareUrl': share.url,
+        'sharePasscode': share.passcode,
+        'fileParentId': file.parentId,
+      },
+    );
+  }
+
+  @override
+  Future<CloudDriveDownload> resolveDownload(
+    CloudDriveShare share,
+    CloudDriveFile file, {
+    bool persistToDrive = false,
+  }) async {
+    try {
+      final UcShareInfo info = await _ensureInfo(share);
+      return await _download(share, info, file);
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<CloudDriveDownload> refreshDownloadUrl(
+    CloudDriveDownload previous,
+  ) async {
+    try {
+      final String url = '${previous.extra['shareUrl'] ?? ''}';
+      final String passcode = '${previous.extra['sharePasscode'] ?? ''}';
+      if (url.isEmpty) {
+        throw const CloudDriveException(
+          'uc',
+          'refresh_not_possible',
+          '缺少分享地址，请重新解析该文件',
+        );
+      }
+      final CloudDriveShare share = await resolveShare(url, passcode: passcode);
+      final CloudDriveFile file = CloudDriveFile(
+        providerId: providerId,
+        id: previous.fileId,
+        name: '',
+        isDir: false,
+        parentId: '${previous.extra['fileParentId'] ?? ''}',
+      );
+      return await _download(share, await _ensureInfo(share), file);
+    } on Object catch (error) {
+      throw _cloudDriveError(providerId, error);
+    }
+  }
+
+  @override
+  Future<Map<String, String>> getPlaybackHeaders(String url) async =>
+      <String, String>{
+        'User-Agent': ucPanUa,
+        'Referer': 'https://drive.uc.cn/',
+        'Accept': '*/*',
+      };
+}
+
 class CloudDriveProviderRegistry {
   CloudDriveProviderRegistry({
     Map<String, CloudDriveProvider>? providers,
@@ -956,6 +1631,8 @@ class CloudDriveProviderRegistry {
         <String, CloudDriveProvider>{
           'quark': QuarkCloudDriveProvider(),
           'aliyun': AliyunCloudDriveProvider(),
+          'baidu': BaiduCloudDriveProvider(),
+          'uc': UcCloudDriveProvider(),
         };
     for (final MapEntry<String, CloudDriveProvider> item in base.entries) {
       final String id = item.key.trim().toLowerCase();

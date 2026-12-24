@@ -37,11 +37,14 @@ module.exports = rule;
         type: 4,
         api: 'https://stub.local/demo.js',
       ),
-      cache: JsScriptCache(fetcher: _StaticFetcher(spider), cacheDir: temp),
+      cache: JsScriptCache(
+        fetcher: const _StaticFetcher(spider),
+        cacheDir: temp,
+      ),
       loadHostLibs: false,
       httpFetcher: (JsHttpRequest request) async {
         urls.add(request.url);
-        return jsonEncode(<String, Object>{
+        return _response(<String, Object>{
           'list': <Object>[
             <String, String>{'vod_id': '201', 'vod_name': '筛选结果'},
           ],
@@ -95,3 +98,6 @@ class _StaticFetcher implements JsScriptFetcher {
   @override
   Future<String> get(String url, int timeoutSeconds) async => source;
 }
+
+JsHttpResponse _response(Object value) =>
+    JsHttpResponse(body: jsonEncode(value));

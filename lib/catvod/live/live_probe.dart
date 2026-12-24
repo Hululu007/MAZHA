@@ -14,6 +14,8 @@ class LiveLoad {
     required this.format,
     this.preview = '',
     this.epg = emptyEpg,
+    this.fromCache = false,
+    this.error,
   });
 
   final LivePlaylist playlist;
@@ -29,6 +31,12 @@ class LiveLoad {
 
   /// 正文开头的一小段（空白折叠、截断）。认不出格式时靠它判断对方到底给的是什么。
   final String preview;
+
+  /// 本次结果是回退到旧缓存得到的（网络刷新失败）。
+  final bool fromCache;
+
+  /// 刷新失败但仍用缓存时的错误；成功直取时为 null。
+  final String? error;
 }
 
 /// 一条直播源的诊断结论。

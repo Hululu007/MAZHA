@@ -125,10 +125,16 @@ class CachedCloudDriveProvider implements CloudDriveProvider {
       final String fileId = '${m['fileId'] ?? ''}';
       if (url.isEmpty || fileId.isEmpty) return null;
       final Map<String, String> headers = <String, String>{};
+      bool strippedCredential = false;
       final Object? rawHeaders = m['headers'];
       if (rawHeaders is Map) {
         for (final MapEntry<dynamic, dynamic> item in rawHeaders.entries) {
-          headers['${item.key}'] = '${item.value}';
+          final String key = '${item.key}';
+          if (_isSensitiveHeader(key)) {
+            strippedCredential = true;
+            continue;
+          }
+          headers[key] = '${item.value}';
         }
       }
       final Map<String, Object?> extra = <String, Object?>{};
@@ -148,7 +154,9 @@ class CachedCloudDriveProvider implements CloudDriveProvider {
         url: url,
         headers: headers,
         fetchedAt: fetchedAt,
-        expiresAt: expiresAt,
+        // Legacy cache files may contain auth headers. Force a fresh provider
+        // resolve instead of playing with a stripped credential.
+        expiresAt: strippedCredential ? fetchedAt : expiresAt,
         extra: extra,
       );
     } on Object {
@@ -156,17 +164,32 @@ class CachedCloudDriveProvider implements CloudDriveProvider {
     }
   }
 
-  static Map<String, Object?> _encodeDownload(CloudDriveDownload download) =>
-      <String, Object?>{
-        'providerId': download.providerId,
-        'fileId': download.fileId,
-        'savedFileId': download.savedFileId,
-        'url': download.url,
-        'headers': download.headers,
-        'fetchedAt': download.fetchedAt.toIso8601String(),
-        'expiresAt': download.expiresAt?.toIso8601String(),
-        'extra': download.extra,
-      };
+  static bool _isSensitiveHeader(String key) {
+    final String lower = key.toLowerCase();
+    return lower == 'cookie' ||
+        lower == 'authorization' ||
+        lower == 'proxy-authorization' ||
+        lower == 'set-cookie';
+  }
+
+  static bool _hasSensitiveHeaders(Map<String, String> headers) =>
+      headers.keys.any(_isSensitiveHeader);
+
+  /// Returns null when the download carries credentials in headers: those
+  /// values belong in the session store, never in the playback URL cache.
+  static Map<String, Object?>? _encodeDownload(CloudDriveDownload download) {
+    if (_hasSensitiveHeaders(download.headers)) return null;
+    return <String, Object?>{
+      'providerId': download.providerId,
+      'fileId': download.fileId,
+      'savedFileId': download.savedFileId,
+      'url': download.url,
+      'headers': download.headers,
+      'fetchedAt': download.fetchedAt.toIso8601String(),
+      'expiresAt': download.expiresAt?.toIso8601String(),
+      'extra': download.extra,
+    };
+  }
 
   @override
   Future<CloudDriveAccount> authenticate({Map<String, String>? options}) =>
@@ -318,12 +341,10 @@ class CachedCloudDriveProvider implements CloudDriveProvider {
         final CloudDriveDownload refreshed = await delegate.refreshDownloadUrl(
           cached,
         );
-        await _write(
-          TvBoxCacheNamespaces.playbackUrl,
-          key,
-          scope,
-          _encodeDownload(refreshed),
-        );
+        final Map<String, Object?>? encoded = _encodeDownload(refreshed);
+        if (encoded != null) {
+          await _write(TvBoxCacheNamespaces.playbackUrl, key, scope, encoded);
+        }
         return refreshed;
       } on Object {
         // Refresh is best effort; fall through to a fresh provider resolve.
@@ -334,13 +355,16 @@ class CachedCloudDriveProvider implements CloudDriveProvider {
       file,
       persistToDrive: persistToDrive,
     );
-    await _write(
-      TvBoxCacheNamespaces.playbackUrl,
-      key,
-      scope,
-      _encodeDownload(download),
-      ttl: const Duration(minutes: 5),
-    );
+    final Map<String, Object?>? encoded = _encodeDownload(download);
+    if (encoded != null) {
+      await _write(
+        TvBoxCacheNamespaces.playbackUrl,
+        key,
+        scope,
+        encoded,
+        ttl: const Duration(minutes: 5),
+      );
+    }
     return download;
   }
 

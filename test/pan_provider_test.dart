@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
 import 'package:m3_catvod/catvod/catvod_repository.dart';
+import 'package:m3_catvod/catvod/cloud_drive_provider.dart';
 import 'package:m3_catvod/catvod/kernel_route.dart';
 import 'package:m3_catvod/catvod/pan_provider.dart';
 import 'package:m3_catvod/catvod/pending_playback.dart';
@@ -34,6 +35,29 @@ class _RepoThrows extends CatVodRepository {
   }
 }
 
+class _ThrowingDriveProvider implements CloudDriveProvider {
+  _ThrowingDriveProvider(this.providerId);
+
+  @override
+  final String providerId;
+
+  @override
+  Future<CloudDriveShare> resolveShare(
+    String link, {
+    String passcode = '',
+  }) async {
+    throw CloudDriveException(
+      providerId,
+      'auth_required',
+      providerId == 'baidu' ? '百度网盘需要授权' : 'UC网盘需要授权',
+      needsAuth: true,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _RepoOk extends CatVodRepository {
   _RepoOk() : super(routeMode: RouteMode.off);
 
@@ -44,10 +68,8 @@ class _RepoOk extends CatVodRepository {
     required String id,
     bool forceProxy = false,
     List<String>? vipFlags,
-  }) async => const PlayerContent(
-    parse: 0,
-    url: 'https://cdn.example.com/a.mp4',
-  );
+  }) async =>
+      const PlayerContent(parse: 0, url: 'https://cdn.example.com/a.mp4');
 }
 
 void main() {
@@ -123,21 +145,24 @@ void main() {
     });
 
     test('只有线路名时只认品牌词（优汐不是品牌，认不出就是 unknown）', () {
-      final PanDetection noBrand =
-          detectPanProvider(id: '9001', lineName: '优汐 1');
+      final PanDetection noBrand = detectPanProvider(
+        id: '9001',
+        lineName: '优汐 1',
+      );
       expect(noBrand.provider, PanProvider.unknown);
       expect(noBrand.labelProviders, isEmpty);
 
       // 品牌词仍然有效，但只是弱证据。
-      final PanDetection branded =
-          detectPanProvider(id: '9001', lineName: '夸克 1');
+      final PanDetection branded = detectPanProvider(
+        id: '9001',
+        lineName: '夸克 1',
+      );
       expect(branded.provider, PanProvider.quark);
       expect(branded.evidence, PanEvidence.label);
     });
 
     test('线路名同时提到两个网盘时不允许猜', () {
-      final PanDetection d =
-          detectPanProvider(id: '9001', lineName: '夸克/百度');
+      final PanDetection d = detectPanProvider(id: '9001', lineName: '夸克/百度');
       expect(d.provider, PanProvider.unknown);
       expect(d.labelProviders.length, 2);
     });
@@ -148,7 +173,10 @@ void main() {
         detectPanProvider(id: 'https://115.com/s/abc').provider,
         PanProvider.pan115,
       );
-      expect(detectPanProvider(id: 'tianyi://abc').provider, PanProvider.tianyi);
+      expect(
+        detectPanProvider(id: 'tianyi://abc').provider,
+        PanProvider.tianyi,
+      );
       expect(detectPanProvider(id: '123://abc').provider, PanProvider.pan123);
       expect(
         detectPanProvider(id: 'https://www.123pan.com/s/abc').provider,
@@ -188,11 +216,11 @@ void main() {
 
     test('1) 原始 flag 原样保留（含槽位，一个字都没改）', () {
       final List<EpisodeGroup> groups = build().episodeGroups;
-      expect(
-        groups.map((EpisodeGroup g) => g.flag).toList(),
-        <String>['轉存原畫#01', '分享原畫#02', '代理普畫#03'],
-        reason: 'spider 依赖原始 flag，显示名再好看也不能动它',
-      );
+      expect(groups.map((EpisodeGroup g) => g.flag).toList(), <String>[
+        '轉存原畫#01',
+        '分享原畫#02',
+        '代理普畫#03',
+      ], reason: 'spider 依赖原始 flag，显示名再好看也不能动它');
     });
 
     test('2) 三条线路显示名恢复为用户确认的夸父原 / 夸父智 / 嘟嘟无限', () {
@@ -211,18 +239,18 @@ void main() {
         expect(g.flag.contains('夸父') || g.flag.contains('嘟嘟无限'), isFalse);
         expect(g.lineName.contains('#'), isFalse);
         expect(g.sourceName.contains('#'), isFalse);
-        expect(g.sourceName.contains('夸父') || g.sourceName.contains('嘟嘟无限'), isFalse,
-            reason: 'sourceName 是站源原始名，供 provider 弱证据与日志用');
+        expect(
+          g.sourceName.contains('夸父') || g.sourceName.contains('嘟嘟无限'),
+          isFalse,
+          reason: 'sourceName 是站源原始名，供 provider 弱证据与日志用',
+        );
       }
     });
 
     test('4) Spider 仍收到原始 flag：withEpisodes 回写后 from 不变', () {
       final Vod vod = build();
       final Vod rebuilt = vod.withEpisodes(vod.episodeGroups);
-      expect(
-        rebuilt.vodPlayFrom,
-        '轉存原畫#01\$\$\$分享原畫#02\$\$\$代理普畫#03',
-      );
+      expect(rebuilt.vodPlayFrom, '轉存原畫#01\$\$\$分享原畫#02\$\$\$代理普畫#03');
     });
 
     test('5) Provider 仍按真实分享信息识别', () {
@@ -302,19 +330,34 @@ void main() {
 
   group('详情页线路名来源：只认 label，不拿 flag 当名字', () {
     test('详情页芯片用 EpisodeGroup.label 渲染，flag 只留给 spider', () {
-      final String src =
-          File('lib/ui/detail/unified_detail_view.dart').readAsStringSync();
-    final String selection = File('lib/ui/detail/episode_selection.dart').readAsStringSync();
-      expect(src.contains('groups[i].label') || selection.contains('groups[i].label'), isTrue,
-          reason: '线路芯片必须显示 name/label 轴');
-      expect(src.contains('groups[i].flag') || selection.contains('groups[i].flag'), isFalse,
-          reason: 'flag 是给 spider 的原始值，不能再直接显示');
+      final String src = File('lib/ui/detail/unified_detail_view.dart')
+          .readAsStringSync();
+      final String selection = File('lib/ui/detail/episode_selection.dart')
+          .readAsStringSync();
+      expect(
+        src.contains('groups[i].label') ||
+            selection.contains('groups[i].label'),
+        isTrue,
+        reason: '线路芯片必须显示 name/label 轴',
+      );
+      expect(
+        src.contains('groups[i].flag') || selection.contains('groups[i].flag'),
+        isFalse,
+        reason: 'flag 是给 spider 的原始值，不能再直接显示',
+      );
     });
   });
 
-  group('CatVodRepository.player：按 provider 分派', () {
-    test('百度分享链明确拒绝，不借用夸克接口', () async {
-      final CatVodRepository repo = CatVodRepository(routeMode: RouteMode.off);
+  group('CatVodRepository.player：统一网盘 Provider 分派', () {
+    test('百度分享链交给 baidu Provider，授权错误保留 code', () async {
+      final CatVodRepository repo = CatVodRepository(
+        routeMode: RouteMode.off,
+        cloudDriveRegistry: CloudDriveProviderRegistry(
+          providers: <String, CloudDriveProvider>{
+            'baidu': _ThrowingDriveProvider('baidu'),
+          },
+        ),
+      );
       await expectLater(
         repo.player(
           siteKey: '玩偶',
@@ -322,17 +365,30 @@ void main() {
           id: 'https://pan.baidu.com/s/1AbCdEf',
         ),
         throwsA(
-          isA<SourcePlayException>().having(
-            (SourcePlayException e) => e.message,
-            'message',
-            allOf(contains('百度网盘'), contains('只接入了夸克')),
-          ),
+          isA<SourcePlayException>()
+              .having(
+                (SourcePlayException e) => e.message,
+                'message',
+                contains('百度网盘需要授权'),
+              )
+              .having(
+                (SourcePlayException e) => e.code,
+                'code',
+                'auth_required',
+              ),
         ),
       );
     });
 
-    test('UC 分享链同样明确拒绝', () async {
-      final CatVodRepository repo = CatVodRepository(routeMode: RouteMode.off);
+    test('UC 分享链交给 uc Provider，授权错误保留 code', () async {
+      final CatVodRepository repo = CatVodRepository(
+        routeMode: RouteMode.off,
+        cloudDriveRegistry: CloudDriveProviderRegistry(
+          providers: <String, CloudDriveProvider>{
+            'uc': _ThrowingDriveProvider('uc'),
+          },
+        ),
+      );
       await expectLater(
         repo.player(
           siteKey: '玩偶',
@@ -340,11 +396,17 @@ void main() {
           id: 'https://drive.uc.cn/s/UcShare01',
         ),
         throwsA(
-          isA<SourcePlayException>().having(
-            (SourcePlayException e) => e.message,
-            'message',
-            contains('UC网盘'),
-          ),
+          isA<SourcePlayException>()
+              .having(
+                (SourcePlayException e) => e.message,
+                'message',
+                contains('UC网盘需要授权'),
+              )
+              .having(
+                (SourcePlayException e) => e.code,
+                'code',
+                'auth_required',
+              ),
         ),
       );
     });
@@ -449,17 +511,10 @@ void main() {
         provider: PanProvider.quark,
         nowMs: 1000,
       );
-      expect(
-        s.settle(siteKey: '玩偶', flag: '分享原畫#02', id: 'x'),
-        isFalse,
-      );
+      expect(s.settle(siteKey: '玩偶', flag: '分享原畫#02', id: 'x'), isFalse);
       expect(s.current, isNotNull);
       expect(
-        s.settle(
-          siteKey: '玩偶',
-          flag: '轉存原畫#01',
-          id: 'quark://pwd123/fid456',
-        ),
+        s.settle(siteKey: '玩偶', flag: '轉存原畫#01', id: 'quark://pwd123/fid456'),
         isTrue,
       );
       expect(s.current, isNull);
@@ -470,7 +525,8 @@ void main() {
     const PlayerQuery query = (
       siteKey: '玩偶',
       flag: '轉存原畫#01',
-      id: 'quark://pwd123/fid456', forceProxy: false,
+      id: 'quark://pwd123/fid456',
+      forceProxy: false,
     );
 
     test('抛 QuarkAuthRequired 时留下待恢复请求（不落凭据）', () async {
@@ -494,33 +550,29 @@ void main() {
         throwsA(isA<QuarkAuthRequired>()),
       );
 
-      final PendingPlaybackContext? pending = c.read(pendingPlaybackProvider).current;
+      final PendingPlaybackContext? pending = c
+          .read(pendingPlaybackProvider)
+          .current;
       expect(pending, isNotNull);
       expect(pending!.siteKey, '玩偶');
       expect(pending.flag, '轉存原畫#01');
       expect(pending.id, 'quark://pwd123/fid456');
       expect(pending.provider, PanProvider.quark);
-      expect(
-        pending.toJson().keys.toSet(),
-        <String>{
-          'site',
-          'flag',
-          'id',
-          'line',
-          'provider',
-          'episode',
-          'created_at',
-          'generation',
-        },
-        reason: '待恢复请求只存标识，没有 token / cookie / stoken 这类凭据字段',
-      );
+      expect(pending.toJson().keys.toSet(), <String>{
+        'site',
+        'flag',
+        'id',
+        'line',
+        'provider',
+        'episode',
+        'created_at',
+        'generation',
+      }, reason: '待恢复请求只存标识，没有 token / cookie / stoken 这类凭据字段');
     });
 
     test('解析成功时不留下待恢复请求', () async {
       final ProviderContainer c = ProviderContainer(
-        overrides: [
-          catVodRepositoryProvider.overrideWithValue(_RepoOk()),
-        ],
+        overrides: [catVodRepositoryProvider.overrideWithValue(_RepoOk())],
       );
       addTearDown(c.dispose);
 

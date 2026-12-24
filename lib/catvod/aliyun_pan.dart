@@ -70,9 +70,9 @@ class AliyunShareInfo {
       expiration: '${raw['expiration'] ?? ''}',
       files: infos is List
           ? infos
-              .whereType<Map<Object?, Object?>>()
-              .map(AliyunShareFile.fromJson)
-              .toList(growable: false)
+                .whereType<Map<Object?, Object?>>()
+                .map(AliyunShareFile.fromJson)
+                .toList(growable: false)
           : const <AliyunShareFile>[],
     );
   }
@@ -91,42 +91,46 @@ class AliyunShareFile {
   final bool isFolder;
 
   static AliyunShareFile fromJson(Map<Object?, Object?> raw) => AliyunShareFile(
-        fileId: '${raw['file_id'] ?? ''}',
-        // 匿名分享接口用 file_name，开放接口 /file/list 用 name，两者都要认。
-        name: '${raw['name'] ?? raw['file_name'] ?? ''}',
-        isFolder: '${raw['type'] ?? ''}' == 'folder' ||
-            '${raw['category'] ?? ''}' == 'folder',
-      );
+    fileId: '${raw['file_id'] ?? ''}',
+    // 匿名分享接口用 file_name，开放接口 /file/list 用 name，两者都要认。
+    name: '${raw['name'] ?? raw['file_name'] ?? ''}',
+    isFolder:
+        '${raw['type'] ?? ''}' == 'folder' ||
+        '${raw['category'] ?? ''}' == 'folder',
+  );
 }
 
 /// 阿里云盘网页端要求的头（缺 `X-Canary` 时匿名分享接口会返回 `ShareLink.Forbidden`，实测）。
 const Map<String, Object?> kAliyunWebHeaders = <String, Object?>{
   'Referer': 'https://www.alipan.com/',
   'X-Canary': 'client=web,app=adrive,version=v1.0.0',
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+  'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120 Safari/537.36',
 };
 
 /// 阿里云盘只读客户端。
 class AliyunPan {
   AliyunPan({Dio? dio, Dio? openDio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://api.alipan.com',
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                headers: kAliyunWebHeaders,
-              ),
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.alipan.com',
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 15),
+              headers: kAliyunWebHeaders,
             ),
-        _openDio = openDio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://openapi.alipan.com',
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-              ),
-            );
+          ),
+      _openDio =
+          openDio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://openapi.alipan.com',
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 15),
+            ),
+          );
 
   final Dio _dio;
 
@@ -159,8 +163,8 @@ class AliyunPan {
       final Map<String, Object?> map = body is Map<String, Object?>
           ? body
           : body is String
-              ? (jsonDecode(body) as Map<String, Object?>)
-              : const <String, Object?>{};
+          ? (jsonDecode(body) as Map<String, Object?>)
+          : const <String, Object?>{};
       final Object? code = map['code'];
       if (code != null) {
         throw AliyunPanException('$code', '${map['message'] ?? ''}');
@@ -236,23 +240,34 @@ class AliyunPan {
     if (id.isEmpty) {
       throw const AliyunPanException('EmptyShareId', '分享 ID 为空');
     }
-    final Map<String, Object?> body = await _post(
-      path: '/adrive/v2/file/list',
-      session: session,
-      data: <String, Object?>{
-        'share_id': id,
-        'parent_file_id': parentFileId,
-        'limit': limit,
-        'order_by': 'name',
-        'order_direction': 'ASC',
-      },
-    );
-    final Object? items = body['items'];
-    if (items is! List) return const <AliyunShareFile>[];
-    return items
-        .whereType<Map<Object?, Object?>>()
-        .map(AliyunShareFile.fromJson)
-        .toList(growable: false);
+    final List<AliyunShareFile> all = <AliyunShareFile>[];
+    String marker = '';
+    // Aliyun returns at most `limit` entries per call plus next_marker. Walk the
+    // whole share (bounded) before the provider applies its own paging, otherwise
+    // page 2+ of a folder silently came back empty.
+    for (int page = 0; page < 20; page++) {
+      final Map<String, Object?> body = await _post(
+        path: '/adrive/v2/file/list',
+        session: session,
+        data: <String, Object?>{
+          'share_id': id,
+          'parent_file_id': parentFileId,
+          'limit': limit,
+          'order_by': 'name',
+          'order_direction': 'ASC',
+          if (marker.isNotEmpty) 'marker': marker,
+        },
+      );
+      final Object? items = body['items'];
+      if (items is! List) break;
+      all.addAll(
+        items.whereType<Map<Object?, Object?>>().map(AliyunShareFile.fromJson),
+      );
+      final String next = '${body['next_marker'] ?? ''}'.trim();
+      if (next.isEmpty || next == marker) break;
+      marker = next;
+    }
+    return all;
   }
 
   /// 把分享里的文件转存到自有网盘根目录，返回转存结果（drive_id + file_id）。
@@ -500,7 +515,8 @@ class AliyunPan {
   Map<String, Object?> _decodeOrThrow(Object? data, int? status) {
     final Map<String, Object?> map = _decode(data);
     final Object? code = map['code'];
-    final bool hasPayload = '${map['url'] ?? ''}'.isNotEmpty ||
+    final bool hasPayload =
+        '${map['url'] ?? ''}'.isNotEmpty ||
         '${map['file_id'] ?? ''}'.isNotEmpty ||
         map['items'] is List ||
         '${map['resource_drive_id'] ?? ''}'.isNotEmpty;
@@ -519,14 +535,17 @@ class AliyunPan {
   Map<String, Object?> _decode(Object? body) {
     if (body is Map<String, Object?>) return body;
     if (body is Map) {
-      return body.map((Object? k, Object? v) => MapEntry<String, Object?>('$k', v));
+      return body.map(
+        (Object? k, Object? v) => MapEntry<String, Object?>('$k', v),
+      );
     }
     if (body is String && body.trim().isNotEmpty) {
       try {
         final Object? decoded = jsonDecode(body);
         if (decoded is Map) {
-          return decoded
-              .map((Object? k, Object? v) => MapEntry<String, Object?>('$k', v));
+          return decoded.map(
+            (Object? k, Object? v) => MapEntry<String, Object?>('$k', v),
+          );
         }
       } on FormatException {
         return const <String, Object?>{};
@@ -563,7 +582,9 @@ class AliyunPan {
       );
       final Map<String, Object?> map = _decode(resp.data);
       final Object? code = map['code'];
-      if (code != null && '${map['url'] ?? ''}'.isEmpty && '${map['file_id'] ?? ''}'.isEmpty) {
+      if (code != null &&
+          '${map['url'] ?? ''}'.isEmpty &&
+          '${map['file_id'] ?? ''}'.isEmpty) {
         throw AliyunPanException('$code', '${map['message'] ?? ''}');
       }
       return map;
@@ -609,7 +630,8 @@ class AliyunCopyResult {
 
   bool get isValid => driveId.trim().isNotEmpty && fileId.trim().isNotEmpty;
 
-  static AliyunCopyResult fromJson(Map<String, Object?> raw) => AliyunCopyResult(
+  static AliyunCopyResult fromJson(Map<String, Object?> raw) =>
+      AliyunCopyResult(
         driveId: '${raw['drive_id'] ?? ''}',
         fileId: '${raw['file_id'] ?? ''}',
       );
@@ -645,10 +667,7 @@ class AliyunSession {
 
 /// 自有文件的下载地址 + 过期时间。
 class AliyunDownloadTarget {
-  const AliyunDownloadTarget({
-    required this.url,
-    required this.expiration,
-  });
+  const AliyunDownloadTarget({required this.url, required this.expiration});
 
   final String url;
 

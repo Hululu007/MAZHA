@@ -34,8 +34,10 @@ class QuarkScanSession {
 /// 夸克盘客户端：扫码登录 + 分享文件列表 + 下载直链。
 class QuarkPan {
   QuarkPan({Dio? dio})
-      : _dio = dio ??
-            Dio(BaseOptions(
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
               connectTimeout: const Duration(seconds: 12),
               receiveTimeout: const Duration(seconds: 15),
               headers: <String, String>{
@@ -43,14 +45,16 @@ class QuarkPan {
                 'Referer': 'https://pan.quark.cn/',
                 'Origin': 'https://pan.quark.cn',
               },
-            )) {
+            ),
+          ) {
     _installCookieJar();
   }
 
   /// 会话票据：优先 `__puus`，没有就退回 `__pus`（网页登录页只种 `__pus`）。
   String get _jarToken => _jar['__puus'] ?? _jar['__pus'] ?? '';
 
-  void _installCookieJar() {    _dio.interceptors.add(
+  void _installCookieJar() {
+    _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
           if (_jar.isNotEmpty) {
@@ -63,16 +67,18 @@ class QuarkPan {
           }
           handler.next(options);
         },
-        onResponse: (Response<dynamic> response, ResponseInterceptorHandler handler) {
-          _absorbCookies(response);
-          handler.next(response);
-        },
+        onResponse:
+            (Response<dynamic> response, ResponseInterceptorHandler handler) {
+              _absorbCookies(response);
+              handler.next(response);
+            },
       ),
     );
   }
 
   void _absorbCookies(Response<dynamic> response) {
-    final List<String> raw = response.headers.map['set-cookie'] ?? const <String>[];
+    final List<String> raw =
+        response.headers.map['set-cookie'] ?? const <String>[];
     for (final String line in raw) {
       final String pair = line.split(';').first.trim();
       final int eq = pair.indexOf('=');
@@ -84,8 +90,9 @@ class QuarkPan {
   }
 
   /// 脱敏指纹：只留前 4 位 + 长度，日志里绝不出现完整 token/cookie。
-  static String _fp(String value) =>
-      value.isEmpty ? '-' : '${value.substring(0, value.length < 4 ? value.length : 4)}…(${value.length})';
+  static String _fp(String value) => value.isEmpty
+      ? '-'
+      : '${value.substring(0, value.length < 4 ? value.length : 4)}…(${value.length})';
 
   final Dio _dio;
 
@@ -93,7 +100,9 @@ class QuarkPan {
   final Map<String, String> _jar = <String, String>{};
 
   /// 拼成请求头里的 Cookie 值（只给请求用，不打印）。
-  String get cookieHeader => _jar.entries.map((MapEntry<String, String> e) => '${e.key}=${e.value}').join('; ');
+  String get cookieHeader => _jar.entries
+      .map((MapEntry<String, String> e) => '${e.key}=${e.value}')
+      .join('; ');
 
   /// 登录后拿到的 cookie（`__puus=...`），调盘接口都带它。
   String cookie = '';
@@ -134,8 +143,7 @@ class QuarkPan {
 
   String _rid() {
     // 32 位 hex 拼成 UUIDv4 形态，长度固定，避免越界。
-    final String hex = DateTime.now()
-        .microsecondsSinceEpoch
+    final String hex = DateTime.now().microsecondsSinceEpoch
         .toRadixString(16)
         .padLeft(16, '0');
     final String h2 = hex + hex; // 32 位
@@ -159,17 +167,19 @@ class QuarkPan {
       throw StateError('getTokenForQrcodeLogin: ${m['message']}');
     }
     final String token =
-        ((m['data'] as Map<String, dynamic>)['members'] as Map<String, dynamic>)['token']
+        ((m['data'] as Map<String, dynamic>)['members']
+                as Map<String, dynamic>)['token']
             as String;
-    debugPrint('QUARK newSession http=${r.statusCode} status=${m['status']} '
-        'token#${_fp(token)} rid#${_fp(_sessionRid)}');
+    debugPrint(
+      'QUARK newSession http=${r.statusCode} status=${m['status']} '
+      'token#${_fp(token)} rid#${_fp(_sessionRid)}',
+    );
     // 官方网页扫码用的就是这个跳转页（从 pan.quark.cn 的 index.js 里取到）：
     //   scanLoginPage = "https://su.quark.cn/4_eMHBJ"
     //   ?token=<token>&client_id=532&ssb=weblogin&uc_param_str=&uc_biz_str=S:custom|OPT:SAREA@0|OPT:IMMERSIVE@1|OPT:BACK_BTN_STYLE@0
     // 直接把 token 放进二维码，夸克 APP 只会显示一串字符，不会弹登录确认。
-    final Uri qr = Uri.parse('https://su.quark.cn/4_eMHBJ').replace(
-      queryParameters: <String, String>{'token': token},
-    );
+    final Uri qr = Uri.parse('https://su.quark.cn/4_eMHBJ')
+        .replace(queryParameters: <String, String>{'token': token});
     return QuarkScanSession(token: token, qrData: qr.toString());
   }
 
@@ -186,12 +196,14 @@ class QuarkPan {
     );
     final Map<String, dynamic> m = _asMap(r.data);
     final int status = (m['status'] as num?)?.toInt() ?? 0;
-    debugPrint('QUARK poll token#${_fp(token)} rid#${_fp(_sessionRid)} '
-        'http=${r.statusCode} status=$status');
+    debugPrint(
+      'QUARK poll token#${_fp(token)} rid#${_fp(_sessionRid)} '
+      'http=${r.statusCode} status=$status',
+    );
     if (status == 2000000) return QuarkScanState.confirmed;
     if (status == 50004001) return QuarkScanState.waiting; // 等待扫码
     if (status == 50004002 || status == 50004003 || status == 50004004) {
-      return QuarkScanState.failed;                        // 用户取消/失败，不是过期
+      return QuarkScanState.failed; // 用户取消/失败，不是过期
     }
     return QuarkScanState.waiting;
   }
@@ -208,22 +220,32 @@ class QuarkPan {
       },
     );
     final Map<String, dynamic> m = _asMap(r.data);
-    final Map<String, dynamic> data = (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-    final String ticket = (data['members'] as Map<String, dynamic>?)?['service_ticket']?.toString() ??
+    final Map<String, dynamic> data =
+        (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final String ticket =
+        (data['members'] as Map<String, dynamic>?)?['service_ticket']
+            ?.toString() ??
         data['service_ticket']?.toString() ??
         '';
     if (ticket.isEmpty) {
-      debugPrint('QUARK exchange no ticket http=${r.statusCode} status=${m['status']}');
+      debugPrint(
+        'QUARK exchange no ticket http=${r.statusCode} status=${m['status']}',
+      );
       throw StateError('service_ticket 为空: ${m['message']}');
     }
     // 用 ticket 换 cookie（拦截器会把 set-cookie 收进 _jar）
     final Response<dynamic> ex = await _dio.get<dynamic>(
       'https://pan.quark.cn/account/info',
       queryParameters: <String, dynamic>{'st': ticket, 'lw': 'scan'},
-      options: Options(followRedirects: false, validateStatus: (int? s) => true),
+      options: Options(
+        followRedirects: false,
+        validateStatus: (int? s) => true,
+      ),
     );
-    debugPrint('QUARK exchange http=${ex.statusCode} ticket#${_fp(ticket)} '
-        'cookies=${_jar.keys.join(',')}');
+    debugPrint(
+      'QUARK exchange http=${ex.statusCode} ticket#${_fp(ticket)} '
+      'cookies=${_jar.keys.join(',')}',
+    );
     return cookieHeader;
   }
 
@@ -234,7 +256,8 @@ class QuarkPan {
     final Uri u = Uri.parse(link.trim());
     final List<String> seg = u.pathSegments;
     final String id = seg.isEmpty ? '' : seg.last;
-    final String code = u.queryParameters['pwd'] ?? u.queryParameters['passcode'] ?? '';
+    final String code =
+        u.queryParameters['pwd'] ?? u.queryParameters['passcode'] ?? '';
     return (pwdId: id, passcode: code);
   }
 
@@ -247,7 +270,8 @@ class QuarkPan {
       options: Options(headers: <String, String>{'Cookie': cookieHeader}),
     );
     final Map<String, dynamic> m = _asMap(r.data);
-    final Map<String, dynamic> data = (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final Map<String, dynamic> data =
+        (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
     final String st = data['stoken']?.toString() ?? '';
     if (st.isEmpty) throw StateError('share/token 失败: ${m['message']}');
     return st;
@@ -282,8 +306,10 @@ class QuarkPan {
       options: Options(headers: <String, String>{'Cookie': cookieHeader}),
     );
     final Map<String, dynamic> m = _asMap(r.data);
-    final Map<String, dynamic> data = (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-    final List<dynamic> list = (data['list'] as List<dynamic>?) ?? const <dynamic>[];
+    final Map<String, dynamic> data =
+        (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final List<dynamic> list =
+        (data['list'] as List<dynamic>?) ?? const <dynamic>[];
     return list
         .whereType<Map<String, dynamic>>()
         .map(QuarkFile.fromJson)
@@ -339,7 +365,8 @@ class QuarkPan {
       options: Options(headers: <String, String>{'Cookie': cookieHeader}),
     );
     final Map<String, dynamic> m = _asMap(r.data);
-    final Map<String, dynamic> data = (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final Map<String, dynamic> data =
+        (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
     final String taskId = data['task_id']?.toString() ?? '';
     if (taskId.isEmpty) throw StateError('save 失败: ${m['message']}');
     return _waitTask(taskId);
@@ -349,7 +376,11 @@ class QuarkPan {
   Future<Map<String, dynamic>> sessionInfo() async {
     final Response<dynamic> r = await _dio.get<dynamic>(
       'https://drive-pc.quark.cn/1/clouddrive/member',
-      queryParameters: <String, dynamic>{'pr': 'ucpro', 'fr': 'pc', 'uc_param_str': ''},
+      queryParameters: <String, dynamic>{
+        'pr': 'ucpro',
+        'fr': 'pc',
+        'uc_param_str': '',
+      },
       options: Options(
         headers: <String, String>{'Cookie': cookieHeader},
         validateStatus: (int? s) => s != null,
@@ -361,7 +392,8 @@ class QuarkPan {
       'status': m['status'],
       'code': m['code'],
       'message': m['message'],
-      'nick': ((m['data'] as Map<String, dynamic>?)?['nickname'])?.toString() ?? '',
+      'nick':
+          ((m['data'] as Map<String, dynamic>?)?['nickname'])?.toString() ?? '',
     };
   }
 
@@ -377,10 +409,12 @@ class QuarkPan {
     );
     final Map<String, dynamic> m = _asMap(r.data);
     final List<dynamic> list =
-        ((m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{})['list'] as List<dynamic>? ??
-            const <dynamic>[];
+        ((m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{})['list']
+            as List<dynamic>? ??
+        const <dynamic>[];
     if (list.isEmpty) throw StateError('download 失败: ${m['message']}');
-    return (list.first as Map<String, dynamic>)['download_url']?.toString() ?? '';
+    return (list.first as Map<String, dynamic>)['download_url']?.toString() ??
+        '';
   }
 
   Future<String> _waitTask(String taskId) async {
@@ -397,12 +431,14 @@ class QuarkPan {
         options: Options(headers: <String, String>{'Cookie': cookieHeader}),
       );
       final Map<String, dynamic> m = _asMap(r.data);
-      final Map<String, dynamic> data = (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+      final Map<String, dynamic> data =
+          (m['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
       final int status = (data['status'] as num?)?.toInt() ?? 0;
       if (status == 2) {
         final List<dynamic> saveAs =
-            (data['save_as'] as Map<String, dynamic>?)?['save_as_top_fids'] as List<dynamic>? ??
-                const <dynamic>[];
+            (data['save_as'] as Map<String, dynamic>?)?['save_as_top_fids']
+                as List<dynamic>? ??
+            const <dynamic>[];
         if (saveAs.isNotEmpty) return saveAs.first.toString();
         return '';
       }
@@ -447,11 +483,11 @@ class QuarkFile {
   }
 
   factory QuarkFile.fromJson(Map<String, dynamic> j) => QuarkFile(
-        fid: j['fid']?.toString() ?? '',
-        name: j['file_name']?.toString() ?? '',
-        isDir: (j['file_type'] as num?)?.toInt() == 0,
-        size: (j['size'] as num?)?.toInt() ?? 0,
-      );
+    fid: j['fid']?.toString() ?? '',
+    name: j['file_name']?.toString() ?? '',
+    isDir: (j['file_type'] as num?)?.toInt() == 0,
+    size: (j['size'] as num?)?.toInt() ?? 0,
+  );
 }
 
 /// 夸克登录态的本地存档（cookie），供云盘源复用。
@@ -461,8 +497,19 @@ class QuarkCredential {
 
   /// P10-F F3: session Cookie lives in Android Keystore-backed storage.
   static const String _kSecureCookie = 'cloud.quark.session.v1';
-  static final SecureKeyValueStore _store = KeystoreSecureStore();
+  static final SecureKeyValueStore _defaultStore = KeystoreSecureStore();
   static String _cookie = '';
+  static Future<void>? _loading;
+  static bool _loaded = false;
+
+  @visibleForTesting
+  static SecureKeyValueStore? debugStore;
+
+  @visibleForTesting
+  static Future<Map<String, dynamic>> Function(String cookie)?
+  debugSessionProbe;
+
+  static SecureKeyValueStore get _store => debugStore ?? _defaultStore;
 
   /// 只有拿到会话 cookie `__pus`/`__puus` 才算真登录。
   /// 只带 `ctoken` 的是游客页，拿它去调 drive 接口一律 401。
@@ -471,12 +518,36 @@ class QuarkCredential {
   static String get cookie => _cookie;
   static bool get isHardwareBacked => _store.isHardwareBacked;
 
-  static Future<void> load() async {
+  /// Local-only restore. This is idempotent and safe to call from any layer;
+  /// network validation lives in [validateSession] so a transient probe error
+  /// can never delete a valid stored session.
+  static Future<void> load() {
+    if (_loaded) return Future<void>.value();
+    final Future<void>? inflight = _loading;
+    if (inflight != null) return inflight;
+    late final Future<void> future;
+    future = () async {
+      try {
+        await _loadLocal();
+        _loaded = true;
+      } finally {
+        if (identical(_loading, future)) {
+          _loading = null;
+        }
+      }
+    }();
+    _loading = future;
+    return future;
+  }
+
+  static Future<void> _loadLocal() async {
     String stored = '';
     try {
       stored = (await _store.read(_kSecureCookie)) ?? '';
-    } on SecureStoreException {
-      // Fail closed: never fall back to a plaintext credential.
+    } on Object catch (error) {
+      // Fail closed: never fall back to a plaintext credential. Do not delete
+      // storage here; a failed read is not proof that the credential is bad.
+      debugPrint('QUARK secure read failed type=${error.runtimeType}');
       _cookie = '';
       return;
     }
@@ -488,7 +559,10 @@ class QuarkCredential {
           try {
             await _store.write(_kSecureCookie, legacy);
             stored = legacy;
-          } on SecureStoreException {
+          } on Object catch (error) {
+            debugPrint(
+              'QUARK migration write failed type=${error.runtimeType}',
+            );
             stored = '';
           }
         }
@@ -501,22 +575,43 @@ class QuarkCredential {
       _cookie = '';
       await _deleteSecure();
     }
-    if (isLoggedIn) {
-      try {
-        final QuarkPan pan = QuarkPan()..adoptCookie(_cookie);
-        final Map<String, dynamic> info = await pan.sessionInfo();
-        debugPrint('QUARK session probe $info');
-        if (info['code']?.toString() != '0') {
-          debugPrint('QUARK session invalid -> discard');
+  }
+
+  /// Verify a locally restored session. Only an explicit auth response clears
+  /// the credential; timeouts, TLS failures and other probe errors keep it.
+  static Future<bool> validateSession() async {
+    await load();
+    if (!isLoggedIn) return false;
+    final String current = _cookie;
+    try {
+      final Map<String, dynamic> info = debugSessionProbe != null
+          ? await debugSessionProbe!(current)
+          : await (QuarkPan()..adoptCookie(current)).sessionInfo();
+      if (isSessionProbeExplicitlyInvalid(info)) {
+        debugPrint('QUARK session invalid -> discard');
+        if (_cookie == current) {
           _cookie = '';
           await _deleteSecure();
         }
-      } catch (e) {
-        debugPrint('QUARK session probe failed -> discard: ${e.runtimeType}');
-        _cookie = '';
-        await _deleteSecure();
+        return false;
       }
+      debugPrint(
+        'QUARK session probe http=${info['http']} code=${info['code']} keep=true',
+      );
+      return true;
+    } on Object catch (error) {
+      debugPrint('QUARK session probe failed -> keep: ${error.runtimeType}');
+      return true;
     }
+  }
+
+  static bool isSessionProbeExplicitlyInvalid(Map<String, dynamic> info) {
+    final Object? httpRaw = info['http'];
+    final int http = httpRaw is num
+        ? httpRaw.toInt()
+        : int.tryParse('${httpRaw ?? ''}') ?? 0;
+    final String code = '${info['code'] ?? ''}'.trim();
+    return http == 401 || code == '401' || code == '20002';
   }
 
   static Future<void> _deleteSecure() async {
@@ -529,6 +624,7 @@ class QuarkCredential {
 
   static Future<void> save(String cookie) async {
     _cookie = cookie;
+    _loaded = true;
     await _store.write(_kSecureCookie, cookie);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kCookie);
@@ -536,11 +632,22 @@ class QuarkCredential {
 
   static Future<void> clear() async {
     _cookie = '';
+    _loaded = true;
     await _deleteSecure();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kCookie);
   }
+
+  @visibleForTesting
+  static void debugResetForTest() {
+    _cookie = '';
+    _loading = null;
+    _loaded = false;
+    debugStore = null;
+    debugSessionProbe = null;
+  }
 }
+
 /// 夸克登录态（供 UI 订阅刷新）。
 final NotifierProvider<QuarkLoginNotifier, bool> quarkLoginProvider =
     NotifierProvider<QuarkLoginNotifier, bool>(QuarkLoginNotifier.new);

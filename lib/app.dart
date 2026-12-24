@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:m3_catvod/catvod/quark_pan.dart';
 import 'package:m3_catvod/common/poster_palette.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/app_frame.dart';
@@ -30,8 +28,6 @@ class M3CatVodApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 冷启动把夸克登录态读回内存，否则每次启动都会被当成未登录重新弹码。
-    unawaited(QuarkCredential.load());
     final appearance = ref.watch(appearanceProvider);
     final locale = appearance.locale;
     // 系统强调色（Material You）优先；用户明确选了主色就用用户的。

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/app.dart';
 import 'package:m3_catvod/common/poster_palette.dart';
 import 'package:m3_catvod/catvod/catvod_api.dart';
+import 'package:m3_catvod/catvod/quark_pan.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/config/app_config.dart';
 import 'package:m3_catvod/dev/compat_sweep.dart';
@@ -86,6 +87,12 @@ void main(List<String> args) {
     // 单文件站源要在首轮解析前就绪，否则启动那次 applyConfig 里没有它们，
     // 界面上有、内核里没有（真机 2047 复现：sites=49 而不是 50）。
     await container.read(singleFileSourcesProvider.notifier).load();
+
+    // P11: restore the local Quark session once before the first frame. The
+    // network probe runs in the background and only an explicit auth failure
+    // clears the stored credential (transient network errors keep it).
+    await QuarkCredential.load();
+    unawaited(QuarkCredential.validateSession());
 
     // 阶段 D P0：设备身份必须在**任何**数据动作之前就位 ——
     // 备份导出、同步设备清单、墓碑 confirmedBy 三处共用同一个值；

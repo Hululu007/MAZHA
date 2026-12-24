@@ -26,21 +26,34 @@ class JsScriptCache {
     this.cacheDir,
     DateTime Function()? clock,
     this.ttl = const Duration(hours: 6),
+    this.maxMemoryEntries = 64,
     this.persistentCache,
-  }) : _clock = clock ?? DateTime.now;
+  }) : assert(maxMemoryEntries > 0),
+       _clock = clock ?? DateTime.now;
 
   final JsScriptFetcher fetcher;
   final DateTime Function() _clock;
   final Duration ttl;
+  final int maxMemoryEntries;
   final TvBoxPersistentCache? persistentCache;
   Directory? cacheDir;
   final Map<String, String> _memory = <String, String>{};
 
+  /// Keep [maxMemoryEntries] most-recently-used scripts and drop the oldest.
+  void _remember(String key, String text) {
+    _memory.remove(key);
+    _memory[key] = text;
+    while (_memory.length > maxMemoryEntries) {
+      _memory.remove(_memory.keys.first);
+    }
+  }
+
   /// 取脚本正文。命中内存 → 命中未过期磁盘 → 回源；回源失败时退回旧缓存。
   Future<String> load(String api, {int timeoutSeconds = 15}) async {
     final String key = api.trim();
-    final String? memo = _memory[key];
+    final String? memo = _memory.remove(key);
     if (memo != null) {
+      _memory[key] = memo;
       return memo;
     }
 
@@ -61,7 +74,7 @@ class JsScriptCache {
           key,
         );
         if (read != null && read.fresh) {
-          _memory[key] = read.entry.value;
+          _remember(key, read.entry.value);
           return read.entry.value;
         }
       } on Object {
@@ -75,7 +88,7 @@ class JsScriptCache {
         } on Object {
           // Disk write failure only affects the next start.
         }
-        _memory[key] = text;
+        _remember(key, text);
         return text;
       } on Object {
         try {
@@ -84,7 +97,7 @@ class JsScriptCache {
             key,
           );
           if (stale != null) {
-            _memory[key] = stale.entry.value;
+            _remember(key, stale.entry.value);
             return stale.entry.value;
           }
         } on Object {
@@ -120,7 +133,7 @@ class JsScriptCache {
       }
     }
 
-    _memory[key] = text;
+    _remember(key, text);
     return text;
   }
 

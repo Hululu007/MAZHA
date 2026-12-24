@@ -19,7 +19,8 @@ enum SourceRuntime {
   /// 普通 CMS / XML 接口（api 是 http JSON/XML），走 Dart 侧直连。
   cmsHttp,
 
-  /// 直播源（`type == 3` 且非 spider），只有模型、没有直播 UI。
+  /// 直播源（保留给 lives 侧的历史统计口径；站点列表里的 `type == 3`
+  /// 是 Spider 槽位，不能因为 api 不是 `csp_` 就猜成直播）。
   liveStream,
 
   /// 形态不认识：既不匹配上面任何一种，也没有可用的执行通道。
@@ -54,13 +55,13 @@ class RuntimeCapability {
   final bool packed;
 
   String get runtimeLabel => switch (runtime) {
-        SourceRuntime.javaJar => 'Java Spider (jar)',
-        SourceRuntime.javascript => 'JavaScript (QuickJS)',
-        SourceRuntime.pythonMissing => 'Python（未接入）',
-        SourceRuntime.cmsHttp => 'CMS/HTTP',
-        SourceRuntime.liveStream => '直播流',
-        SourceRuntime.unknown => '未知',
-      };
+    SourceRuntime.javaJar => 'Java Spider (jar)',
+    SourceRuntime.javascript => 'JavaScript (QuickJS)',
+    SourceRuntime.pythonMissing => 'Python（未接入）',
+    SourceRuntime.cmsHttp => 'CMS/HTTP',
+    SourceRuntime.liveStream => '直播流',
+    SourceRuntime.unknown => '未知',
+  };
 }
 
 /// 一次解析结果的运行时矩阵。
@@ -86,7 +87,8 @@ class RuntimeMatrix {
     return out;
   }
 
-  int get runnableCount => items.where((RuntimeCapability c) => c.runnable).length;
+  int get runnableCount =>
+      items.where((RuntimeCapability c) => c.runnable).length;
 
   int get blockedCount => items.length - runnableCount;
 
@@ -154,7 +156,9 @@ RuntimeCapability capabilityOf(TvBoxSite site, {required bool jarPresent}) {
       dependencies: const <String>['quickjs'],
     );
   }
-  if (lower.endsWith('.py') || api.startsWith('py_') || api.startsWith('python')) {
+  if (lower.endsWith('.py') ||
+      api.startsWith('py_') ||
+      api.startsWith('python')) {
     return RuntimeCapability(
       siteKey: site.key,
       siteName: site.name,
@@ -165,17 +169,9 @@ RuntimeCapability capabilityOf(TvBoxSite site, {required bool jarPresent}) {
       dependencies: const <String>['python'],
     );
   }
-  if (site.type == 3 && !api.startsWith('csp_')) {
-    return RuntimeCapability(
-      siteKey: site.key,
-      siteName: site.name,
-      api: api,
-      runtime: SourceRuntime.liveStream,
-      runnable: true,
-      reason: '',
-      dependencies: const <String>['live-model'],
-    );
-  }
+  // FongMi SiteApi.isSpider() 只认 type == 3（csp_/JS/远程 Spider 均在该槽位），
+  // type == 4 是 HTTP 扩展，type 0/1 是 CMS；直播由配置里的 lives 单独管理。
+  // 站点列表里的 type == 3 不是「直播」证据，不能把非 csp_ 的 api 猜成直播。
   if (lower.startsWith('http') && api.isNotEmpty) {
     return RuntimeCapability(
       siteKey: site.key,

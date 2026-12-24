@@ -1,4 +1,4 @@
-﻿/// CatVod 数据模型：字段名与内核返回的 JSON 一一对应（snake_case 原样保留），
+/// CatVod 数据模型：字段名与内核返回的 JSON 一一对应（snake_case 原样保留），
 /// 不做任何猜测性改名，方便对着 TVBox 的接口文档排查。
 library;
 
@@ -48,7 +48,9 @@ EpisodeQuality episodeQualityOf(String name) {
   if (text.contains('原畫') || text.contains('原画') || text.contains('4k')) {
     return EpisodeQuality.original;
   }
-  if (text.contains('普畫') || text.contains('普画') || text.contains('1080') ||
+  if (text.contains('普畫') ||
+      text.contains('普画') ||
+      text.contains('1080') ||
       text.contains('720')) {
     return EpisodeQuality.standard;
   }
@@ -93,7 +95,6 @@ EpisodeLineMode episodeLineModeOf(String name) {
   }
   return EpisodeLineMode.unknown;
 }
-
 
 class Vod {
   const Vod({
@@ -155,7 +156,9 @@ class Vod {
       // 云盘类源的 flag 常带槽位后缀（轉存原畫#01 / 分享原畫#02），#01 是槽位而不是集名：
       // 线路名只留主名，槽位并进选集名。
       final rawSlot = RegExp(r'#(\d+)$').firstMatch(rawFlag)?.group(1) ?? '';
-      final slot = rawSlot.isEmpty ? '' : (int.tryParse(rawSlot) ?? 0).toString();
+      final slot = rawSlot.isEmpty
+          ? ''
+          : (int.tryParse(rawSlot) ?? 0).toString();
       // 站源原始名（只剥槽位后缀）→ 显示名；三者职责分开：
       //   rawName  站源原始名（如 `轉存原畫`，provider/日志的唯一依据）
       //   display  用户确认的显示名（如 `夸父原`；没映射就原样显示）
@@ -187,30 +190,35 @@ class Vod {
       }
       if (episodes.isNotEmpty) {
         final List<Episode> ordered = orderEpisodesByNumber(episodes);
-        groups.add(EpisodeGroup(
-          flag: rawFlag,
-          label: slot.isEmpty ? display : '$display $slot',
-          // 站源拼 playUrl 时常走无序容器，集名序号会乱（见 episode_order.dart 注释）；
-          // 全部集名都能解析出数字时才按数字升序，混合内容原样保留。
-          episodes: ordered,
-          sourceName: rawName,
-          lineName: display,
-          slot: slot,
-          mode: episodeLineModeOf(rawName),
-          quality: episodeQualityOf(rawName),
-          // 样本地址取排序后的第一集：起播用它，不能是站源顺序里碰巧第一条的那集。
-          sampleUrl: ordered.first.url,
-        ));
+        groups.add(
+          EpisodeGroup(
+            flag: rawFlag,
+            label: slot.isEmpty ? display : '$display $slot',
+            // 站源拼 playUrl 时常走无序容器，集名序号会乱（见 episode_order.dart 注释）；
+            // 全部集名都能解析出数字时才按数字升序，混合内容原样保留。
+            episodes: ordered,
+            sourceName: rawName,
+            lineName: display,
+            slot: slot,
+            mode: episodeLineModeOf(rawName),
+            quality: episodeQualityOf(rawName),
+            // 样本地址取排序后的第一集：起播用它，不能是站源顺序里碰巧第一条的那集。
+            sampleUrl: ordered.first.url,
+          ),
+        );
       }
     }
     return groups;
   }
+
   /// 用新的选集组替换（云盘源把占位集换成真实文件时用）。
   Vod withEpisodes(List<EpisodeGroup> groups) {
     final String from = groups.map((EpisodeGroup g) => g.flag).join(r'$$$');
     final String urls = groups
-        .map((EpisodeGroup g) =>
-            g.episodes.map((Episode e) => '${e.name}\$${e.url}').join('#'))
+        .map(
+          (EpisodeGroup g) =>
+              g.episodes.map((Episode e) => '${e.name}\$${e.url}').join('#'),
+        )
         .join(r'$$$');
     return Vod(
       vodId: vodId,
@@ -248,9 +256,9 @@ class EpisodeGroup {
     this.mode = EpisodeLineMode.unknown,
     this.quality = EpisodeQuality.unknown,
     this.sampleUrl = '',
-  })  : label = label ?? flag,
-        lineName = lineName ?? flag,
-        sourceName = sourceName ?? flag;
+  }) : label = label ?? flag,
+       lineName = lineName ?? flag,
+       sourceName = sourceName ?? flag;
 
   /// 传给 spider 的原始 flag（例：`轉存原畫#01`），**一个字都不改**。
   final String flag;
@@ -333,7 +341,11 @@ class VodCategory {
 }
 
 class FilterGroup {
-  const FilterGroup({required this.key, required this.name, required this.values});
+  const FilterGroup({
+    required this.key,
+    required this.name,
+    required this.values,
+  });
 
   final String key;
   final String name;
@@ -344,10 +356,7 @@ class FilterGroup {
     name: _str(json['name']),
     values: [
       for (final value in _list(json['value']))
-        FilterValue(
-          name: _str(value['n']),
-          value: _str(value['v']),
-        ),
+        FilterValue(name: _str(value['n']), value: _str(value['v'])),
     ],
   );
 }
@@ -381,9 +390,7 @@ class HomeContent {
       categories: [
         for (final item in _list(rawClass)) VodCategory.fromJson(item),
       ],
-      list: [
-        for (final item in _list(rawList)) Vod.fromJson(item),
-      ],
+      list: [for (final item in _list(rawList)) Vod.fromJson(item)],
       filters: rawFilters is Map
           ? {
               for (final entry in rawFilters.entries)
@@ -471,9 +478,7 @@ class CategoryContent {
         pageCount: int.tryParse(_str(json['pagecount'])) ?? 1,
         limit: int.tryParse(_str(json['limit'])) ?? 0,
         total: int.tryParse(_str(json['total'])) ?? 0,
-        list: [
-          for (final item in _list(json['list'])) Vod.fromJson(item),
-        ],
+        list: [for (final item in _list(json['list'])) Vod.fromJson(item)],
       );
 }
 
@@ -519,6 +524,15 @@ class PlayerContent {
     playUrl: playUrl,
     jx: jx,
     transport: transport?.withUrl(proxied),
+  );
+
+  PlayerContent withHeaders(Map<String, String> next) => PlayerContent(
+    parse: parse,
+    url: url,
+    header: Map<String, String>.unmodifiable(next),
+    playUrl: playUrl,
+    jx: jx,
+    transport: transport,
   );
 
   PlayerContent withTransport(MediaTransportPlan plan) => PlayerContent(

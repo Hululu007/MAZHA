@@ -8,8 +8,9 @@ import 'package:m3_catvod/config/tvbox_config.dart';
 /// - `csp_*` 站点要依赖宿主 jar，jar 不在就是不可运行；
 /// - `js_*` / `.js` 站点走 QuickJS 通道，可运行；
 /// - `.py` 站点当前内核没有 Python 运行时，必须明确标成不可运行；
-/// - `type=3` 但不是 `csp_` 的按直播流处理，`http` 按 CMS 处理，
-///   其余形状不认识（unknown），不允许猜测成「能跑」。
+/// - `type=3` 是 Spider 槽位（FongMi `SiteApi.isSpider` 同口径），不是直播；
+///   非 `csp_` 的 http 形状仍按 CMS/HTTP 处理，其余不认识（unknown），
+///   不允许猜测成「能跑」，直播由配置里的 `lives` 单独管理。
 TvBoxSite _site({
   required String key,
   required String api,
@@ -44,7 +45,10 @@ void main() {
 
     test('js_ 与 .js 站点 → JavaScript 通道可运行', () {
       expect(
-        capabilityOf(_site(key: 'a', api: 'js_drpy'), jarPresent: false).runtime,
+        capabilityOf(
+          _site(key: 'a', api: 'js_drpy'),
+          jarPresent: false,
+        ).runtime,
         SourceRuntime.javascript,
       );
       final RuntimeCapability cap = capabilityOf(
@@ -74,18 +78,32 @@ void main() {
       expect(cap.runtimeLabel, contains('Python'));
     });
 
-    test('type=3 非 csp 的 api → 直播流', () {
+    test('type=3 非 csp 的 http api → 仍按 CMS/HTTP，不猜成直播', () {
       final RuntimeCapability cap = capabilityOf(
         _site(key: 'e', api: 'http://live.example.com/list.txt'),
         jarPresent: true,
       );
-      expect(cap.runtime, SourceRuntime.liveStream);
+      expect(cap.runtime, SourceRuntime.cmsHttp);
       expect(cap.runnable, isTrue);
+    });
+
+    test('type=3 非 csp 且不是 http 的形状 → unknown', () {
+      final RuntimeCapability cap = capabilityOf(
+        _site(key: 'e2', api: 'weird://shape'),
+        jarPresent: true,
+      );
+      expect(cap.runtime, SourceRuntime.unknown);
+      expect(cap.runnable, isFalse);
+      expect(cap.reason, 'unknown-api-shape');
     });
 
     test('普通 http 站点（type=1）→ CMS/HTTP', () {
       final RuntimeCapability cap = capabilityOf(
-        _site(key: 'f', api: 'https://cms.example.com/api.php/provide/vod', type: 1),
+        _site(
+          key: 'f',
+          api: 'https://cms.example.com/api.php/provide/vod',
+          type: 1,
+        ),
         jarPresent: true,
       );
       expect(cap.runtime, SourceRuntime.cmsHttp);
@@ -112,7 +130,11 @@ void main() {
           _site(key: 'b', api: 'csp_Two'),
           _site(key: 'c', api: 'https://x/drpy.js'),
           _site(key: 'd', api: 'https://x/spider.py'),
-          _site(key: 'e', api: 'https://cms.example.com/api.php/provide/vod', type: 1),
+          _site(
+            key: 'e',
+            api: 'https://cms.example.com/api.php/provide/vod',
+            type: 1,
+          ),
         ],
       );
       final RuntimeMatrix matrix = runtimeMatrixOf(config);

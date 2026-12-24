@@ -46,6 +46,19 @@ var rule = {
   requestContent: function() {
     var res = request('/home/list');
     return JSON.stringify({ content: String(res.content).trim() });
+  },
+  statusContent: function() {
+    var res = http('/status', { headers: { 'X-Test': 'v1', 'Cookie': 'sid=abc' } });
+    return JSON.stringify({
+      status: res.status,
+      code: res.code,
+      ok: res.ok,
+      trace: res.headers['x-trace'],
+      content: res.content
+    });
+  },
+  bodyOnlyContent: function() {
+    return req('/body', { method: 'POST', body: 'payload', headers: { 'X-Mode': 'raw' } });
   }
 };
 module.exports = rule;
@@ -59,7 +72,7 @@ module.exports = rule;
   Future<JsSpiderEngine> openEngine() async {
     temp = Directory.systemTemp.createTempSync('m3_js_http_');
     final JsScriptCache cache = JsScriptCache(
-      fetcher: _StaticFetcher(spider),
+      fetcher: const _StaticFetcher(spider),
       cacheDir: temp,
     );
     final JsSpiderEngine created = JsSpiderEngine();
@@ -80,23 +93,26 @@ module.exports = rule;
     }
   });
 
-  Future<String> fakeFetch(JsHttpRequest request) async {
+  Future<JsHttpResponse> fakeFetch(JsHttpRequest request) async {
     calls.add(request);
     if (request.url == '/home/list') {
-      return '["a","b"]';
+      return const JsHttpResponse(body: '["a","b"]');
     }
     if (request.url.startsWith('/detail/')) {
-      return '{"id":"${request.url.split('/').last}","body":"${request.body}"}';
+      return JsHttpResponse(
+        body:
+            '{"id":"${request.url.split('/').last}","body":"${request.body}"}',
+      );
     }
     if (request.url.startsWith('/search')) {
-      return 'hits-for-${request.url}';
+      return JsHttpResponse(body: 'hits-for-${request.url}');
     }
     if (request.url.startsWith('/never/')) {
-      return 'ok-${request.url}';
+      return JsHttpResponse(body: 'ok-${request.url}');
     }
     if (request.url.startsWith('/api/play')) {
       playSeq++;
-      return '{"parse":0,"url":"/v$playSeq.m3u8"}';
+      return JsHttpResponse(body: '{"parse":0,"url":"/v$playSeq.m3u8"}');
     }
     throw StateError('unexpected url ${request.url}');
   }
@@ -224,6 +240,60 @@ module.exports = rule;
     );
     expect(calls.length, 1);
     expect(jsonDecode(out), <String, dynamic>{'content': '["a","b"]'});
+  });
+
+  test('真实状态码/响应头与请求头穿过重放，不伪装 200', () async {
+    final String out = await engine.invokeWithHttp(
+      'statusContent',
+      const <Object?>[],
+      fetcher: (JsHttpRequest request) async {
+        calls.add(request);
+        return const JsHttpResponse(
+          body: 'denied',
+          statusCode: 403,
+          headers: <String, String>{'x-trace': 'trace-1'},
+        );
+      },
+    );
+    expect(calls.single.url, '/status');
+    expect(calls.single.headers['X-Test'], 'v1');
+    expect(calls.single.headers['Cookie'], 'sid=abc');
+    final Map<String, dynamic> parsed = jsonDecode(out) as Map<String, dynamic>;
+    expect(parsed['status'], 403);
+    expect(parsed['code'], 403);
+    expect(parsed['ok'], false);
+    expect(parsed['trace'], 'trace-1');
+    expect(parsed['content'], 'denied');
+  });
+
+  test('POST 原始正文与请求头传给取回器，req() 仍返回正文', () async {
+    final String out = await engine.invokeWithHttp(
+      'bodyOnlyContent',
+      const <Object?>[],
+      fetcher: (JsHttpRequest request) async {
+        calls.add(request);
+        return JsHttpResponse(
+          body: request.body == 'payload' ? 'ok-body' : 'wrong',
+        );
+      },
+    );
+    expect(calls.single.method, 'POST');
+    expect(calls.single.body, 'payload');
+    expect(calls.single.headers['X-Mode'], 'raw');
+    expect(out, 'ok-body');
+  });
+
+  test('seedHttp 可写入非 200 状态与响应头', () async {
+    engine.seedHttp(
+      'GET /home/list',
+      'seeded',
+      statusCode: 503,
+      headers: <String, String>{'x-seed': 'yes'},
+    );
+    final String out = engine.invoke('httpContent', const <Object?>[]);
+    final Map<String, dynamic> parsed = jsonDecode(out) as Map<String, dynamic>;
+    expect(parsed['content'], 'seeded');
+    expect(parsed['status'], 503);
   });
 }
 

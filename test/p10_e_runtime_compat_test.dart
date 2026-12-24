@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3_catvod/catvod/catvod_api.dart';
 import 'package:m3_catvod/catvod/catvod_models.dart';
@@ -1183,7 +1184,12 @@ void main() {
       request.response.add(utf8.encode(jsonEncode(body)));
       await request.response.close();
     });
-    final CatVodRepository repo = CatVodRepository(api: _FakeCatVodApi());
+    // The fallback path is exercised against a loopback fixture; inject a test
+    // Dio so this test isolates parser behavior from the production SSRF guard.
+    final CatVodRepository repo = CatVodRepository(
+      api: _FakeCatVodApi(),
+      dio: Dio(),
+    );
     final ParsedConfig parsed = await repo.parse(
       'http://127.0.0.1:$port/fallback.json',
     );

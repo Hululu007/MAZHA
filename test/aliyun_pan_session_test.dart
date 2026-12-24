@@ -33,7 +33,35 @@ class _Fake implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-AliyunPan _pan(_Fake fake) {
+/// 按调用顺序返回预置 JSON；用于验证分页等多次请求流程。
+class _QueueFake implements HttpClientAdapter {
+  _QueueFake(this.bodies);
+
+  final List<Object?> bodies;
+  final List<RequestOptions> calls = <RequestOptions>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    calls.add(options);
+    final Object? body = bodies[calls.length - 1];
+    return ResponseBody.fromString(
+      const JsonEncoder().convert(body),
+      200,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+AliyunPan _pan(HttpClientAdapter fake) {
   final Dio dio = Dio(BaseOptions(baseUrl: 'https://api.alipan.com'));
   dio.httpClientAdapter = fake;
   return AliyunPan(dio: dio);
@@ -56,10 +84,8 @@ void main() {
         <String, Object?>{'file_id': 'f2', 'name': 'a.mp4', 'type': 'file'},
       ],
     });
-    final List<AliyunShareFile> files = await _pan(fake).listShareWithSession(
-      session: _session,
-      shareId: 'cwmBZMHz549',
-    );
+    final List<AliyunShareFile> files = await _pan(fake)
+        .listShareWithSession(session: _session, shareId: 'cwmBZMHz549');
 
     expect(files.length, 2);
     expect(files.first.name, '功夫熊猫 1');
@@ -68,8 +94,12 @@ void main() {
 
     final RequestOptions call = fake.calls.single;
     expect(call.path, '/adrive/v2/file/list');
-    expect((call.headers['Authorization'] ?? '').toString(), 'Bearer test-access-token');
-    final Map<String, Object?> sent = (call.data as Map).cast<String, Object?>();
+    expect(
+      (call.headers['Authorization'] ?? '').toString(),
+      'Bearer test-access-token',
+    );
+    final Map<String, Object?> sent = (call.data as Map)
+        .cast<String, Object?>();
     expect(sent['share_id'], 'cwmBZMHz549');
     expect(sent['parent_file_id'], 'root');
   });
@@ -82,9 +112,19 @@ void main() {
 
     await expectLater(
       _pan(fake).listShareWithSession(session: _session, shareId: 'x'),
-      throwsA(isA<AliyunPanException>()
-          .having((AliyunPanException e) => e.code, 'code', 'AccessTokenInvalid')
-          .having((AliyunPanException e) => e.needsLogin, 'needsLogin', isTrue)),
+      throwsA(
+        isA<AliyunPanException>()
+            .having(
+              (AliyunPanException e) => e.code,
+              'code',
+              'AccessTokenInvalid',
+            )
+            .having(
+              (AliyunPanException e) => e.needsLogin,
+              'needsLogin',
+              isTrue,
+            ),
+      ),
     );
   });
 
@@ -92,16 +132,28 @@ void main() {
     await expectLater(
       _pan(_Fake(<String, Object?>{'message': 'share not found'}, status: 404))
           .listShareWithSession(session: _session, shareId: 'gone'),
-      throwsA(isA<AliyunPanException>()
-          .having((AliyunPanException e) => e.code, 'code', 'NotFound')
-          .having((AliyunPanException e) => e.needsLogin, 'needsLogin', isFalse)),
+      throwsA(
+        isA<AliyunPanException>()
+            .having((AliyunPanException e) => e.code, 'code', 'NotFound')
+            .having(
+              (AliyunPanException e) => e.needsLogin,
+              'needsLogin',
+              isFalse,
+            ),
+      ),
     );
     await expectLater(
       _pan(_Fake(<String, Object?>{'message': 'no permission'}, status: 403))
           .listShareWithSession(session: _session, shareId: 'x'),
-      throwsA(isA<AliyunPanException>()
-          .having((AliyunPanException e) => e.code, 'code', 'Forbidden')
-          .having((AliyunPanException e) => e.needsLogin, 'needsLogin', isFalse)),
+      throwsA(
+        isA<AliyunPanException>()
+            .having((AliyunPanException e) => e.code, 'code', 'Forbidden')
+            .having(
+              (AliyunPanException e) => e.needsLogin,
+              'needsLogin',
+              isFalse,
+            ),
+      ),
     );
   });
 
@@ -139,8 +191,13 @@ void main() {
     final _Fake fake = _Fake(const <String, Object?>{});
     await expectLater(
       _pan(fake).downloadUrlOfShare(shareId: 'x', fileId: 'y'),
-      throwsA(isA<AliyunPanException>()
-          .having((AliyunPanException e) => e.code, 'code', 'ApiGone')),
+      throwsA(
+        isA<AliyunPanException>().having(
+          (AliyunPanException e) => e.code,
+          'code',
+          'ApiGone',
+        ),
+      ),
     );
     expect(fake.calls, isEmpty);
   });
@@ -152,10 +209,43 @@ void main() {
         session: const AliyunSession(accessToken: '  '),
         shareId: 'x',
       ),
-      throwsA(isA<AliyunPanException>()
-          .having((AliyunPanException e) => e.needsLogin, 'needsLogin', isTrue)),
+      throwsA(
+        isA<AliyunPanException>().having(
+          (AliyunPanException e) => e.needsLogin,
+          'needsLogin',
+          isTrue,
+        ),
+      ),
     );
     expect(fake.calls, isEmpty);
+  });
+
+  test('listShareWithSession 按 next_marker 聚合多页目录', () async {
+    final _QueueFake fake = _QueueFake(<Object?>[
+      <String, Object?>{
+        'items': <Object?>[
+          <String, Object?>{'file_id': 'f1', 'name': 'a.mp4', 'type': 'file'},
+        ],
+        'next_marker': 'page-2',
+      },
+      <String, Object?>{
+        'items': <Object?>[
+          <String, Object?>{'file_id': 'f2', 'name': 'b.mp4', 'type': 'file'},
+        ],
+        'next_marker': '',
+      },
+    ]);
+    final List<AliyunShareFile> files = await _pan(
+      fake,
+    ).listShareWithSession(session: _session, shareId: 'share-paged', limit: 1);
+    expect(files.map((AliyunShareFile f) => f.name).toList(), <String>[
+      'a.mp4',
+      'b.mp4',
+    ]);
+    expect(fake.calls.length, 2);
+    final Map<String, Object?> second = (fake.calls[1].data as Map)
+        .cast<String, Object?>();
+    expect(second['marker'], 'page-2');
   });
 
   test('会话过期判定提前 60 秒，toString 不泄漏令牌', () {

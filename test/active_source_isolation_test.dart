@@ -19,7 +19,12 @@ class _FakeRepository extends CatVodRepository {
   TvBoxConfig? applied;
 
   @override
-  Future<ParsedConfig> parse(String input) {
+  Future<ParsedConfig> parse(
+    String input, {
+    bool force = false,
+    String? expectedSha256,
+    bool verifyDependencies = false,
+  }) {
     parsedUrls.add(input);
     // 同一个地址可能被解析多次（重新解析 / 删源后改绑），每次都要一个新的
     // completer，否则第二次会拿到已完成的 future，测试断言就失真了。
@@ -85,7 +90,9 @@ void main() {
     tearDown(() => container.dispose());
 
     test('启动只解析当前源，不碰其它已保存源', () async {
-      await container.read(subscriptionListProvider.notifier).add('http://a/tv');
+      await container
+          .read(subscriptionListProvider.notifier)
+          .add('http://a/tv');
       await container
           .read(subscriptionListProvider.notifier)
           .add('http://b/tv', makeActive: false);
@@ -110,7 +117,9 @@ void main() {
     });
 
     test('切换 A→B→C：A/B 的迟到结果都被丢弃', () async {
-      await container.read(subscriptionListProvider.notifier).add('http://a/tv');
+      await container
+          .read(subscriptionListProvider.notifier)
+          .add('http://a/tv');
       container.invalidate(activeSourceProvider);
       final initial = container.read(activeSourceProvider.future);
       await _waitParse(repo, 'http://a/tv');
@@ -146,7 +155,9 @@ void main() {
     });
 
     test('解析失败停在 failed，不回退到其他源', () async {
-      await container.read(subscriptionListProvider.notifier).add('http://a/tv');
+      await container
+          .read(subscriptionListProvider.notifier)
+          .add('http://a/tv');
       container.invalidate(activeSourceProvider);
       final initial = container.read(activeSourceProvider.future);
       await _waitParse(repo, 'http://a/tv');
@@ -182,7 +193,9 @@ void main() {
         overrides: [catVodRepositoryProvider.overrideWithValue(repo)],
       );
       await container.read(subscriptionListProvider.notifier).load();
-      await container.read(subscriptionListProvider.notifier).add('http://a/tv');
+      await container
+          .read(subscriptionListProvider.notifier)
+          .add('http://a/tv');
       // 订阅是后写入的，控制器只在首次 build 时读 activeUrl：
       // 生产路径由 subscription_view 显式 reloadCurrent()，测试里等价于 invalidate。
       container.invalidate(activeSourceProvider);
@@ -250,7 +263,9 @@ void main() {
       // 订阅先写、再首次读取控制器：build() 只在第一次读时取 activeUrl，
       // 这样不必 invalidate，避免把还没跑完的 notifier 提前释放。
       await container.read(subscriptionListProvider.notifier).load();
-      await container.read(subscriptionListProvider.notifier).add('http://a/tv');
+      await container
+          .read(subscriptionListProvider.notifier)
+          .add('http://a/tv');
       await container
           .read(subscriptionListProvider.notifier)
           .add('http://b/tv', makeActive: false);
@@ -395,7 +410,6 @@ void main() {
       );
       await activation;
 
-
       final active = container.read(activeSourceProvider).value!;
       expect(active.phase, ActiveSourcePhase.ready);
       expect(active.url, 'http://c/tv');
@@ -429,6 +443,5 @@ void main() {
       expect(active.url, 'http://a/tv');
       expect(active.siteCount, 1);
     });
-
   });
 }

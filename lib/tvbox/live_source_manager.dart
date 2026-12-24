@@ -41,16 +41,23 @@ class LiveLoadResult {
 /// only a URL to PlayerView, so this registry preserves the headers that were
 /// parsed from M3U/TXT/JSON without changing the player API.
 class LiveHeaderRegistry {
+  static const int maxEntries = 5000;
   static final Map<String, Map<String, String>> _headers =
       <String, Map<String, String>>{};
 
   static void register(String url, Map<String, String> headers) {
     if (url.isEmpty) return;
+    _headers.remove(url);
+    if (_headers.length >= maxEntries) {
+      _headers.remove(_headers.keys.first);
+    }
     _headers[url] = Map<String, String>.unmodifiable(headers);
   }
 
   static Map<String, String> of(String url) =>
       Map<String, String>.from(_headers[url] ?? const <String, String>{});
+
+  static int get count => _headers.length;
 
   static void clear() => _headers.clear();
 }
@@ -70,9 +77,28 @@ class LiveSourceManager {
 
   final TvBoxHttpClient client;
   final LiveSpiderLoader? spiderLoader;
+  static const int maxPlaylistEntries = 64;
+  static const int maxEpgEntries = 16;
+
   final TvBoxPersistentCache? persistentCache;
   final Map<String, LiveLoadResult> _cache = <String, LiveLoadResult>{};
   final Map<String, EpgTable> _epgCache = <String, EpgTable>{};
+
+  void _rememberLoad(String key, LiveLoadResult result) {
+    _cache.remove(key);
+    _cache[key] = result;
+    while (_cache.length > maxPlaylistEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
+
+  void _rememberEpg(String key, EpgTable table) {
+    _epgCache.remove(key);
+    _epgCache[key] = table;
+    while (_epgCache.length > maxEpgEntries) {
+      _epgCache.remove(_epgCache.keys.first);
+    }
+  }
 
   LiveLoadResult? cached(String url) => _cache[url];
 
@@ -90,7 +116,8 @@ class LiveSourceManager {
 
   Future<LiveLoadResult> load(TvBoxLive live, {bool force = false}) async {
     final String key = _cacheKey(live);
-    final LiveLoadResult? old = _cache[key];
+    final LiveLoadResult? old = _cache.remove(key);
+    if (old != null) _cache[key] = old;
     if (!force && old != null && old.playlist.channelCount > 0) return old;
     final bool embedded = live.groups.isNotEmpty;
     final bool wantsSpider = live.api.trim().isNotEmpty;
@@ -112,7 +139,7 @@ class LiveSourceManager {
             fromCache: true,
           );
           if (result.playlist.channelCount > 0) {
-            _cache[key] = result;
+            _rememberLoad(key, result);
             return result;
           }
         } on Object {
@@ -162,7 +189,7 @@ class LiveSourceManager {
           // A cache failure never invalidates a successful live load.
         }
       }
-      _cache[key] = result;
+      _rememberLoad(key, result);
       return result;
     } on Object catch (error) {
       // A refresh failure must not destroy a previously working playlist.
@@ -192,8 +219,17 @@ class LiveSourceManager {
               fromCache: true,
             );
             if (result.playlist.channelCount > 0) {
-              _cache[key] = result;
-              return result;
+              final LiveLoadResult withError = LiveLoadResult(
+                playlist: result.playlist,
+                fromCache: true,
+                error: error.toString(),
+                epg: result.epg,
+                bytes: result.bytes,
+                format: result.format,
+                preview: result.preview,
+              );
+              _rememberLoad(key, withError);
+              return withError;
             }
           } on Object {
             // fall through to the original live error
@@ -270,7 +306,8 @@ class LiveSourceManager {
   Future<EpgTable> fetchEpg(String url, {bool force = false}) async {
     final String target = url.trim();
     if (target.isEmpty) return emptyEpg;
-    final EpgTable? cachedTable = _epgCache[target];
+    final EpgTable? cachedTable = _epgCache.remove(target);
+    if (cachedTable != null) _epgCache[target] = cachedTable;
     if (!force && cachedTable != null && !cachedTable.isEmpty) {
       return cachedTable;
     }
@@ -283,7 +320,7 @@ class LiveSourceManager {
       if (disk != null && disk.fresh) {
         final EpgTable table = parseXmltv(disk.entry.value);
         if (!table.isEmpty) {
-          _epgCache[target] = table;
+          _rememberEpg(target, table);
           return table;
         }
       }
@@ -305,7 +342,7 @@ class LiveSourceManager {
       final String text = utf8.decode(bytes, allowMalformed: true);
       final EpgTable table = parseXmltv(text);
       if (!table.isEmpty) {
-        _epgCache[target] = table;
+        _rememberEpg(target, table);
         if (cache != null) {
           try {
             await cache.write(TvBoxCacheNamespaces.epg, target, text);
@@ -325,7 +362,7 @@ class LiveSourceManager {
         if (stale != null) {
           final EpgTable table = parseXmltv(stale.entry.value);
           if (!table.isEmpty) {
-            _epgCache[target] = table;
+            _rememberEpg(target, table);
             return table;
           }
         }
