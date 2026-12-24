@@ -358,9 +358,9 @@ player[光*] -> 293B parse=0 jx=- url=url(scheme=http,host=ip,port=9978,ext=-,qk
   - `docs/migration/MAZHA_P10_G_REAL_USER_VOD_SOURCE_RESOLUTION_R1.md`（本报告）
   - `docs/evidence/p10_g/` 下 18 个文件（12 jpg + 5 txt + 1 json，逐个添加）
 - 修复提交：`fix(p10-g): resolve real user vod source playback issues`
-- 本地提交 SHA：由推送后的文档回填提交（`docs(p10-g): record commit and push verification`）记录于本节，避免提交自引用哈希。
-- 推送：同上（推送结果与三方 SHA 在文档回填提交时写入）。
-- 三方核对（推送后）：同上（核对 `git rev-parse HEAD`、`git rev-parse origin/main`、`git ls-remote origin refs/heads/main` 三者一致）。
+- 本地提交 SHA：`b9cba83f2bbc53f2e7b9c23eb0c60e6d75de7606`
+- 推送：`git push origin main` 成功：`82bafdd..b9cba83  main -> main`（推送前远端 `ls-remote` = `82bafddf7c26e4077ff25f164c46d35a47eaf9ac`，无远端分叉）。
+- 三方核对（推送后）：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `b9cba83f2bbc53f2e7b9c23eb0c60e6d75de7606`，**一致**；提交标题 `fix(p10-g): resolve real user vod source playback issues`；随后的文档回填提交 `docs(p10-g): record commit and push verification` 仅修改本报告 I 节（不改变代码/测试/证据）。
 - P9 保护：提交前后 27 个文件 SHA-256 与开工起点逐一比对，**27/27 SAME**（diff_count=0）；`git status --short` 提交后只余既有 P9 WIP（10 modified + 17 untracked），无 P10-G 遗留文件；开工时与旧锚点不同的 4 个文件未触碰。
 - 报告回填：本报告 I 节在修复提交与推送后回填；如产生文档回填提交，见 `git log -2`（`docs(p10-g): record commit and push verification`）。
 
