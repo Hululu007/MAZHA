@@ -1,0 +1,6 @@
+00:00 +0: loading D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p11_core_p7_diagnostics_test.dart
+00:00 +0: redacts signed URL query, tokens and authorization headers
+00:00 +1: redacts URL userinfo, fragments and token-like path segments
+00:00 +2: keeps ordinary diagnostic text readable
+00:00 +3: redacts bare bearer tokens and key-value secrets
+00:00 +4: All tests passed!

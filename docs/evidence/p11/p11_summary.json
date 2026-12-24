@@ -1,0 +1,180 @@
+{
+  "begin": {
+    "version": 3,
+    "started": "2026-12-24T20:48:55.275697",
+    "resume_from": 1,
+    "completed": 0,
+    "aborted": 0
+  },
+  "plan": {
+    "count": 49,
+    "parses": 0,
+    "lives": 5,
+    "from": 1,
+    "to": 999,
+    "resume_from": 1
+  },
+  "done": {
+    "count": 49,
+    "visited": 49,
+    "from": 1,
+    "to": 999,
+    "resume_from": 50,
+    "ms": 543134
+  },
+  "fatal": [],
+  "site_count": 49,
+  "completed": 49,
+  "type_counts": {
+    "3": 49
+  },
+  "api_kind_counts": {
+    "csp": 46,
+    "js-url": 3
+  },
+  "stage_counts": {
+    "home": {
+      "PASS": 28,
+      "EMPTY": 16,
+      "FAIL": 5
+    },
+    "cat": {
+      "PASS": 23,
+      "FAIL": 2,
+      "NOT_APPLICABLE": 21,
+      "EMPTY": 3
+    },
+    "search": {
+      "NOT_APPLICABLE": 17,
+      "EMPTY": 8,
+      "PASS": 14,
+      "FAIL": 10
+    },
+    "detail": {
+      "EMPTY": 2,
+      "FAIL": 1,
+      "PASS": 23,
+      "NOT_APPLICABLE": 23
+    },
+    "play": {
+      "NOT_TESTED": 36,
+      "PASS": 11,
+      "FAIL": 2
+    }
+  },
+  "line_attempts": 74,
+  "line_ok": 29,
+  "play_runs": 21,
+  "play_pass": [
+    {
+      "i": 5,
+      "key": "MTV1",
+      "name": "🎙️易听┃音乐",
+      "play": "PASS",
+      "kind": "directFile"
+    },
+    {
+      "i": 10,
+      "key": "韩剧",
+      "name": "🐱韩迷┃外剧",
+      "play": "PASS",
+      "kind": "hls"
+    },
+    {
+      "i": 11,
+      "key": "光影",
+      "name": "🌞光影┃不卡",
+      "play": "PASS",
+      "kind": "hls"
+    },
+    {
+      "i": 19,
+      "key": "奶酪",
+      "name": "🧀奶酪┃秒播",
+      "play": "PASS",
+      "kind": "hls"
+    },
+    {
+      "i": 22,
+      "key": "风云",
+      "name": "☁️风云┃多线",
+      "play": "PASS",
+      "kind": "hls"
+    },
+    {
+      "i": 24,
+      "key": "皮蛋",
+      "name": "🏝皮蛋┃多线",
+      "play": "PASS",
+      "kind": "unknown"
+    },
+    {
+      "i": 28,
+      "key": "多多",
+      "name": "🏀多多┃回放",
+      "play": "PASS",
+      "kind": "hls"
+    },
+    {
+      "i": 32,
+      "key": "Aid",
+      "name": "🚑急救┃教学",
+      "play": "PASS",
+      "kind": "directFile"
+    },
+    {
+      "i": 33,
+      "key": "虎牙js",
+      "name": "🐯虎牙┃直播",
+      "play": "PASS",
+      "kind": "directFile"
+    },
+    {
+      "i": 34,
+      "key": "斗鱼js",
+      "name": "🐟斗鱼┃直播",
+      "play": "PASS",
+      "kind": "hls"
+    },
+    {
+      "i": 43,
+      "key": "dr_兔小贝",
+      "name": "📚儿童┃启蒙",
+      "play": "PASS",
+      "kind": "directFile"
+    }
+  ],
+  "play_fail": [
+    {
+      "i": 16,
+      "key": "花生",
+      "name": "🥜花生┃不卡",
+      "play": "FAIL",
+      "kind": ""
+    },
+    {
+      "i": 27,
+      "key": "九五",
+      "name": "⚽九五┃看球",
+      "play": "FAIL",
+      "kind": ""
+    }
+  ],
+  "play_other": [],
+  "lines_ok_not_played": [
+    {
+      "i": 16,
+      "key": "花生",
+      "line_ok": 3,
+      "line_attempts": 3,
+      "play": "FAIL"
+    },
+    {
+      "i": 27,
+      "key": "九五",
+      "line_ok": 3,
+      "line_attempts": 3,
+      "play": "FAIL"
+    }
+  ]
+}

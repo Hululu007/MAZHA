@@ -1,0 +1,7 @@
+Command: flutter build apk --release --build-number 2527 --dart-define=M3_COMPAT_SWEEP=true
+Result: BUILD_EXIT=0
+APK: harness-p11-final.apk
+Bytes: 42103227
+Built: 2026-12-24 20:46:03 (local)
+SHA-256: 39B1CCE80D098198CB927CC10D528296D9DCFA1F950DCCA0F8502489D3B2AB7B
+Install: adb install -r (versionCode 2527, data preserved)

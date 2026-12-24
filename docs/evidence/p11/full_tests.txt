@@ -1,0 +1,4 @@
+Command: flutter test --no-pub
+Environment: PATH prefixed with flutter_js windows/shared (quickjs_c_bridge.dll)
+Result: 04:59 +3011 ~9: All tests passed! (exit 0)
+Note: ran standalone after the Release harness build finished, avoiding timing contention from concurrent AOT/Gradle work.

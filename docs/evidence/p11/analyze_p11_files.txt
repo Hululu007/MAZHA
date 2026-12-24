@@ -1,0 +1,3 @@
+Command: flutter analyze --no-pub (41 P11 files)
+Result: Analyzing 41 items...
+No issues found! (ran in 71.7s)

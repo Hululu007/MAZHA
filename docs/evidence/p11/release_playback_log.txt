@@ -1,0 +1,9 @@
+12-24 21:05:02.557 I/ExoPlayerImpl(19607): Init e85c6e3 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-24 21:05:03.358 I/DMCodecAdapterFactory(19607): Creating an asynchronous MediaCodec adapter for track type video
+12-24 21:05:03.387 I/MediaCodec(19607): [c2.qti.avc.decoder] setting surface generation to 20077569
+12-24 21:05:03.439 I/DMCodecAdapterFactory(19607): Creating an asynchronous MediaCodec adapter for track type audio
+12-24 21:05:03.507 I/flutter (19607): PLAYER init ok dur=0:03:56.600000 size=1916x1080 aspect=1.7740740740740741
+12-24 21:05:05.509 I/flutter (19607): PLAYER state[t2s] pos=35885 buf=86283 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=inProgress posture=FLAT host=<redacted> qlen=28
+12-24 21:05:07.509 I/flutter (19607): PLAYER state[t4s] pos=37689 buf=89163 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=inProgress posture=FLAT host=<redacted> qlen=28
+12-24 21:05:09.509 I/flutter (19607): PLAYER state[t6s] pos=39687 buf=91740 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=inProgress posture=FLAT host=<redacted> qlen=28
+12-24 21:05:11.509 I/flutter (19607): PLAYER state[t8s] pos=41686 buf=94735 dur=236600 init=true playing=true buffering=false speed=1.0 vol=1.0 err= aspect=1.7740740740740741 aspectMode=auto watch=inProgress posture=FLAT host=<redacted> qlen=28

@@ -1,0 +1,7 @@
+00:00 +0: loading D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p11_core_p6_stability_test.dart
+00:00 +0: JsScriptCache keeps an LRU bound and reloads evicted scripts
+00:00 +1: SiteRegistry acquires a slot after a waiter times out
+00:00 +2: LiveHeaderRegistry stays bounded
+00:00 +3: LiveSourceManager reports an error when serving stale disk cache
+00:00 +4: CachedCloudDriveProvider does not persist credentialed download headers
+00:00 +5: All tests passed!

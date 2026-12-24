@@ -1,0 +1,3935 @@
+{
+ "begin": {
+  "version": 3,
+  "started": "2026-12-24T20:48:55.275697",
+  "resume_from": 1,
+  "completed": 0,
+  "aborted": 0
+ },
+ "plan": {
+  "count": 49,
+  "parses": 0,
+  "lives": 5,
+  "from": 1,
+  "to": 999,
+  "resume_from": 1
+ },
+ "done": {
+  "count": 49,
+  "visited": 49,
+  "from": 1,
+  "to": 999,
+  "resume_from": 50,
+  "ms": 543134
+ },
+ "fatal": [],
+ "marks": [
+  {
+   "i": 5,
+   "run": 1,
+   "k": "MTV1",
+   "g": 0,
+   "pos": 36048,
+   "dur": 216945
+  },
+  {
+   "i": 10,
+   "run": 1,
+   "k": "韩剧",
+   "g": 0,
+   "pos": 14474,
+   "dur": 1745033
+  },
+  {
+   "i": 11,
+   "run": 2,
+   "k": "光影",
+   "g": 0,
+   "pos": 3583,
+   "dur": 516080
+  },
+  {
+   "i": 19,
+   "run": 1,
+   "k": "奶酪",
+   "g": 0,
+   "pos": 3620,
+   "dur": 5273975
+  },
+  {
+   "i": 22,
+   "run": 1,
+   "k": "风云",
+   "g": 0,
+   "pos": 16056,
+   "dur": 2602213
+  },
+  {
+   "i": 24,
+   "run": 1,
+   "k": "皮蛋",
+   "g": 0,
+   "pos": 9570,
+   "dur": 2567160
+  },
+  {
+   "i": 28,
+   "run": 2,
+   "k": "多多",
+   "g": 0,
+   "pos": 14256,
+   "dur": 32400
+  },
+  {
+   "i": 32,
+   "run": 1,
+   "k": "Aid",
+   "g": 0,
+   "pos": 33710,
+   "dur": 224644
+  },
+  {
+   "i": 33,
+   "run": 2,
+   "k": "虎牙js",
+   "g": 0,
+   "pos": 3566,
+   "dur": 7631
+  },
+  {
+   "i": 34,
+   "run": 2,
+   "k": "斗鱼js",
+   "g": 0,
+   "pos": 1634,
+   "dur": 3838
+  },
+  {
+   "i": 43,
+   "run": 1,
+   "k": "dr_兔小贝",
+   "g": 0,
+   "pos": 3496,
+   "dur": 186431
+  }
+ ],
+ "sites": [
+  {
+   "i": 1,
+   "site": "点我切源",
+   "name": "片单┃ <Fix瓜子>",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 1,
+    "st": "PASS",
+    "cats": 7,
+    "list": 20,
+    "ms": 301
+   },
+   "cat": {
+    "i": 1,
+    "st": "PASS",
+    "tid": "hot_gaia",
+    "tried": 1,
+    "list": 20,
+    "ms": 202
+   },
+   "search": {
+    "i": 1,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 1,
+    "st": "EMPTY",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 3,
+    "ms": 4
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 1,
+    "k": "点我切源",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "EMPTY",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 2,
+   "site": "MDrive",
+   "name": "🗂我的云盘┃配置",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 2,
+    "st": "PASS",
+    "cats": 1,
+    "list": 0,
+    "ms": 11
+   },
+   "cat": {
+    "i": 2,
+    "st": "PASS",
+    "tid": "peizhi",
+    "tried": 1,
+    "list": 7,
+    "ms": 1
+   },
+   "search": {
+    "i": 2,
+    "st": "EMPTY",
+    "kw": "登入自己网盘",
+    "list": 0,
+    "ms": 2
+   },
+   "detail": {
+    "i": 2,
+    "st": "FAIL",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 3,
+    "ms": 5,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, java.lang.IllegalStateException: Expected BEGIN_OBJECT but was NUMBER at line 1 column 5 path $ See <url> null, null)"
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 2,
+    "k": "MDrive",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "EMPTY",
+    "detail": "FAIL",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 3,
+   "site": "玩偶",
+   "name": "👽玩偶哥哥┃4K弹幕",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 3,
+    "st": "PASS",
+    "cats": 8,
+    "list": 255,
+    "ms": 1278
+   },
+   "cat": {
+    "i": 3,
+    "st": "PASS",
+    "tid": "1",
+    "tried": 1,
+    "list": 70,
+    "ms": 470
+   },
+   "search": {
+    "i": 3,
+    "st": "PASS",
+    "kw": "一年一度笑声大会",
+    "list": 3,
+    "ms": 718
+   },
+   "detail": {
+    "i": 3,
+    "st": "PASS",
+    "groups": 6,
+    "episodes": 36,
+    "tried": 3,
+    "ms": 3747
+   },
+   "lines": [
+    {
+     "i": 3,
+     "cand": 0,
+     "g": 0,
+     "flag": "轉存原畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 12,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 0,
+     "g": 1,
+     "flag": "分享原畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 2,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 0,
+     "g": 2,
+     "flag": "代理普畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 0,
+     "g": 3,
+     "flag": "轉存原畫#02",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 0,
+     "g": 4,
+     "flag": "分享原畫#02",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 1,
+     "g": 0,
+     "flag": "轉存原畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 3,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 1,
+     "g": 1,
+     "flag": "分享原畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 1,
+     "g": 2,
+     "flag": "代理普畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 1,
+     "g": 3,
+     "flag": "轉存原畫#02",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 1,
+     "g": 4,
+     "flag": "分享原畫#02",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 2,
+     "g": 0,
+     "flag": "轉存原畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 3,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 2,
+     "g": 1,
+     "flag": "分享原畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 2,
+     "g": 2,
+     "flag": "代理普畫#01",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 2,
+     "g": 3,
+     "flag": "轉存原畫#02",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 1,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    },
+    {
+     "i": 3,
+     "cand": 2,
+     "g": 4,
+     "flag": "分享原畫#02",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 0,
+     "em": "需要登录夸克网盘：需要一次夸克网盘授权"
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 3,
+    "k": "玩偶",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 15,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 4,
+   "site": "alllive",
+   "name": "🎮一直播┃直播",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 4,
+    "st": "PASS",
+    "cats": 5,
+    "list": 0,
+    "ms": 10
+   },
+   "cat": {
+    "i": 4,
+    "st": "FAIL",
+    "tid": "huya",
+    "tried": 2,
+    "list": 0,
+    "ms": 1838,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, End of input at character 0 of , null, null)"
+   },
+   "search": {
+    "i": 4,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 4,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 4,
+    "k": "alllive",
+    "home": "PASS",
+    "cat": "FAIL",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 5,
+   "site": "MTV1",
+   "name": "🎙️易听┃音乐",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 5,
+    "st": "PASS",
+    "cats": 8,
+    "list": 24,
+    "ms": 438
+   },
+   "cat": {
+    "i": 5,
+    "st": "PASS",
+    "tid": "/list/new",
+    "tried": 1,
+    "list": 30,
+    "ms": 73
+   },
+   "search": {
+    "i": 5,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 5,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 60,
+    "tried": 1,
+    "ms": 253
+   },
+   "lines": [
+    {
+     "i": 5,
+     "cand": 0,
+     "g": 0,
+     "flag": "易听",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 285,
+     "ms": 487
+    }
+   ],
+   "plays": [
+    {
+     "i": 5,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "directFile",
+     "states": 4,
+     "samples": 3,
+     "pos": 38040,
+     "dur": 216945,
+     "ms": 7600
+    }
+   ],
+   "end": {
+    "i": 5,
+    "k": "MTV1",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 1,
+    "line_ok": 1,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "directFile"
+   }
+  },
+  {
+   "i": 6,
+   "site": "爱刷",
+   "name": "♻️爱刷┃短视",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 6,
+    "st": "PASS",
+    "cats": 1,
+    "list": 0,
+    "ms": 6
+   },
+   "cat": {
+    "i": 6,
+    "st": "PASS",
+    "tid": "videos",
+    "tried": 1,
+    "list": 21,
+    "ms": 105
+   },
+   "search": {
+    "i": 6,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 6,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 100,
+    "tried": 3,
+    "ms": 17
+   },
+   "lines": [
+    {
+     "i": 6,
+     "cand": 0,
+     "g": 0,
+     "flag": "刷刷刷",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 6,
+     "cand": 1,
+     "g": 0,
+     "flag": "刷刷刷",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 6,
+     "cand": 2,
+     "g": 0,
+     "flag": "刷刷刷",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 304
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 6,
+    "k": "爱刷",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 7,
+   "site": "AiDj",
+   "name": "❤️AI剧┃弹幕",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 7,
+    "st": "PASS",
+    "cats": 2,
+    "list": 0,
+    "ms": 972
+   },
+   "cat": {
+    "i": 7,
+    "st": "PASS",
+    "tid": "genre|comic_series",
+    "tried": 1,
+    "list": 15,
+    "ms": 918
+   },
+   "search": {
+    "i": 7,
+    "st": "PASS",
+    "kw": "五灵根修仙记",
+    "list": 5,
+    "ms": 2036
+   },
+   "detail": {
+    "i": 7,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 103,
+    "tried": 3,
+    "ms": 774
+   },
+   "lines": [
+    {
+     "i": 7,
+     "cand": 0,
+     "g": 0,
+     "flag": "AI",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 7,
+     "cand": 1,
+     "g": 0,
+     "flag": "AI",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 7,
+     "cand": 2,
+     "g": 0,
+     "flag": "AI",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 302
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 7,
+    "k": "AiDj",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 8,
+   "site": "seed",
+   "name": "💡聚剧┃四盘",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 8,
+    "st": "PASS",
+    "cats": 3,
+    "list": 20,
+    "ms": 1788
+   },
+   "cat": {
+    "i": 8,
+    "st": "PASS",
+    "tid": "1",
+    "tried": 1,
+    "list": 20,
+    "ms": 1570
+   },
+   "search": {
+    "i": 8,
+    "st": "EMPTY",
+    "kw": "第二个信号 두번째 시그널",
+    "list": 0,
+    "ms": 1037
+   },
+   "detail": {
+    "i": 8,
+    "st": "EMPTY",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 3,
+    "ms": 6
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 8,
+    "k": "seed",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "EMPTY",
+    "detail": "EMPTY",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 9,
+   "site": "粤迷",
+   "name": "🦊粤迷┃港剧",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 9,
+    "st": "PASS",
+    "cats": 3,
+    "list": 0,
+    "ms": 425
+   },
+   "cat": {
+    "i": 9,
+    "st": "PASS",
+    "tid": "0",
+    "tried": 1,
+    "list": 18,
+    "ms": 144
+   },
+   "search": {
+    "i": 9,
+    "st": "PASS",
+    "kw": "星空下的仁医(粤)",
+    "list": 1,
+    "ms": 419
+   },
+   "detail": {
+    "i": 9,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 40,
+    "tried": 3,
+    "ms": 556
+   },
+   "lines": [
+    {
+     "i": 9,
+     "cand": 0,
+     "g": 0,
+     "flag": "粤迷",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 304
+    },
+    {
+     "i": 9,
+     "cand": 1,
+     "g": 0,
+     "flag": "粤迷",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 305
+    },
+    {
+     "i": 9,
+     "cand": 2,
+     "g": 0,
+     "flag": "粤迷",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 305
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 9,
+    "k": "粤迷",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 10,
+   "site": "韩剧",
+   "name": "🐱韩迷┃外剧",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 10,
+    "st": "PASS",
+    "cats": 4,
+    "list": 0,
+    "ms": 8
+   },
+   "cat": {
+    "i": 10,
+    "st": "PASS",
+    "tid": "/hxq/1.html",
+    "tried": 1,
+    "list": 36,
+    "ms": 811
+   },
+   "search": {
+    "i": 10,
+    "st": "PASS",
+    "kw": "妈妈发疯了",
+    "list": 1,
+    "ms": 283
+   },
+   "detail": {
+    "i": 10,
+    "st": "PASS",
+    "groups": 2,
+    "episodes": 124,
+    "tried": 1,
+    "ms": 616
+   },
+   "lines": [
+    {
+     "i": 10,
+     "cand": 0,
+     "g": 0,
+     "flag": "云播资源",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 373,
+     "ms": 276
+    },
+    {
+     "i": 10,
+     "cand": 0,
+     "g": 1,
+     "flag": "快播资源",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 371,
+     "ms": 165
+    }
+   ],
+   "plays": [
+    {
+     "i": 10,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "hls",
+     "states": 4,
+     "samples": 3,
+     "pos": 16402,
+     "dur": 1745033,
+     "ms": 11212
+    }
+   ],
+   "end": {
+    "i": 10,
+    "k": "韩剧",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 2,
+    "line_ok": 2,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "hls"
+   }
+  },
+  {
+   "i": 11,
+   "site": "光影",
+   "name": "🌞光影┃不卡",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 11,
+    "st": "PASS",
+    "cats": 22,
+    "list": 20,
+    "ms": 1441
+   },
+   "cat": {
+    "i": 11,
+    "st": "PASS",
+    "tid": "21",
+    "tried": 1,
+    "list": 20,
+    "ms": 390
+   },
+   "search": {
+    "i": 11,
+    "st": "PASS",
+    "kw": "一年一度笑声大会",
+    "list": 2,
+    "ms": 418
+   },
+   "detail": {
+    "i": 11,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 3,
+    "tried": 2,
+    "ms": 1046
+   },
+   "lines": [
+    {
+     "i": 11,
+     "cand": 0,
+     "g": 0,
+     "flag": "专线",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 138,
+     "ms": 4
+    },
+    {
+     "i": 11,
+     "cand": 1,
+     "g": 0,
+     "flag": "专线",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 138,
+     "ms": 4
+    }
+   ],
+   "plays": [
+    {
+     "i": 11,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 9624,
+     "em": "HTTP_404 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    },
+    {
+     "i": 11,
+     "run": 2,
+     "cand": 1,
+     "g": 0,
+     "st": "PASS",
+     "kind": "hls",
+     "states": 4,
+     "samples": 3,
+     "pos": 5584,
+     "dur": 516080,
+     "ms": 11249
+    }
+   ],
+   "end": {
+    "i": 11,
+    "k": "光影",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 2,
+    "line_ok": 2,
+    "play_runs": 2,
+    "play": "PASS",
+    "play_kind": "hls"
+   }
+  },
+  {
+   "i": 12,
+   "site": "厂长",
+   "name": "📔厂长┃不卡",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 12,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 2458
+   },
+   "cat": {
+    "i": 12,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 12,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 10003,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 10 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "detail": {
+    "i": 12,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 12,
+    "k": "厂长",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 13,
+   "site": "立播",
+   "name": "🌟立播┃不卡",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 13,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 15641
+   },
+   "cat": {
+    "i": 13,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 13,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 10003,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 10 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "detail": {
+    "i": 13,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 13,
+    "k": "立播",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 14,
+   "site": "瓜子",
+   "name": "👀瓜子┃不卡",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 14,
+    "st": "FAIL",
+    "cats": 0,
+    "list": 0,
+    "ms": 20003,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 20 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "cat": {
+    "i": 14,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 14,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 1,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站忙：上一次请求仍在执行，请稍后重试, null, null)"
+   },
+   "detail": {
+    "i": 14,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 14,
+    "k": "瓜子",
+    "home": "FAIL",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 15,
+   "site": "比特",
+   "name": "🍄比特┃不卡",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 15,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 5362
+   },
+   "cat": {
+    "i": 15,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 15,
+    "st": "EMPTY",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 272
+   },
+   "detail": {
+    "i": 15,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 15,
+    "k": "比特",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "EMPTY",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 16,
+   "site": "花生",
+   "name": "🥜花生┃不卡",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 16,
+    "st": "PASS",
+    "cats": 5,
+    "list": 0,
+    "ms": 8
+   },
+   "cat": {
+    "i": 16,
+    "st": "PASS",
+    "tid": "961",
+    "tried": 1,
+    "list": 40,
+    "ms": 519
+   },
+   "search": {
+    "i": 16,
+    "st": "PASS",
+    "kw": "我们仅有一次的人生",
+    "list": 1,
+    "ms": 219
+   },
+   "detail": {
+    "i": 16,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 3,
+    "ms": 623
+   },
+   "lines": [
+    {
+     "i": 16,
+     "cand": 0,
+     "g": 0,
+     "flag": "专线",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 226,
+     "ms": 412
+    },
+    {
+     "i": 16,
+     "cand": 1,
+     "g": 0,
+     "flag": "专线",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 226,
+     "ms": 335
+    },
+    {
+     "i": 16,
+     "cand": 2,
+     "g": 0,
+     "flag": "专线",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 226,
+     "ms": 256
+    }
+   ],
+   "plays": [
+    {
+     "i": 16,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 3841,
+     "em": "HTTP_403 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    },
+    {
+     "i": 16,
+     "run": 2,
+     "cand": 1,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 3657,
+     "em": "HTTP_403 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    },
+    {
+     "i": 16,
+     "run": 3,
+     "cand": 2,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 3611,
+     "em": "HTTP_403 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    }
+   ],
+   "end": {
+    "i": 16,
+    "k": "花生",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 3,
+    "play_runs": 3,
+    "play": "FAIL",
+    "play_kind": "",
+    "em": "HTTP_403 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+   }
+  },
+  {
+   "i": 17,
+   "site": "糯米",
+   "name": "🍓糯米┃秒播",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 17,
+    "st": "FAIL",
+    "cats": 0,
+    "list": 0,
+    "ms": 90,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, bound must be positive, null, null)"
+   },
+   "cat": {
+    "i": 17,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 17,
+    "st": "EMPTY",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 6
+   },
+   "detail": {
+    "i": 17,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 17,
+    "k": "糯米",
+    "home": "FAIL",
+    "cat": "NOT_APPLICABLE",
+    "search": "EMPTY",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 18,
+   "site": "文采",
+   "name": "💮文采┃秒播",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 18,
+    "st": "FAIL",
+    "cats": 0,
+    "list": 0,
+    "ms": 20002,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 20 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "cat": {
+    "i": 18,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 18,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 1,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站忙：上一次请求仍在执行，请稍后重试, null, null)"
+   },
+   "detail": {
+    "i": 18,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 18,
+    "k": "文采",
+    "home": "FAIL",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 19,
+   "site": "奶酪",
+   "name": "🧀奶酪┃秒播",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 19,
+    "st": "PASS",
+    "cats": 23,
+    "list": 18,
+    "ms": 1143
+   },
+   "cat": {
+    "i": 19,
+    "st": "PASS",
+    "tid": "6",
+    "tried": 1,
+    "list": 20,
+    "ms": 333
+   },
+   "search": {
+    "i": 19,
+    "st": "PASS",
+    "kw": "愤怒的小鸟3",
+    "list": 1,
+    "ms": 265
+   },
+   "detail": {
+    "i": 19,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 1,
+    "ms": 265
+   },
+   "lines": [
+    {
+     "i": 19,
+     "cand": 0,
+     "g": 0,
+     "flag": "专线",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 121,
+     "ms": 4
+    }
+   ],
+   "plays": [
+    {
+     "i": 19,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "hls",
+     "states": 4,
+     "samples": 3,
+     "pos": 5613,
+     "dur": 5273975,
+     "ms": 10119
+    }
+   ],
+   "end": {
+    "i": 19,
+    "k": "奶酪",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 1,
+    "line_ok": 1,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "hls"
+   }
+  },
+  {
+   "i": 20,
+   "site": "剧迷",
+   "name": "🍊橘猫┃多线",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 20,
+    "st": "PASS",
+    "cats": 8,
+    "list": 6,
+    "ms": 394
+   },
+   "cat": {
+    "i": 20,
+    "st": "PASS",
+    "tid": "tvplay",
+    "tried": 1,
+    "list": 20,
+    "ms": 42
+   },
+   "search": {
+    "i": 20,
+    "st": "PASS",
+    "kw": "新聊斋",
+    "list": 3,
+    "ms": 25
+   },
+   "detail": {
+    "i": 20,
+    "st": "PASS",
+    "groups": 4,
+    "episodes": 88,
+    "tried": 3,
+    "ms": 224
+   },
+   "lines": [
+    {
+     "i": 20,
+     "cand": 0,
+     "g": 0,
+     "flag": "线路LK",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 20,
+     "cand": 1,
+     "g": 0,
+     "flag": "线路4K-1",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 302
+    },
+    {
+     "i": 20,
+     "cand": 2,
+     "g": 0,
+     "flag": "线路K+",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 20,
+     "cand": 2,
+     "g": 1,
+     "flag": "高清B+",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    },
+    {
+     "i": 20,
+     "cand": 2,
+     "g": 2,
+     "flag": "线路P1",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 304
+    },
+    {
+     "i": 20,
+     "cand": 2,
+     "g": 3,
+     "flag": "线路QS+",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 303
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 20,
+    "k": "剧迷",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 6,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 21,
+   "site": "热播",
+   "name": "📺热播┃多线",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 21,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 8
+   },
+   "cat": {
+    "i": 21,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 21,
+    "st": "EMPTY",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 2
+   },
+   "detail": {
+    "i": 21,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 21,
+    "k": "热播",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "EMPTY",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 22,
+   "site": "风云",
+   "name": "☁️风云┃多线",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 22,
+    "st": "PASS",
+    "cats": 8,
+    "list": 0,
+    "ms": 5
+   },
+   "cat": {
+    "i": 22,
+    "st": "PASS",
+    "tid": "/label/qq",
+    "tried": 1,
+    "list": 24,
+    "ms": 1855
+   },
+   "search": {
+    "i": 22,
+    "st": "PASS",
+    "kw": "新聊斋",
+    "list": 1,
+    "ms": 869
+   },
+   "detail": {
+    "i": 22,
+    "st": "PASS",
+    "groups": 5,
+    "episodes": 105,
+    "tried": 1,
+    "ms": 296
+   },
+   "lines": [
+    {
+     "i": 22,
+     "cand": 0,
+     "g": 0,
+     "flag": "蓝光2k(22)",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 110,
+     "ms": 13446
+    },
+    {
+     "i": 22,
+     "cand": 0,
+     "g": 1,
+     "flag": "蓝光2k(12)",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 110,
+     "ms": 5110
+    },
+    {
+     "i": 22,
+     "cand": 0,
+     "g": 2,
+     "flag": "自营t(24)",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 110,
+     "ms": 638
+    },
+    {
+     "i": 22,
+     "cand": 0,
+     "g": 3,
+     "flag": "自营y(23)",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 115,
+     "ms": 1348
+    },
+    {
+     "i": 22,
+     "cand": 0,
+     "g": 4,
+     "flag": "自营r(24)",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 113,
+     "ms": 2313
+    }
+   ],
+   "plays": [
+    {
+     "i": 22,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "hls",
+     "states": 4,
+     "samples": 3,
+     "pos": 18057,
+     "dur": 2602213,
+     "ms": 10332
+    }
+   ],
+   "end": {
+    "i": 22,
+    "k": "风云",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 5,
+    "line_ok": 5,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "hls"
+   }
+  },
+  {
+   "i": 23,
+   "site": "荐片",
+   "name": "🥝荐片┃多线",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 23,
+    "st": "PASS",
+    "cats": 5,
+    "list": 0,
+    "ms": 7
+   },
+   "cat": {
+    "i": 23,
+    "st": "FAIL",
+    "tid": "0",
+    "tried": 2,
+    "list": 0,
+    "ms": 538,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1 path $ See <url> null, null)"
+   },
+   "search": {
+    "i": 23,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 50,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1 path $ See <url> null, null)"
+   },
+   "detail": {
+    "i": 23,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 23,
+    "k": "荐片",
+    "home": "PASS",
+    "cat": "FAIL",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 24,
+   "site": "皮蛋",
+   "name": "🏝皮蛋┃多线",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 24,
+    "st": "PASS",
+    "cats": 4,
+    "list": 0,
+    "ms": 1292
+   },
+   "cat": {
+    "i": 24,
+    "st": "PASS",
+    "tid": "all",
+    "tried": 1,
+    "list": 16,
+    "ms": 529
+   },
+   "search": {
+    "i": 24,
+    "st": "PASS",
+    "kw": "新聊斋",
+    "list": 2,
+    "ms": 422
+   },
+   "detail": {
+    "i": 24,
+    "st": "PASS",
+    "groups": 11,
+    "episodes": 264,
+    "tried": 1,
+    "ms": 915
+   },
+   "lines": [
+    {
+     "i": 24,
+     "cand": 0,
+     "g": 0,
+     "flag": "1080P-官方V",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 207,
+     "ms": 985
+    },
+    {
+     "i": 24,
+     "cand": 0,
+     "g": 1,
+     "flag": "1080P-官方S",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 154,
+     "ms": 1034
+    },
+    {
+     "i": 24,
+     "cand": 0,
+     "g": 2,
+     "flag": "1080P-官方Z",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 195,
+     "ms": 981
+    },
+    {
+     "i": 24,
+     "cand": 0,
+     "g": 3,
+     "flag": "高清-官方B",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 499,
+     "ms": 1290
+    },
+    {
+     "i": 24,
+     "cand": 0,
+     "g": 4,
+     "flag": "专享4K-Y",
+     "st": "EMPTY",
+     "parse": 1,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 842
+    }
+   ],
+   "plays": [
+    {
+     "i": 24,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "unknown",
+     "states": 4,
+     "samples": 3,
+     "pos": 11571,
+     "dur": 2567160,
+     "ms": 7560
+    }
+   ],
+   "end": {
+    "i": 24,
+    "k": "皮蛋",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 5,
+    "line_ok": 4,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "unknown"
+   }
+  },
+  {
+   "i": 25,
+   "site": "新6V",
+   "name": "🧲新6V┃磁力",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 25,
+    "st": "PASS",
+    "cats": 11,
+    "list": 18,
+    "ms": 9622
+   },
+   "cat": {
+    "i": 25,
+    "st": "PASS",
+    "tid": "/xijupian/",
+    "tried": 1,
+    "list": 18,
+    "ms": 852
+   },
+   "search": {
+    "i": 25,
+    "st": "FAIL",
+    "kw": "夜曲 第一季全",
+    "list": 0,
+    "ms": 772,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, length=1; index=1, null, null)"
+   },
+   "detail": {
+    "i": 25,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 2,
+    "tried": 3,
+    "ms": 3998
+   },
+   "lines": [
+    {
+     "i": 25,
+     "cand": 0,
+     "g": 0,
+     "flag": "磁力线路1",
+     "st": "FAIL",
+     "ek": "security",
+     "tries": 1,
+     "ms": 4,
+     "em": "媒体地址未通过安全校验（invalid url），已停止加载。"
+    },
+    {
+     "i": 25,
+     "cand": 1,
+     "g": 0,
+     "flag": "磁力线路1",
+     "st": "FAIL",
+     "ek": "security",
+     "tries": 1,
+     "ms": 4,
+     "em": "媒体地址未通过安全校验（invalid url），已停止加载。"
+    },
+    {
+     "i": 25,
+     "cand": 2,
+     "g": 0,
+     "flag": "磁力线路1",
+     "st": "FAIL",
+     "ek": "security",
+     "tries": 1,
+     "ms": 3,
+     "em": "媒体地址未通过安全校验（invalid url），已停止加载。"
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 25,
+    "k": "新6V",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "FAIL",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 26,
+   "site": "Dm84",
+   "name": "🚌巴士┃动漫",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 26,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 1440
+   },
+   "cat": {
+    "i": 26,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 26,
+    "st": "EMPTY",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 116
+   },
+   "detail": {
+    "i": 26,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 26,
+    "k": "Dm84",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "EMPTY",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 27,
+   "site": "九五",
+   "name": "⚽九五┃看球",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 27,
+    "st": "PASS",
+    "cats": 4,
+    "list": 67,
+    "ms": 450
+   },
+   "cat": {
+    "i": 27,
+    "st": "PASS",
+    "tid": "live_tab",
+    "tried": 1,
+    "list": 67,
+    "ms": 13
+   },
+   "search": {
+    "i": 27,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 27,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 2,
+    "tried": 3,
+    "ms": 18
+   },
+   "lines": [
+    {
+     "i": 27,
+     "cand": 0,
+     "g": 0,
+     "flag": "直播线路",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 104,
+     "ms": 55
+    },
+    {
+     "i": 27,
+     "cand": 1,
+     "g": 0,
+     "flag": "直播线路",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 104,
+     "ms": 10
+    },
+    {
+     "i": 27,
+     "cand": 2,
+     "g": 0,
+     "flag": "直播线路",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 104,
+     "ms": 9
+    }
+   ],
+   "plays": [
+    {
+     "i": 27,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 6587,
+     "em": "HTTP_404 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    },
+    {
+     "i": 27,
+     "run": 2,
+     "cand": 1,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 7489,
+     "em": "HTTP_404 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    },
+    {
+     "i": 27,
+     "run": 3,
+     "cand": 2,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 6606,
+     "em": "HTTP_404 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    }
+   ],
+   "end": {
+    "i": 27,
+    "k": "九五",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 3,
+    "play_runs": 3,
+    "play": "FAIL",
+    "play_kind": "",
+    "em": "HTTP_404 | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+   }
+  },
+  {
+   "i": 28,
+   "site": "多多",
+   "name": "🏀多多┃回放",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 28,
+    "st": "PASS",
+    "cats": 4,
+    "list": 54,
+    "ms": 1919
+   },
+   "cat": {
+    "i": 28,
+    "st": "PASS",
+    "tid": "live_tab",
+    "tried": 1,
+    "list": 54,
+    "ms": 12
+   },
+   "search": {
+    "i": 28,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 28,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 3,
+    "tried": 2,
+    "ms": 1992
+   },
+   "lines": [
+    {
+     "i": 28,
+     "cand": 0,
+     "g": 0,
+     "flag": "直播线路",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 131,
+     "ms": 25
+    },
+    {
+     "i": 28,
+     "cand": 1,
+     "g": 0,
+     "flag": "直播线路",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 131,
+     "ms": 24
+    }
+   ],
+   "plays": [
+    {
+     "i": 28,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 30302,
+     "em": "playback_timeout"
+    },
+    {
+     "i": 28,
+     "run": 2,
+     "cand": 1,
+     "g": 0,
+     "st": "PASS",
+     "kind": "hls",
+     "states": 4,
+     "samples": 3,
+     "pos": 16264,
+     "dur": 32400,
+     "ms": 12564
+    }
+   ],
+   "end": {
+    "i": 28,
+    "k": "多多",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 2,
+    "line_ok": 2,
+    "play_runs": 2,
+    "play": "PASS",
+    "play_kind": "hls"
+   }
+  },
+  {
+   "i": 29,
+   "site": "吃瓜",
+   "name": "🏐吃瓜┃看球",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 29,
+    "st": "FAIL",
+    "cats": 0,
+    "list": 0,
+    "ms": 20004,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 20 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "cat": {
+    "i": 29,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 29,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 29,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 29,
+    "k": "吃瓜",
+    "home": "FAIL",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 30,
+   "site": "MTV",
+   "name": "🎶明星┃MV",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 30,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 597
+   },
+   "cat": {
+    "i": 30,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 30,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 30,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 30,
+    "k": "MTV",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 31,
+   "site": "有声小说",
+   "name": "🎧有声┃小说",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 31,
+    "st": "PASS",
+    "cats": 2,
+    "list": 0,
+    "ms": 11
+   },
+   "cat": {
+    "i": 31,
+    "st": "PASS",
+    "tid": "2",
+    "tried": 1,
+    "list": 20,
+    "ms": 1095
+   },
+   "search": {
+    "i": 31,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 31,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1394,
+    "tried": 1,
+    "ms": 1062
+   },
+   "lines": [
+    {
+     "i": 31,
+     "cand": 0,
+     "g": 0,
+     "flag": "听听",
+     "st": "FAIL",
+     "ek": "PlatformException",
+     "tries": 1,
+     "ms": 20003,
+     "em": "PlatformException(catvod, 源站 20 秒没有响应（站点可能已宕机或换域名）, null, null)"
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 31,
+    "k": "有声小说",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 1,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 32,
+   "site": "Aid",
+   "name": "🚑急救┃教学",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 32,
+    "st": "PASS",
+    "cats": 8,
+    "list": 0,
+    "ms": 5
+   },
+   "cat": {
+    "i": 32,
+    "st": "PASS",
+    "tid": "jijiu|0",
+    "tried": 1,
+    "list": 19,
+    "ms": 397
+   },
+   "search": {
+    "i": 32,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 32,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 1,
+    "ms": 25
+   },
+   "lines": [
+    {
+     "i": 32,
+     "cand": 0,
+     "g": 0,
+     "flag": "Qile",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 127,
+     "ms": 116
+    }
+   ],
+   "plays": [
+    {
+     "i": 32,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "directFile",
+     "states": 4,
+     "samples": 3,
+     "pos": 35706,
+     "dur": 224644,
+     "ms": 7348
+    }
+   ],
+   "end": {
+    "i": 32,
+    "k": "Aid",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 1,
+    "line_ok": 1,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "directFile"
+   }
+  },
+  {
+   "i": 33,
+   "site": "虎牙js",
+   "name": "🐯虎牙┃直播",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "js-url",
+   "header": false,
+   "home": {
+    "i": 33,
+    "st": "PASS",
+    "cats": 4,
+    "list": 0,
+    "ms": 5926
+   },
+   "cat": {
+    "i": 33,
+    "st": "PASS",
+    "tid": "8",
+    "tried": 1,
+    "list": 120,
+    "ms": 426
+   },
+   "search": {
+    "i": 33,
+    "st": "PASS",
+    "kw": "【周星星】星爷经典不间断",
+    "list": 8,
+    "ms": 1043
+   },
+   "detail": {
+    "i": 33,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 2,
+    "ms": 10
+   },
+   "lines": [
+    {
+     "i": 33,
+     "cand": 0,
+     "g": 0,
+     "flag": "免费分享",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 350,
+     "ms": 1854
+    },
+    {
+     "i": 33,
+     "cand": 1,
+     "g": 0,
+     "flag": "免费分享",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 356,
+     "ms": 1121
+    }
+   ],
+   "plays": [
+    {
+     "i": 33,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "directFile",
+     "states": 0,
+     "samples": 0,
+     "pos": 0,
+     "dur": 0,
+     "ms": 531,
+     "em": "UNKNOWN | PLAYER init failed: PlatformException(VideoError, Video player had error vy: Source error, null, null)"
+    },
+    {
+     "i": 33,
+     "run": 2,
+     "cand": 1,
+     "g": 0,
+     "st": "PASS",
+     "kind": "directFile",
+     "states": 4,
+     "samples": 3,
+     "pos": 5564,
+     "dur": 7631,
+     "ms": 7463
+    }
+   ],
+   "end": {
+    "i": 33,
+    "k": "虎牙js",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 2,
+    "line_ok": 2,
+    "play_runs": 2,
+    "play": "PASS",
+    "play_kind": "directFile"
+   }
+  },
+  {
+   "i": 34,
+   "site": "斗鱼js",
+   "name": "🐟斗鱼┃直播",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "js-url",
+   "header": false,
+   "home": {
+    "i": 34,
+    "st": "PASS",
+    "cats": 9,
+    "list": 0,
+    "ms": 5513
+   },
+   "cat": {
+    "i": 34,
+    "st": "PASS",
+    "tid": "yl",
+    "tried": 1,
+    "list": 8,
+    "ms": 228
+   },
+   "search": {
+    "i": 34,
+    "st": "EMPTY",
+    "kw": "音乐MV点播",
+    "list": 0,
+    "ms": 1
+   },
+   "detail": {
+    "i": 34,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 2,
+    "ms": 18
+   },
+   "lines": [
+    {
+     "i": 34,
+     "cand": 0,
+     "g": 0,
+     "flag": "免费分享",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 325,
+     "ms": 872
+    },
+    {
+     "i": 34,
+     "cand": 1,
+     "g": 0,
+     "flag": "免费分享",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "hls",
+     "urlLen": 325,
+     "ms": 649
+    }
+   ],
+   "plays": [
+    {
+     "i": 34,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "FAIL",
+     "kind": "hls",
+     "states": 4,
+     "samples": 3,
+     "pos": 211,
+     "dur": 5667,
+     "ms": 30302,
+     "em": "playback_timeout"
+    },
+    {
+     "i": 34,
+     "run": 2,
+     "cand": 1,
+     "g": 0,
+     "st": "PASS",
+     "kind": "hls",
+     "states": 5,
+     "samples": 4,
+     "pos": 1710,
+     "dur": 3838,
+     "ms": 10723
+    }
+   ],
+   "end": {
+    "i": 34,
+    "k": "斗鱼js",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "EMPTY",
+    "detail": "PASS",
+    "line_attempts": 2,
+    "line_ok": 2,
+    "play_runs": 2,
+    "play": "PASS",
+    "play_kind": "hls"
+   }
+  },
+  {
+   "i": 35,
+   "site": "ZPan",
+   "name": "🎈盘搜┃四盘",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 35,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 257
+   },
+   "cat": {
+    "i": 35,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 35,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 10002,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 10 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "detail": {
+    "i": 35,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 35,
+    "k": "ZPan",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 36,
+   "site": "JPan",
+   "name": "🦋易搜┃四盘",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 36,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 1411
+   },
+   "cat": {
+    "i": 36,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 36,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 10002,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 10 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "detail": {
+    "i": 36,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 36,
+    "k": "JPan",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 37,
+   "site": "YpanSo",
+   "name": "🐌盘她┃夸父",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 37,
+    "st": "PASS",
+    "cats": 1,
+    "list": 0,
+    "ms": 9
+   },
+   "cat": {
+    "i": 37,
+    "st": "EMPTY",
+    "tid": "1",
+    "tried": 1,
+    "list": 0,
+    "ms": 1
+   },
+   "search": {
+    "i": 37,
+    "st": "PASS",
+    "kw": "多喜",
+    "list": 15,
+    "ms": 474
+   },
+   "detail": {
+    "i": 37,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 3,
+    "ms": 258
+   },
+   "lines": [
+    {
+     "i": 37,
+     "cand": 0,
+     "g": 0,
+     "flag": "网盘",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 39,
+     "em": "网盘播放失败：上游请求失败（DioException）"
+    },
+    {
+     "i": 37,
+     "cand": 1,
+     "g": 0,
+     "flag": "网盘",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 42,
+     "em": "网盘播放失败：上游请求失败（DioException）"
+    },
+    {
+     "i": 37,
+     "cand": 2,
+     "g": 0,
+     "flag": "网盘",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 48,
+     "em": "网盘播放失败：上游请求失败（DioException）"
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 37,
+    "k": "YpanSo",
+    "home": "PASS",
+    "cat": "EMPTY",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 38,
+   "site": "BpanSo",
+   "name": "🐞盘他┃嘟嘟",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 38,
+    "st": "PASS",
+    "cats": 1,
+    "list": 0,
+    "ms": 9
+   },
+   "cat": {
+    "i": 38,
+    "st": "EMPTY",
+    "tid": "1",
+    "tried": 1,
+    "list": 0,
+    "ms": 1
+   },
+   "search": {
+    "i": 38,
+    "st": "PASS",
+    "kw": "多喜",
+    "list": 15,
+    "ms": 329
+   },
+   "detail": {
+    "i": 38,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 35,
+    "tried": 3,
+    "ms": 13125
+   },
+   "lines": [
+    {
+     "i": 38,
+     "cand": 0,
+     "g": 0,
+     "flag": "网盘",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 0,
+     "em": "网盘播放失败：百度网盘取直链需要登录，请先在「网盘账号」完成百度登录"
+    },
+    {
+     "i": 38,
+     "cand": 1,
+     "g": 0,
+     "flag": "网盘",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 0,
+     "em": "网盘播放失败：百度网盘取直链需要登录，请先在「网盘账号」完成百度登录"
+    },
+    {
+     "i": 38,
+     "cand": 2,
+     "g": 0,
+     "flag": "网盘",
+     "st": "FAIL",
+     "ek": "pan",
+     "tries": 1,
+     "ms": 0,
+     "em": "网盘播放失败：百度网盘取直链需要登录，请先在「网盘账号」完成百度登录"
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 38,
+    "k": "BpanSo",
+    "home": "PASS",
+    "cat": "EMPTY",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 3,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 39,
+   "site": "抠搜",
+   "name": "🌶️抠抠┃搜搜",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 39,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 23
+   },
+   "cat": {
+    "i": 39,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 39,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 10002,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, 源站 10 秒没有响应（站点可能已宕机或换域名）, null, null)"
+   },
+   "detail": {
+    "i": 39,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 39,
+    "k": "抠搜",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 40,
+   "site": "UC",
+   "name": "🌈优汐┃搜搜",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 40,
+    "st": "PASS",
+    "cats": 1,
+    "list": 0,
+    "ms": 9
+   },
+   "cat": {
+    "i": 40,
+    "st": "EMPTY",
+    "tid": "1",
+    "tried": 1,
+    "list": 0,
+    "ms": 1
+   },
+   "search": {
+    "i": 40,
+    "st": "PASS",
+    "kw": "多喜",
+    "list": 4,
+    "ms": 6111
+   },
+   "detail": {
+    "i": 40,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 3,
+    "ms": 1136
+   },
+   "lines": [
+    {
+     "i": 40,
+     "cand": 0,
+     "g": 0,
+     "flag": "已失效",
+     "st": "FAIL",
+     "ek": "security",
+     "tries": 1,
+     "ms": 4,
+     "em": "媒体地址未通过安全校验（invalid url），已停止加载。"
+    },
+    {
+     "i": 40,
+     "cand": 1,
+     "g": 0,
+     "flag": "夸父原",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 503
+    },
+    {
+     "i": 40,
+     "cand": 1,
+     "g": 1,
+     "flag": "夸父智",
+     "st": "EMPTY",
+     "parse": 0,
+     "kind": "unknown",
+     "urlLen": 0,
+     "ms": 3
+    },
+    {
+     "i": 40,
+     "cand": 2,
+     "g": 0,
+     "flag": "已失效",
+     "st": "FAIL",
+     "ek": "security",
+     "tries": 1,
+     "ms": 5,
+     "em": "媒体地址未通过安全校验（invalid url），已停止加载。"
+    }
+   ],
+   "plays": [],
+   "end": {
+    "i": 40,
+    "k": "UC",
+    "home": "PASS",
+    "cat": "EMPTY",
+    "search": "PASS",
+    "detail": "PASS",
+    "line_attempts": 4,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 41,
+   "site": "Bili",
+   "name": "🅱哔哔合集┃弹幕",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 41,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 557
+   },
+   "cat": {
+    "i": 41,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 41,
+    "st": "EMPTY",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 124
+   },
+   "detail": {
+    "i": 41,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 41,
+    "k": "Bili",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "EMPTY",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 42,
+   "site": "Biliych",
+   "name": "🅱哔哔演唱会┃弹幕",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 42,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 113
+   },
+   "cat": {
+    "i": 42,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 42,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 42,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 42,
+    "k": "Biliych",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 43,
+   "site": "dr_兔小贝",
+   "name": "📚儿童┃启蒙",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "js-url",
+   "header": false,
+   "home": {
+    "i": 43,
+    "st": "PASS",
+    "cats": 4,
+    "list": 0,
+    "ms": 6678
+   },
+   "cat": {
+    "i": 43,
+    "st": "PASS",
+    "tid": "2",
+    "tried": 1,
+    "list": 30,
+    "ms": 451
+   },
+   "search": {
+    "i": 43,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 43,
+    "st": "PASS",
+    "groups": 1,
+    "episodes": 1,
+    "tried": 1,
+    "ms": 2
+   },
+   "lines": [
+    {
+     "i": 43,
+     "cand": 0,
+     "g": 0,
+     "flag": "免费分享",
+     "st": "RESOLVED",
+     "parse": 0,
+     "kind": "directFile",
+     "urlLen": 73,
+     "ms": 791
+    }
+   ],
+   "plays": [
+    {
+     "i": 43,
+     "run": 1,
+     "cand": 0,
+     "g": 0,
+     "st": "PASS",
+     "kind": "directFile",
+     "states": 4,
+     "samples": 3,
+     "pos": 5496,
+     "dur": 186431,
+     "ms": 7394
+    }
+   ],
+   "end": {
+    "i": 43,
+    "k": "dr_兔小贝",
+    "home": "PASS",
+    "cat": "PASS",
+    "search": "NOT_APPLICABLE",
+    "detail": "PASS",
+    "line_attempts": 1,
+    "line_ok": 1,
+    "play_runs": 1,
+    "play": "PASS",
+    "play_kind": "directFile"
+   }
+  },
+  {
+   "i": 44,
+   "site": "少儿教育",
+   "name": "📚少儿┃教育",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 44,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 728
+   },
+   "cat": {
+    "i": 44,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 44,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 44,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 44,
+    "k": "少儿教育",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 45,
+   "site": "小学课堂",
+   "name": "📚小学┃课堂",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 45,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 177
+   },
+   "cat": {
+    "i": 45,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 45,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 45,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 45,
+    "k": "小学课堂",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 46,
+   "site": "初中课堂",
+   "name": "📚初中┃课堂",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 46,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 166
+   },
+   "cat": {
+    "i": 46,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 46,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 46,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 46,
+    "k": "初中课堂",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 47,
+   "site": "高中教育",
+   "name": "📚高中┃课堂",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 47,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 170
+   },
+   "cat": {
+    "i": 47,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 47,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 47,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 47,
+    "k": "高中教育",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 48,
+   "site": "push_agent",
+   "name": "🛴手机┃推送",
+   "type": 3,
+   "searchable": 0,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 48,
+    "st": "EMPTY",
+    "cats": 0,
+    "list": 0,
+    "ms": 3
+   },
+   "cat": {
+    "i": 48,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 48,
+    "st": "NOT_APPLICABLE",
+    "kw": "",
+    "list": 0,
+    "ms": 0
+   },
+   "detail": {
+    "i": 48,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 48,
+    "k": "push_agent",
+    "home": "EMPTY",
+    "cat": "NOT_APPLICABLE",
+    "search": "NOT_APPLICABLE",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  },
+  {
+   "i": 49,
+   "site": "cc",
+   "name": "请勿信视频中任何广告",
+   "type": 3,
+   "searchable": 1,
+   "api_kind": "csp",
+   "header": false,
+   "home": {
+    "i": 49,
+    "st": "FAIL",
+    "cats": 0,
+    "list": 0,
+    "ms": 4,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, Attempt to read from field 'java.util.LinkedHashMap com.github.catvod.spider.merge.j.a.h' on a null object reference in method 'java.lang.String com.github.catvod.spider.XPath.homeContent(boolean)', null, null)"
+   },
+   "cat": {
+    "i": 49,
+    "st": "NOT_APPLICABLE",
+    "tid": "",
+    "tried": 0,
+    "list": 0,
+    "ms": 0
+   },
+   "search": {
+    "i": 49,
+    "st": "FAIL",
+    "kw": "多喜",
+    "list": 0,
+    "ms": 2,
+    "ek": "PlatformException",
+    "em": "PlatformException(catvod, Attempt to read from field 'java.lang.String com.github.catvod.spider.merge.j.a.h0' on a null object reference in method 'java.lang.String com.github.catvod.spider.XPath.searchContent(java.lang.String, boolean)', n…"
+   },
+   "detail": {
+    "i": 49,
+    "st": "NOT_APPLICABLE",
+    "groups": 0,
+    "episodes": 0,
+    "tried": 0,
+    "ms": 0
+   },
+   "lines": [],
+   "plays": [],
+   "end": {
+    "i": 49,
+    "k": "cc",
+    "home": "FAIL",
+    "cat": "NOT_APPLICABLE",
+    "search": "FAIL",
+    "detail": "NOT_APPLICABLE",
+    "line_attempts": 0,
+    "line_ok": 0,
+    "play_runs": 0,
+    "play": "NOT_TESTED",
+    "play_kind": ""
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+P11 ordinary Release APK
+build: flutter build apk --release --build-number 2528
+file: _p11/mazha-p11-release.apk (outside repo build output copy)
+size_bytes: 42061579
+sha256: 67703ADD5595CDBF446F4EBD70C1850E8876A623BB852C906C56EB49DA3B42E5
+install: adb install -r (success; existing data preserved)
+device: SM-W9025 / Android 15 (API 35)
+--- dumpsys package ---
+versionCode=2528 minSdk=24 targetSdk=37
+versionName=0.1.0
+lastUpdateTime=2026-12-24 21:03:21
