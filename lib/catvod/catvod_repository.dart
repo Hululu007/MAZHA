@@ -29,6 +29,8 @@ import 'package:m3_catvod/catvod/js/js_site_client.dart';
 import 'package:m3_catvod/catvod/js/js_spider_engine.dart';
 import 'package:m3_catvod/catvod/media_plan.dart';
 import 'package:m3_catvod/catvod/pan_provider.dart';
+import 'package:m3_catvod/catvod/cloud_drive_playback.dart';
+import 'package:m3_catvod/catvod/cloud_drive_provider.dart';
 import 'package:m3_catvod/config/subscription.dart';
 import 'package:m3_catvod/config/subscription_crawl.dart';
 import 'package:m3_catvod/config/subscription_envelope.dart';
@@ -1323,6 +1325,11 @@ class CatVodRepository {
         forceProxy: forceProxy,
       );
     }
+    // P10-F F3: unified cloud-drive playback handles. Resolve before pan/URL
+    // detection; the handle contains no token or signed URL.
+    if (id.startsWith('clouddrive://')) {
+      return _playCloudDrive(id, forceProxy: forceProxy);
+    }
     // E-W1：先认网盘，再决定用哪个解析器。
     // 顺序很关键 —— 分享链接（`https://pan.baidu.com/s/…`、
     // `https://drive.uc.cn/s/…`）同样是 http(s)，如果先走直链分支就会被当成
@@ -1399,6 +1406,9 @@ class CatVodRepository {
     required bool forceProxy,
   }) async {
     final String url = content.url.isNotEmpty ? content.url : content.playUrl;
+    if (url.startsWith('clouddrive://')) {
+      return _playCloudDrive(url, forceProxy: forceProxy);
+    }
     sourceLog(
       'SOURCE_03_B media.resolve site=$siteKey flag=$flag parse=${content.parse} '
       'hdr=${content.header.length} url.host=${Uri.tryParse(url)?.host ?? '-'} '
@@ -1456,6 +1466,41 @@ class CatVodRepository {
       refresh: MediaRefreshSource.siteSource,
       forceProxy: forceProxy,
     );
+  }
+
+  /// P10-F F3/F4: resolve a cloud-drive playback handle through the unified
+  /// provider registry, then hand it to the same proxy/security pipeline as
+  /// every other media address. PlayerView reparse calls this again, which
+  /// refreshes the signed URL without copying the file a second time.
+  Future<PlayerContent> _playCloudDrive(
+    String id, {
+    bool forceProxy = false,
+  }) async {
+    try {
+      final CloudDriveDownload download = await cloudDrivePlaybackRegistry
+          .resolveDownload(id);
+      sourceLog(
+        'SOURCE_03_C clouddrive.play provider=${download.providerId} '
+        'hdr=${download.headers.length} url.host=${Uri.tryParse(download.url)?.host ?? '-'} '
+        'url.len=${download.url.length}',
+      );
+      final PlayerContent content = PlayerContent(
+        parse: 0,
+        url: download.url,
+        header: download.headers,
+      );
+      return await _finalizePlayback(
+        content,
+        download.url,
+        refresh: MediaRefreshSource.panAuthorization,
+        forceProxy: forceProxy,
+      );
+    } on CloudDriveException catch (error) {
+      sourceLog(
+        'SOURCE_03_C clouddrive.failed provider=${error.providerId} code=${error.code}',
+      );
+      throw SourcePlayException('网盘播放失败：${error.message}');
+    }
   }
 
   /// C3：直链地址（网盘 CDN / 自有盘文件）不需要经过站源内核，直接播放。

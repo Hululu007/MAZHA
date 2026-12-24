@@ -8,12 +8,12 @@ import 'package:m3_catvod/catvod/uc_session.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/ui/pan/aliyun_qr_login_view.dart';
 import 'package:m3_catvod/ui/pan/aliyun_view.dart';
+import 'package:m3_catvod/ui/pan/cloud_drive_view.dart';
 import 'package:m3_catvod/ui/pan/baidu_login_view.dart';
 import 'package:m3_catvod/ui/pan/quark_drive_view.dart';
 import 'package:m3_catvod/ui/pan/quark_tv_login_view.dart';
 import 'package:m3_catvod/ui/pan/uc_login_view.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
-import 'package:m3_catvod/ui/expressive/expressive_progress.dart';
 
 /// 百度 / UC 的登录态是 Cookie，存在 Keystore 里。
 ///
@@ -81,6 +81,15 @@ class PanAccountsView extends ConsumerWidget {
             s.id('pan.subtitle'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ExpressiveButton(
+            variant: ExpressiveButtonVariant.filled,
+            icon: const Icon(Icons.link_rounded, size: 18),
+            label: '分享解析与播放',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CloudDriveView()),
             ),
           ),
           const SizedBox(height: 16),
