@@ -214,7 +214,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 ## 9. 后续阶段路线（P14-B–J）
 
 - **P14-B**：完成。Lumora 上游源码与许可证审计、采用边界与依赖清单见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)；审计证据在 `docs/evidence/p14/p14b_upstream_audit.txt`。
-- **P14-C**：Discover 首页迁移与 Lumora 语义接入。
+- **P14-C**：完成。Discover 范围筛选、就地 TMDB 搜索、候选网格与状态反馈见 [`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)；源码提交 `9eeb25203c156d305a8a876d4662d21f47af4ebd`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-D**：Details 详情页迁移。
 - **P14-E**：Search 搜索页迁移。
 - **P14-F**：全球/中国大陆元数据体系重建。
@@ -232,3 +232,4 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `1e23c5dc18bf69583324dd4cb427c00892db3e4d`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）。
 - 自动化：P14 两组测试 14/14 通过（`p14_tests_final.log`）；Dart 格式 10 文件 0 改动；全量 analyze 0 error（366 条存量 info/warning）。真机证据与构建日志见 `docs/evidence/p14/`；证据索引 `docs/evidence/p14/README.md`。
 - 文档/证据同步：P9 27 文件在提交前后及推送后保持 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check.txt`）。
+- P14-C 源码提交：`9eeb25203c156d305a8a876d4662d21f47af4ebd` — `feat(p14-c): migrate Discover filtering, inline search and candidates`，显式暂存 6 个源/测试文件（`tmdb_client.dart`、`tmdb_providers.dart`、`discover_explorer.dart`、`discover_view.dart`、`discover_strings.dart`、`p14_discover_test.dart`），未包含任何 P9 文件。文档/证据提交、推送与三方核对记录见 `docs/evidence/p14/p14c_sync.txt`。

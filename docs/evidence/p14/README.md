@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B）
+# P14 证据索引（P14-A / P14-B / P14-C）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28（设备本地时间）。
@@ -27,5 +27,21 @@
 | `p9_protected_sha256_check.txt` | P9 27 文件相对 P13-R3 最终快照的 SHA-256 校验（27 MATCH / 0 DIFF） |
 | `p14b_upstream_audit.txt` | P14-B 上游 Lumora 快照：仓库、HEAD、LICENSE 哈希、文件计数、Manifest/颜色证据、候选筛选与采用边界 |
 | `p14b_sync.txt` | P14-B 文档提交 `b40d738`、推送、三方核对与 P9 27 文件复核记录 |
+| `p14c_2569_inner_top.png` / `.xml` | build 2569 内屏发现首屏：左侧搜索、全部/电影/剧集、Hero、继续观看；无 dock 遮挡 |
+| `p14c_2569_inner_search_open.png` | 内屏就地搜索展开：搜索框聚焦、键盘弹出、左侧关闭 |
+| `p14c_2569_inner_search_dune.png` / `.xml` | 内屏全部范围搜索 `dune`：12 条电影/剧集混合结果 |
+| `p14c_2569_inner_candidates.png` / `.xml` | 内屏发现候选 4 列网格：标题、海报、年份与 TMDB 评分 |
+| `p14c_before_inner_search_under_dock.png` | 修复前 build 2568：内屏右侧竖向 dock 遮挡范围条行尾搜索按钮 |
+| `p14c_2569_outer_top.png` / `.xml` | build 2569 外屏 368.8dp 首屏：搜索左置、范围条位于 Hero 下且不被底部 dock 遮挡 |
+| `p14c_2569_outer_search.png` / `.xml` | 外屏搜索 `dune` 的结果（12 条） |
+| `p14c_before_outer_scope_overlap.png` / `.xml` | 修复前 build 2567：外屏底部 dock 与范围条重叠 |
+| `p14c_2569_logcat.txt` | 2569 普通 release 真机日志：Flutter error 0、fatal/unhandled 0、Guard player skip 44、PROBE 349 |
+| `p14c_build_2569.log` | 2569 arm64 release 构建日志（Gradle 302.1s，18.8MB） |
+| `p14c_discover_tests.log` | P14-C 发现页测试 16/16（`00:03 +16: All tests passed!`） |
+| `p14c_analyze_targeted.log` | discover_explorer + p14_discover_test 定向分析（No issues found!） |
+| `p14c_final_format.log` | P14-C 六文件格式检查（0 changed） |
+| `p14c_final_regression.log` | P14-C + 相关回归 43 条通过 |
+| `p14c_final_analyze_full.log` | 全量 analyze 输出（366 条存量 info/warning，0 error） |
+| `p9_protected_sha256_check_p14c.txt` | P14-C 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`。
