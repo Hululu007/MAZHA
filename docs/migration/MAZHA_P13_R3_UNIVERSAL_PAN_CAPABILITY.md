@@ -225,7 +225,8 @@
 ## 8. 提交与推送
 
 - 本轮三个代码提交均为独立审查的显式文件提交，不包含 P9 保护文件，也未包含无关 P10 文档/测试。
-- 文档与证据提交：见仓库后续提交记录；证据文件位于 `docs/evidence/p13_r3/`。
-- 推送后同步证据：`docs/evidence/p13_r3/github_sync.txt`（记录三方一致结果）。
+- 文档与证据提交：`bba94bc4f2d59e5956a3cb75b8fe4f8faa092129`（报告 + `docs/evidence/p13_r3/` 共 37 个文件；因 `.gitignore` 的 `*.log` 规则，20 个证据日志用 `git add -f` 显式加入）。
+- 推送后同步证据：`docs/evidence/p13_r3/github_sync.txt`（记录三方一致结果：推送 bba94bc 后 `git rev-parse HEAD`、`git rev-parse origin/main` 和 `git ls-remote origin refs/heads/main` 均为 `bba94bc4f2d59e5956a3cb75b8fe4f8faa092129`）。
+- 本次同步证据与报告更新后再做一次文档提交和推送，最终本地 HEAD 与 origin/main 的三方一致结果在收尾消息与仓库日志中核对；P9 27 个保护文件保持 `27 MATCH, 0 DIFF`。
 
 L 项最终以推送后核对结果为准：`git rev-parse HEAD`、`git rev-parse origin/main` 与 `git ls-remote origin refs/heads/main` 必须一致。

@@ -1,0 +1,28 @@
+P13-R3 GitHub push verification
+Recorded at: 2026-12-28T14:51:31+08:00
+Repository: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+Baseline before P13-R3: 3c2f48b784002cd96ccef69e406c7ae47dba141f
+
+Commits added (oldest first):
+1537af9962b961aee082ce88d5806b199cbd2c9c  feat(p13-r3): native Guard session bridge and Spider interaction lifecycle
+251604abdb0c122f7e6c704127b0a930bf5a5eef  feat(p13-r3): unify pan provider identity and session persistence
+8d61f13127f4d08f36ee68bb3560fa5e9e32567c  feat(p13-r3): recover playback after Spider interactions
+bba94bc4f2d59e5956a3cb75b8fe4f8faa092129  docs(p13-r3): add capability closure report and evidence
+
+Push result: push origin main completed with exit code 0; git reported 3c2f48b..bba94bc main -> main.
+
+Three-way verification immediately after push:
+git rev-parse HEAD                    = bba94bc4f2d59e5956a3cb75b8fe4f8faa092129
+git rev-parse origin/main             = bba94bc4f2d59e5956a3cb75b8fe4f8faa092129
+git ls-remote origin refs/heads/main = bba94bc4f2d59e5956a3cb75b8fe4f8faa092129
+THREE_WAY_MATCH = true
+
+Protected work check:
+- P9 baseline paths present in the four commits above: 0.
+- P9 SHA-256 check: 27 MATCH, 0 DIFF (see p9_protected_sha256_final.txt).
+- Working tree after push still contains only the pre-existing protected P9 work and unrelated P10 files; these were never staged or committed.
+
+Evidence note:
+- `docs/evidence/p13_r3/*.log` is covered by `.gitignore` (`*.log`), so the 20 evidence logs were explicitly force-added for commit bba94bc with `git add -f -- docs/evidence/p13_r3`.
+- A follow-up documentation commit records this sync file and the report update; final HEAD and origin/main are checked again after that push and reported in the closing message.
