@@ -26,5 +26,6 @@
 | `p14_tests_final.log` | 最终 P14 测试：`00:02 +14: All tests passed!`（site 6 + spider 8） |
 | `p9_protected_sha256_check.txt` | P9 27 文件相对 P13-R3 最终快照的 SHA-256 校验（27 MATCH / 0 DIFF） |
 | `p14b_upstream_audit.txt` | P14-B 上游 Lumora 快照：仓库、HEAD、LICENSE 哈希、文件计数、Manifest/颜色证据、候选筛选与采用边界 |
+| `p14b_sync.txt` | P14-B 文档提交 `b40d738`、推送、三方核对与 P9 27 文件复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`。

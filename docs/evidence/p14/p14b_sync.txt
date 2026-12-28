@@ -1,0 +1,25 @@
+P14-B documentation commit and sync verification
+Date: 2026-12-28 (Asia/Shanghai)
+
+Repository: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+Remote: origin
+
+Commit: b40d73806e688e53c6e5384ab95237be7f0487c2
+Subject: docs(p14-b): audit Lumora upstream license and adoption boundary
+
+Files in commit (explicit git add, no P9/P10 files):
+- docs/migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md
+- docs/evidence/p14/p14b_upstream_audit.txt
+- docs/evidence/p14/README.md
+- docs/migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md
+
+Push: git push origin main succeeded (1e23c5d..b40d738 main -> main).
+Three-way check after push:
+  git rev-parse HEAD              = b40d73806e688e53c6e5384ab95237be7f0487c2
+  git rev-parse origin/main       = b40d73806e688e53c6e5384ab95237be7f0487c2
+  git ls-remote origin refs/heads/main = b40d73806e688e53c6e5384ab95237be7f0487c2
+
+Protection check after push against docs/evidence/p13_r3/p9_protected_sha256_final.txt:
+  P9_AFTER_PUSH total=27 match=27 diff=0 missing=0
+The worktree still contains the pre-existing P9/P10 WIP; none of it was staged or committed.

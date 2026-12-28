@@ -250,4 +250,6 @@ P14-B 是审计阶段，不修改 UI 代码，八维 UI 评分继承 P14-A 的 1
 ## 11. 提交与同步记录
 
 - 本阶段仅交付报告与证据文件；提交时须显式 `git add` 相应文件，禁止 `git add -A`/`git add .`，不得触碰 P9/P10 WIP。
-- 提交 SHA、推送结果与三方核对在第一次文档提交推送后写入 `docs/evidence/p14/p14b_sync.txt` 并回填本节。
+- 文档提交：`b40d73806e688e53c6e5384ab95237be7f0487c2` — `docs(p14-b): audit Lumora upstream license and adoption boundary`，显式包含 4 个文档/证据文件（报告、上游审计证据、P14 证据索引、总报告路线状态）。
+- 已推送 `origin/main`；推送后三方核对 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `b40d73806e688e53c6e5384ab95237be7f0487c2`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）。
+- 推送后 P9 27 文件 SHA-256：`27 MATCH / 0 DIFF`；P9/P10 WIP 未暂存、未提交。完整记录见 `docs/evidence/p14/p14b_sync.txt`。
