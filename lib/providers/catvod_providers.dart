@@ -13,6 +13,8 @@ import 'package:m3_catvod/catvod/cloud_drive_provider.dart';
 import 'package:m3_catvod/catvod/kernel_route.dart';
 import 'package:m3_catvod/catvod/pan_provider.dart';
 import 'package:m3_catvod/catvod/pending_playback.dart';
+import 'package:m3_catvod/catvod/playback_recovery.dart';
+import 'package:m3_catvod/catvod/spider_interaction_wait.dart';
 import 'package:m3_catvod/config/config_fingerprint.dart';
 import 'package:m3_catvod/config/tvbox_config.dart';
 import 'package:m3_catvod/diag/diag_event.dart';
@@ -909,6 +911,18 @@ class PendingPlaybackNotifier extends Notifier<PendingPlaybackStore> {
     String lineName = '',
     String episodeName = '',
     int? nowMs,
+    String sourceId = '',
+    String sourceName = '',
+    String spiderInstanceId = '',
+    Map<String, Object?> playbackParams = const <String, Object?>{},
+    String shareUrl = '',
+    String shareProtocol = '',
+    Map<String, Object?> providerIdentity = const <String, Object?>{},
+    String interactionSessionId = '',
+    String jobId = '',
+    Map<String, String> requestHeaders = const <String, String>{},
+    String requestState = '',
+    PlaybackAttemptKind attemptKind = PlaybackAttemptKind.ordinaryDirect,
   }) {
     final PendingPlaybackContext ctx = state.stash(
       siteKey: query.siteKey,
@@ -918,6 +932,18 @@ class PendingPlaybackNotifier extends Notifier<PendingPlaybackStore> {
       lineName: lineName,
       episodeName: episodeName,
       nowMs: nowMs,
+      sourceId: sourceId,
+      sourceName: sourceName,
+      spiderInstanceId: spiderInstanceId,
+      playbackParams: playbackParams,
+      shareUrl: shareUrl,
+      shareProtocol: shareProtocol,
+      providerIdentity: providerIdentity,
+      interactionSessionId: interactionSessionId,
+      jobId: jobId,
+      requestHeaders: requestHeaders,
+      requestState: requestState,
+      attemptKind: attemptKind,
     );
     debugPrint('SOURCE_03_C pending.stash $ctx');
     return ctx;
@@ -946,6 +972,134 @@ final pendingPlaybackProvider =
       PendingPlaybackNotifier.new,
     );
 
+String playbackRequestKey(PlayerQuery query) =>
+    '${query.siteKey}|${query.flag}|${query.id}';
+
+/// 把播放解析/授权/恢复的阶段变化暴露给播放页和测试；不承载任何凭据。
+class PlaybackRecoveryNotifier extends Notifier<Map<String, Object?>> {
+  PlaybackRecoveryMachine _machine = PlaybackRecoveryMachine();
+
+  PlaybackRecoveryMachine get machine => _machine;
+
+  @override
+  Map<String, Object?> build() {
+    _machine = PlaybackRecoveryMachine();
+    return _machine.snapshot();
+  }
+
+  void beginLoading(PlayerQuery query) {
+    if (_machine.beginLoading(playbackRequestKey(query))) {
+      state = _machine.snapshot();
+    }
+  }
+
+  /// 记录官方网盘授权失败并返回本次待恢复任务 ID。
+  String? pauseOfficialPanAuth(PlayerQuery query, {String? code}) {
+    final String jobId = 'pan-${DateTime.now().microsecondsSinceEpoch}';
+    if (_machine.pauseForInteraction(
+      playbackRequestKey(query),
+      PlaybackRecoveryState.waitingAuth,
+      kind: PlaybackAttemptKind.officialPanAuth,
+      interactionSessionId: jobId,
+      jobId: jobId,
+      code: code,
+    )) {
+      state = _machine.snapshot();
+      return jobId;
+    }
+    return null;
+  }
+
+  void markWaitingQr(PlayerQuery query) {
+    if (_machine.pauseForInteraction(
+      playbackRequestKey(query),
+      PlaybackRecoveryState.waitingQr,
+      kind: PlaybackAttemptKind.officialPanAuth,
+      code: _machine.lastCode,
+    )) {
+      state = _machine.snapshot();
+    }
+  }
+
+  /// 同步原生 SpiderHost 的 dialog/openWeb 交互阶段。
+  ///
+  /// 交互存在时进入等待态；交互结束后仅在当前任务确实由 Spider 交互驱动时
+  /// 进入 resolving/resume，不改动普通播放或其他网盘授权任务。
+  void markSpiderInteraction(
+    PlayerQuery query, {
+    required bool active,
+    required bool hasQrcode,
+    required bool busy,
+    String? sessionId,
+  }) {
+    final String key = playbackRequestKey(query);
+    if (active) {
+      final PlaybackRecoveryState waiting = busy
+          ? PlaybackRecoveryState.interactionPending
+          : (hasQrcode
+                ? PlaybackRecoveryState.waitingQr
+                : PlaybackRecoveryState.waitingUserConfirm);
+      if (_machine.pauseForInteraction(
+        key,
+        waiting,
+        kind: PlaybackAttemptKind.spiderInteraction,
+        interactionSessionId: sessionId,
+        jobId: sessionId,
+      )) {
+        state = _machine.snapshot();
+      }
+      return;
+    }
+    finishSpiderInteraction(query);
+  }
+
+  void finishSpiderInteraction(PlayerQuery query) {
+    final String key = playbackRequestKey(query);
+    if (_machine.requestKey != key ||
+        _machine.kind != PlaybackAttemptKind.spiderInteraction ||
+        !_machine.isWaiting) {
+      return;
+    }
+    if (_machine.beginResume(key)) {
+      state = _machine.snapshot();
+    }
+  }
+
+  void beginResume(PlayerQuery query) {
+    if (_machine.beginResume(playbackRequestKey(query))) {
+      state = _machine.snapshot();
+    }
+  }
+
+  void markPlayable(PlayerQuery query) {
+    if (_machine.markPlayable(playbackRequestKey(query))) {
+      state = _machine.snapshot();
+    }
+  }
+
+  void markFailed(PlayerQuery query, {String? code}) {
+    if (_machine.markFailed(playbackRequestKey(query), code: code)) {
+      state = _machine.snapshot();
+    }
+  }
+
+  void cancel(PlayerQuery query) {
+    if (_machine.cancel(playbackRequestKey(query))) {
+      state = _machine.snapshot();
+    }
+  }
+}
+
+final playbackRecoveryProvider =
+    NotifierProvider<PlaybackRecoveryNotifier, Map<String, Object?>>(
+      PlaybackRecoveryNotifier.new,
+    );
+
+/// 原生 SpiderHost 状态读取器；测试可覆盖，生产使用真实 MethodChannel。
+final spiderHostStatusReaderProvider = Provider<SpiderHostStatusReader>((ref) {
+  return CatVodApi.instance.spiderHostStatus;
+});
+
 PanProvider? _panProviderFromCloudAuthError(Object error) {
   final Object? cause = error is SourcePlayException ? error.cause : error;
   if (cause is CloudDriveException && cause.needsAuth) {
@@ -969,15 +1123,38 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
   // P2-08B1：只记耗时与 URL 摘要（scheme/host_domain/port/ext/长度/键名数）。
   final DateTime diagStartedAt = DateTime.now();
   final PlaybackDiag diag = PlaybackDiag.instance;
-  return ref
+  // 不在 provider 初始化阶段同步改另一个 provider 的状态。
+  Future<void>.microtask(() {
+    ref.read(playbackRecoveryProvider.notifier).beginLoading(query);
+  });
+  final SpiderHostStatusReader spiderStatus = ref.watch(
+    spiderHostStatusReaderProvider,
+  );
+  final PlaybackRecoveryNotifier recovery = ref.read(
+    playbackRecoveryProvider.notifier,
+  );
+  final Future<PlayerContent> playerFuture = ref
       .watch(catVodRepositoryProvider)
       .player(
         siteKey: query.siteKey,
         flag: query.flag,
         id: query.id,
         forceProxy: query.forceProxy,
+      );
+  return awaitWithSpiderInteractions<PlayerContent>(
+        future: playerFuture,
+        readStatus: spiderStatus,
+        onStatus: (SpiderInteractionStatus status) {
+          recovery.markSpiderInteraction(
+            query,
+            active: status.active,
+            hasQrcode: status.hasQrcode,
+            busy: status.busy,
+            sessionId: status.sessionId.isEmpty ? null : status.sessionId,
+          );
+        },
+        onTimeout: (String code) => recovery.markFailed(query, code: code),
       )
-      .timeout(const Duration(seconds: 25))
       .then((content) {
         debugPrint(
           'PLAYER flag=${query.flag} url.len=${content.url.length} '
@@ -1037,9 +1214,20 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
         }
         // E-W1：解析成功 → 这条待恢复请求已完成，清掉，避免下次误重放。
         ref.read(pendingPlaybackProvider.notifier).settle(query);
+        recovery.finishSpiderInteraction(query);
+        final bool playable =
+            content.url.trim().isNotEmpty || content.playUrl.trim().isNotEmpty;
+        if (playable) {
+          ref.read(playbackRecoveryProvider.notifier).markPlayable(query);
+        } else {
+          ref
+              .read(playbackRecoveryProvider.notifier)
+              .markFailed(query, code: 'empty_url');
+        }
         return content;
       })
       .catchError((Object error, StackTrace stack) {
+        recovery.finishSpiderInteraction(query);
         // E-W1/P12：需要授权时把这次请求原样记下（只记标识），授权回来后由播放页重放。
         // 分享链路在 repo 内会生成临时 clouddrive 句柄，provider 以底层
         // CloudDriveException.providerId 为准，不能只靠 query.id 猜测。
@@ -1062,14 +1250,46 @@ final playerProvider = FutureProvider.family<PlayerContent, PlayerQuery>((
             authProvider = pan.known ? pan.provider : null;
           }
         }
+        final String? errorCode = switch (error) {
+          SourcePlayException(:final String code) => code,
+          CloudDriveException(:final String code) => code,
+          _ => null,
+        };
         if (authProvider != null) {
+          final String? jobId = ref
+              .read(playbackRecoveryProvider.notifier)
+              .pauseOfficialPanAuth(query, code: errorCode);
+          final Uri? rawUri = Uri.tryParse(query.id);
+          final String shareProtocol = rawUri?.scheme ?? '';
+          final String shareUrl =
+              shareProtocol == 'http' || shareProtocol == 'https'
+              ? query.id
+              : '';
           ref
               .read(pendingPlaybackProvider.notifier)
               .stash(
                 query: query,
                 provider: authProvider,
                 lineName: query.flag,
+                sourceId: query.siteKey,
+                sourceName: query.siteKey,
+                playbackParams: <String, Object?>{
+                  'forceProxy': query.forceProxy,
+                },
+                shareUrl: shareUrl,
+                shareProtocol: shareProtocol,
+                providerIdentity: <String, Object?>{
+                  'providerId': panProviderId(authProvider),
+                },
+                interactionSessionId: jobId ?? '',
+                jobId: jobId ?? '',
+                requestState: errorCode ?? 'auth_required',
+                attemptKind: PlaybackAttemptKind.officialPanAuth,
               );
+        } else {
+          ref
+              .read(playbackRecoveryProvider.notifier)
+              .markFailed(query, code: errorCode);
         }
         final DiagErrorSummary summary = DiagErrorSummary.of(error);
         diag.emit(

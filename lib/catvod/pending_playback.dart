@@ -1,4 +1,4 @@
-﻿/// 待恢复的播放请求（E-W1）。
+/// 待恢复的播放请求（E-W1）。
 ///
 /// 场景：用户选了线路和选集，站源告诉我们「需要先登录某网盘」。这时**不能**让
 /// 用户退回详情页重选 —— 要把这次请求原样记下来，等授权回来后接着播同一个目标。
@@ -11,6 +11,7 @@
 library;
 
 import 'package:m3_catvod/catvod/pan_provider.dart';
+import 'package:m3_catvod/catvod/playback_recovery.dart';
 
 class PendingPlaybackContext {
   const PendingPlaybackContext({
@@ -22,6 +23,18 @@ class PendingPlaybackContext {
     this.episodeName = '',
     this.createdAtMs = 0,
     this.generation = 0,
+    this.sourceId = '',
+    this.sourceName = '',
+    this.spiderInstanceId = '',
+    this.playbackParams = const <String, Object?>{},
+    this.shareUrl = '',
+    this.shareProtocol = '',
+    this.providerIdentity = const <String, Object?>{},
+    this.interactionSessionId = '',
+    this.jobId = '',
+    this.requestHeaders = const <String, String>{},
+    this.requestState = '',
+    this.attemptKind = PlaybackAttemptKind.ordinaryDirect,
   });
 
   final String siteKey;
@@ -44,11 +57,30 @@ class PendingPlaybackContext {
   /// 单调递增序号：每次 stash 自增，切源/切集后旧请求必然更小。
   final int generation;
 
+  /// P13-R3-E：完整恢复上下文。所有字段都只在内存保存，不写 token/cookie。
+  final String sourceId;
+  final String sourceName;
+  final String spiderInstanceId;
+  final Map<String, Object?> playbackParams;
+  final String shareUrl;
+  final String shareProtocol;
+  final Map<String, Object?> providerIdentity;
+  final String interactionSessionId;
+  final String jobId;
+  final Map<String, String> requestHeaders;
+  final String requestState;
+  final PlaybackAttemptKind attemptKind;
+
+  String get effectiveSourceId => sourceId.isEmpty ? siteKey : sourceId;
+
   /// 请求身份：站点 + 线路 + 目标三者都相同才算同一条请求。
   String get key => '$siteKey|$flag|$id';
 
-  bool matches({required String siteKey, required String flag, required String id}) =>
-      this.siteKey == siteKey && this.flag == flag && this.id == id;
+  bool matches({
+    required String siteKey,
+    required String flag,
+    required String id,
+  }) => this.siteKey == siteKey && this.flag == flag && this.id == id;
 
   /// 过期判断（默认 30 分钟，和扫码抽屉的最长存活时间同量级）。
   bool isExpired(int nowMs, {int ttlMs = 30 * 60 * 1000}) =>
@@ -63,6 +95,19 @@ class PendingPlaybackContext {
     'episode': episodeName,
     'created_at': createdAtMs,
     'generation': generation,
+    'source_id': effectiveSourceId,
+    'source_name': sourceName,
+    'spider_instance_id': spiderInstanceId,
+    'playback_params': Map<String, Object?>.from(playbackParams),
+    'share_url': shareUrl,
+    'share_protocol': shareProtocol,
+    'provider_identity': Map<String, Object?>.from(providerIdentity),
+    'interaction_session': interactionSessionId,
+    'job_id': jobId,
+    // 只输出 header 名，值可能含认证信息，绝不进入日志/JSON。
+    'header_names': requestHeaders.keys.toList(growable: false),
+    'request_state': requestState,
+    'attempt_kind': attemptKind.name,
   };
 
   @override
@@ -89,6 +134,18 @@ class PendingPlaybackStore {
     String lineName = '',
     String episodeName = '',
     int? nowMs,
+    String sourceId = '',
+    String sourceName = '',
+    String spiderInstanceId = '',
+    Map<String, Object?> playbackParams = const <String, Object?>{},
+    String shareUrl = '',
+    String shareProtocol = '',
+    Map<String, Object?> providerIdentity = const <String, Object?>{},
+    String interactionSessionId = '',
+    String jobId = '',
+    Map<String, String> requestHeaders = const <String, String>{},
+    String requestState = '',
+    PlaybackAttemptKind attemptKind = PlaybackAttemptKind.ordinaryDirect,
   }) {
     _seq++;
     final PendingPlaybackContext next = PendingPlaybackContext(
@@ -100,13 +157,29 @@ class PendingPlaybackStore {
       episodeName: episodeName,
       createdAtMs: nowMs ?? DateTime.now().millisecondsSinceEpoch,
       generation: _seq,
+      sourceId: sourceId,
+      sourceName: sourceName,
+      spiderInstanceId: spiderInstanceId,
+      playbackParams: Map<String, Object?>.unmodifiable(playbackParams),
+      shareUrl: shareUrl,
+      shareProtocol: shareProtocol,
+      providerIdentity: Map<String, Object?>.unmodifiable(providerIdentity),
+      interactionSessionId: interactionSessionId,
+      jobId: jobId,
+      requestHeaders: Map<String, String>.unmodifiable(requestHeaders),
+      requestState: requestState,
+      attemptKind: attemptKind,
     );
     _current = next;
     return next;
   }
 
   /// 请求成功解析后调用：只有同一条请求才清空，避免把新请求误删。
-  bool settle({required String siteKey, required String flag, required String id}) {
+  bool settle({
+    required String siteKey,
+    required String flag,
+    required String id,
+  }) {
     final PendingPlaybackContext? cur = _current;
     if (cur == null || !cur.matches(siteKey: siteKey, flag: flag, id: id)) {
       return false;

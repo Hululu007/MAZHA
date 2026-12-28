@@ -48,7 +48,7 @@ import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/cat_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/pan/pan_login_center.dart'
-    show showPanLoginForProvider;
+    show showPanLoginCenter, showPanLoginForProvider;
 import 'package:m3_catvod/ui/player/controller/player_facade.dart';
 import 'package:m3_catvod/ui/player/controller/player_orientation.dart';
 import 'package:m3_catvod/ui/player/controller/player_quality.dart';
@@ -280,18 +280,32 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
   /// 网盘线路缺授权时的动作：弹这一家的原生二维码，扫码成功回来后
   /// invalidate 同一个 playerProvider，让它按原站点/线路/目标原样重放 —— 用户
   /// 不需要退回列表再点一次。
-  Future<void> _authorizePlayback(
-    PanProvider provider,
-    PlayerQuery query,
-  ) async {
-    debugPrint('PAN auth open provider=${panProviderId(provider)}');
-    final bool? ok = await showPanLoginForProvider(context, provider);
+  Future<void> _authorizePlayback(String authId, PlayerQuery query) async {
+    debugPrint('PAN auth open provider=$authId');
+    ref.read(playbackRecoveryProvider.notifier).markWaitingQr(query);
+    final PanProvider? provider = switch (authId) {
+      'quark' => PanProvider.quark,
+      'aliyun' => PanProvider.aliyun,
+      'baidu' => PanProvider.baidu,
+      'uc' => PanProvider.uc,
+      'pan115' => PanProvider.pan115,
+      _ => null,
+    };
+    final bool? ok = provider != null
+        ? await showPanLoginForProvider(context, provider)
+        : authId == 'ucTv'
+        ? await showPanLoginCenter(
+            context,
+            initialProviderId: 'ucTv',
+            onlyProviderId: 'ucTv',
+            title: 'UC 浏览器电视端',
+            subtitle: 'Guard 的 UC 线路需要电视端独立授权；登录后回到原线路继续播放',
+          )
+        : false;
     if (!mounted) {
       return;
     }
-    debugPrint(
-      'PAN auth result provider=${panProviderId(provider)} ok=${ok == true}',
-    );
+    debugPrint('PAN auth result provider=$authId ok=${ok == true}');
     if (ok == true) {
       // E-W1：授权回来后取出之前记下的同一条待恢复请求（只取同一条，取不到就是
       // 过期/已被别的剧集覆盖 —— 那种情况不重放，避免串集）。
@@ -299,27 +313,36 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
           .read(pendingPlaybackProvider.notifier)
           .take(query);
       debugPrint('SOURCE_03_C pending.resume ${pending?.toString() ?? "none"}');
-      // 换了凭据：重取同一个播放请求，成功就接着看，失败仍落在错误页上。
-      ref.invalidate(playerProvider(query));
+      if (pending != null) {
+        ref.read(playbackRecoveryProvider.notifier).beginResume(query);
+        // 换了凭据：重取同一个播放请求，成功就接着看，失败仍落在错误页上。
+        ref.invalidate(playerProvider(query));
+      } else {
+        ref
+            .read(playbackRecoveryProvider.notifier)
+            .markFailed(query, code: 'pending_missing');
+      }
     } else {
       // 用户取消：把请求清掉，后台不会自己再发起。
       ref.read(pendingPlaybackProvider.notifier).clear();
+      ref.read(playbackRecoveryProvider.notifier).cancel(query);
     }
   }
 
   /// 从播放错误中取回「哪一家需要授权」。分享播放的 provider 藏在
   /// [SourcePlayException.cause] 里；错误消息本身不含任何凭据。
-  PanProvider? _panAuthProviderFor(Object error) {
+  String? _panAuthProviderFor(Object error) {
     final Object? cause = error is SourcePlayException ? error.cause : error;
     if (cause is! CloudDriveException || !cause.needsAuth) {
       return null;
     }
     return switch (cause.providerId) {
-      'quark' => PanProvider.quark,
-      'aliyun' => PanProvider.aliyun,
-      'baidu' => PanProvider.baidu,
-      'uc' => PanProvider.uc,
-      'pan115' => PanProvider.pan115,
+      'quark' ||
+      'aliyun' ||
+      'baidu' ||
+      'uc' ||
+      'pan115' ||
+      'ucTv' => cause.providerId,
       _ => null,
     };
   }
@@ -1302,8 +1325,8 @@ class _PlayerViewState extends ConsumerState<PlayerView> {
         _restoreOrientation();
         // 网盘线路缺授权：不给一句「文件找不到」就完事，直接把这一家的扫码入口
         // 摆在错误页上；授权成功后 invalidate 同一个 provider，按原请求重放。
-        final PanProvider? authProvider = error is QuarkAuthRequired
-            ? PanProvider.quark
+        final String? authProvider = error is QuarkAuthRequired
+            ? 'quark'
             : _panAuthProviderFor(error);
         if (authProvider != null) {
           return PlayerErrorView(

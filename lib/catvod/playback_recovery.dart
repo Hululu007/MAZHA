@@ -625,3 +625,235 @@ class RecoveryPlanner {
     );
   }
 }
+
+// P13-R3-E：把一条播放请求从加载、等待外部交互、恢复到真正可播的阶段
+// 显式化。它只记录阶段与当前任务的非敏感标识，不保存任何 Cookie/Token。
+// 与上面的地址恢复预算互补：这里决定“还缺哪一步”，预算决定“自动动作还能做几次”。
+
+enum PlaybackAttemptKind {
+  officialPanAuth,
+  spiderInteraction,
+  sourceVerification,
+  ordinaryDirect,
+}
+
+enum PlaybackRecoveryState {
+  idle,
+  loading,
+  waitingAuth,
+  waitingQr,
+  waitingUserConfirm,
+  interactionPending,
+  resuming,
+  resolving,
+  playable,
+  failed,
+  expired,
+  cancelled,
+}
+
+typedef PlaybackRecoverySnapshot = Map<String, Object?>;
+
+class PlaybackRecoveryMachine {
+  PlaybackRecoveryState _state = PlaybackRecoveryState.idle;
+  String _requestKey = '';
+  PlaybackAttemptKind _kind = PlaybackAttemptKind.ordinaryDirect;
+  String _interactionSessionId = '';
+  String _jobId = '';
+  String? _lastCode;
+  int _revision = 0;
+
+  PlaybackRecoveryState get state => _state;
+  String get requestKey => _requestKey;
+  PlaybackAttemptKind get kind => _kind;
+  String get interactionSessionId => _interactionSessionId;
+  String get jobId => _jobId;
+  String? get lastCode => _lastCode;
+  int get revision => _revision;
+  bool get isWaiting =>
+      _state == PlaybackRecoveryState.waitingAuth ||
+      _state == PlaybackRecoveryState.waitingQr ||
+      _state == PlaybackRecoveryState.waitingUserConfirm ||
+      _state == PlaybackRecoveryState.interactionPending;
+
+  bool beginLoading(String requestKey) {
+    if (requestKey.isEmpty) {
+      return false;
+    }
+    if (requestKey == _requestKey &&
+        (_state == PlaybackRecoveryState.resuming ||
+            _state == PlaybackRecoveryState.resolving)) {
+      return _set(
+        PlaybackRecoveryState.resolving,
+        requestKey: requestKey,
+        code: _lastCode,
+      );
+    }
+    if (_state == PlaybackRecoveryState.loading && requestKey != _requestKey) {
+      return _set(
+        PlaybackRecoveryState.loading,
+        requestKey: requestKey,
+        kind: PlaybackAttemptKind.ordinaryDirect,
+        code: null,
+      );
+    }
+    if (isWaiting) {
+      return false;
+    }
+    return _set(
+      PlaybackRecoveryState.loading,
+      requestKey: requestKey,
+      kind: PlaybackAttemptKind.ordinaryDirect,
+      code: null,
+    );
+  }
+
+  bool pauseForInteraction(
+    String requestKey,
+    PlaybackRecoveryState waitingState, {
+    required PlaybackAttemptKind kind,
+    String? interactionSessionId,
+    String? jobId,
+    String? code,
+  }) {
+    if (requestKey.isEmpty || !_isWaitingState(waitingState)) {
+      return false;
+    }
+    if (_requestKey.isNotEmpty &&
+        requestKey != _requestKey &&
+        _state != PlaybackRecoveryState.idle &&
+        _state != PlaybackRecoveryState.playable &&
+        _state != PlaybackRecoveryState.failed &&
+        _state != PlaybackRecoveryState.expired &&
+        _state != PlaybackRecoveryState.cancelled) {
+      return false;
+    }
+    final bool canPause =
+        _state == PlaybackRecoveryState.idle ||
+        _state == PlaybackRecoveryState.loading ||
+        _state == PlaybackRecoveryState.resolving ||
+        _state == PlaybackRecoveryState.resuming ||
+        isWaiting;
+    if (!canPause) {
+      return false;
+    }
+    return _set(
+      waitingState,
+      requestKey: requestKey,
+      kind: kind,
+      session: interactionSessionId ?? _interactionSessionId,
+      jobId: jobId ?? _jobId,
+      code: code,
+    );
+  }
+
+  bool beginResume(String requestKey) {
+    if (requestKey.isEmpty || requestKey != _requestKey || !isWaiting) {
+      return false;
+    }
+    return _set(
+      PlaybackRecoveryState.resuming,
+      requestKey: requestKey,
+      code: _lastCode,
+    );
+  }
+
+  bool markPlayable(String requestKey) {
+    if (requestKey.isEmpty || requestKey != _requestKey) {
+      return false;
+    }
+    // 等待用户/站源交互时不能直接跳成可播；必须先显式 resume。
+    if (_state != PlaybackRecoveryState.loading &&
+        _state != PlaybackRecoveryState.resolving &&
+        _state != PlaybackRecoveryState.resuming &&
+        _state != PlaybackRecoveryState.playable) {
+      return false;
+    }
+    return _set(
+      PlaybackRecoveryState.playable,
+      requestKey: requestKey,
+      code: null,
+    );
+  }
+
+  bool markFailed(String requestKey, {String? code}) {
+    if (requestKey.isEmpty || requestKey != _requestKey) {
+      return false;
+    }
+    return _set(
+      PlaybackRecoveryState.failed,
+      requestKey: requestKey,
+      code: code ?? _lastCode,
+    );
+  }
+
+  bool markExpired(String requestKey) {
+    if (requestKey.isEmpty || requestKey != _requestKey) {
+      return false;
+    }
+    return _set(
+      PlaybackRecoveryState.expired,
+      requestKey: requestKey,
+      code: 'expired',
+    );
+  }
+
+  bool cancel(String requestKey) {
+    if (requestKey.isEmpty || requestKey != _requestKey) {
+      return false;
+    }
+    return _set(
+      PlaybackRecoveryState.cancelled,
+      requestKey: requestKey,
+      code: 'cancelled',
+    );
+  }
+
+  void reset() {
+    _state = PlaybackRecoveryState.idle;
+    _requestKey = '';
+    _kind = PlaybackAttemptKind.ordinaryDirect;
+    _interactionSessionId = '';
+    _jobId = '';
+    _lastCode = null;
+    _revision++;
+  }
+
+  bool _isWaitingState(PlaybackRecoveryState value) =>
+      value == PlaybackRecoveryState.waitingAuth ||
+      value == PlaybackRecoveryState.waitingQr ||
+      value == PlaybackRecoveryState.waitingUserConfirm ||
+      value == PlaybackRecoveryState.interactionPending;
+
+  bool _set(
+    PlaybackRecoveryState next, {
+    required String requestKey,
+    PlaybackAttemptKind? kind,
+    String? session,
+    String? jobId,
+    String? code,
+  }) {
+    _state = next;
+    _requestKey = requestKey;
+    _kind = kind ?? _kind;
+    if (session != null) {
+      _interactionSessionId = session;
+    }
+    if (jobId != null) {
+      _jobId = jobId;
+    }
+    _lastCode = code;
+    _revision++;
+    return true;
+  }
+
+  PlaybackRecoverySnapshot snapshot() => <String, Object?>{
+    'state': _state.name,
+    'request': _requestKey,
+    'kind': _kind.name,
+    'interaction_session': _interactionSessionId,
+    'job_id': _jobId,
+    'code': _lastCode,
+    'revision': _revision,
+  };
+}
