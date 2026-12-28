@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:m3_catvod/tvbox/tvbox_http_runtime.dart';
 
@@ -118,6 +121,7 @@ class TvBoxPanQrHttp implements PanQrHttp {
           timeout: timeout,
           maxBytes: 4 * 1024 * 1024,
           maxRedirects: 0,
+          followRedirects: false,
         );
       } finally {
         _client.cookies.clear(siteKey);
@@ -200,6 +204,209 @@ class TvBoxPanQrHttp implements PanQrHttp {
       }
     }
     return false;
+  }
+
+  static bool _isRedirect(int status) =>
+      status == 301 ||
+      status == 302 ||
+      status == 303 ||
+      status == 307 ||
+      status == 308;
+}
+
+/// 固定官方主机的 HTTPS 传输。
+///
+/// 扫码接口的域名是编译期常量，不能由站点/订阅配置改写，因此不需要经过
+/// `TvBoxNetworkGuard` 的动态站点检查。手机开启 Clash 等 Fake-IP 代理时，
+/// 系统 DNS 会返回 `198.18.0.0/15`，该检查会在二维码请求发出前拒绝它；
+/// 这里仅放行构造时列出的精确主机，并保持 HTTPS、逐跳白名单、响应大小与
+/// 超时限制，避免把整个守卫关掉。
+class DirectHttpsPanQrHttp implements PanQrHttp {
+  DirectHttpsPanQrHttp({
+    required Iterable<String> allowedHosts,
+    HttpClient Function()? clientFactory,
+    this.maxBytes = 4 * 1024 * 1024,
+  }) : _allowedHosts = <String>{
+         for (final String host in allowedHosts)
+           if (host.trim().isNotEmpty) host.trim().toLowerCase(),
+       },
+       _clientFactory = clientFactory ?? _defaultHttpClient;
+
+  final Set<String> _allowedHosts;
+  final HttpClient Function() _clientFactory;
+  final int maxBytes;
+  final Map<String, String> _cookies = <String, String>{};
+
+  static HttpClient _defaultHttpClient() => HttpClient();
+
+  @override
+  Map<String, String> get cookies => Map<String, String>.unmodifiable(_cookies);
+
+  @override
+  void clearSession() => _cookies.clear();
+
+  @override
+  Future<PanQrHttpResponse> send(
+    Uri uri, {
+    String method = 'GET',
+    Map<String, String> headers = const <String, String>{},
+    String? body,
+    bool followRedirects = true,
+    int maxRedirects = 6,
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
+    Uri current = uri;
+    String currentMethod = method.toUpperCase();
+    String? currentBody = body;
+    final Map<String, String> requestHeaders = <String, String>{...headers};
+    final int hops = followRedirects ? maxRedirects : 0;
+    for (int hop = 0; hop <= hops; hop++) {
+      _checkUri(current);
+      final String cookieJar = _cookieHeader;
+      final Map<String, String> finalHeaders = <String, String>{
+        ...requestHeaders,
+        'Accept-Language':
+            requestHeaders['Accept-Language'] ?? 'zh-CN,zh;q=0.9',
+        if (cookieJar.isNotEmpty && !_hasHeader(requestHeaders, 'cookie'))
+          'Cookie': cookieJar,
+      };
+      final HttpClient client = _clientFactory();
+      client.connectionTimeout = timeout;
+      final PanQrHttpResponse out;
+      try {
+        final HttpClientRequest request = await client
+            .openUrl(currentMethod, current)
+            .timeout(timeout);
+        request.followRedirects = false;
+        for (final MapEntry<String, String> entry in finalHeaders.entries) {
+          final String name = entry.key.toLowerCase();
+          if (name == 'host' || name == 'content-length') {
+            throw const PanQrHttpException('登录请求头不受支持');
+          }
+          request.headers.set(entry.key, entry.value);
+        }
+        if (currentBody != null) {
+          final List<int> bodyBytes = utf8.encode(currentBody);
+          request.headers.set(
+            HttpHeaders.contentLengthHeader,
+            bodyBytes.length.toString(),
+          );
+          request.add(bodyBytes);
+        }
+        final HttpClientResponse response = await request.close().timeout(
+          timeout,
+        );
+        final List<int> bytes = await _readBody(response).timeout(timeout);
+        final Map<String, List<String>> responseHeaders =
+            <String, List<String>>{};
+        response.headers.forEach((String name, List<String> values) {
+          responseHeaders[name.toLowerCase()] = List<String>.of(values);
+        });
+        out = PanQrHttpResponse(
+          uri: current,
+          statusCode: response.statusCode,
+          bytes: bytes,
+          headers: responseHeaders,
+        );
+        _absorbCookies(out.setCookies);
+      } on PanQrHttpException {
+        rethrow;
+      } on TimeoutException {
+        throw const PanQrHttpException('登录接口请求超时');
+      } on TlsException {
+        throw const PanQrHttpException('登录接口安全连接失败');
+      } on SocketException {
+        throw const PanQrHttpException('登录接口网络连接失败');
+      } on HttpException {
+        throw const PanQrHttpException('登录接口请求失败');
+      } on ArgumentError {
+        throw const PanQrHttpException('登录请求参数无效');
+      } finally {
+        client.close(force: true);
+      }
+
+      final String? location = out.header('location');
+      if (!followRedirects ||
+          hop == hops ||
+          location == null ||
+          !_isRedirect(out.statusCode)) {
+        return out;
+      }
+      final Uri next = current.resolve(location);
+      _checkUri(next);
+      if (out.statusCode == 303 ||
+          ((out.statusCode == 301 || out.statusCode == 302) &&
+              currentMethod == 'POST')) {
+        currentMethod = 'GET';
+        currentBody = null;
+        requestHeaders.removeWhere(
+          (String key, String _) =>
+              key.toLowerCase() == 'content-type' ||
+              key.toLowerCase() == 'content-length',
+        );
+      }
+      current = next;
+    }
+    throw const PanQrHttpException('登录跳转次数过多');
+  }
+
+  void _checkUri(Uri uri) {
+    if (uri.scheme != 'https') {
+      throw const PanQrHttpException('登录接口只允许 HTTPS');
+    }
+    if (uri.userInfo.isNotEmpty) {
+      throw const PanQrHttpException('登录接口地址无效');
+    }
+    final String host = uri.host.toLowerCase();
+    if (host.isEmpty || !_allowedHosts.contains(host)) {
+      throw const PanQrHttpException('登录接口域名不受支持');
+    }
+  }
+
+  Future<List<int>> _readBody(HttpClientResponse response) async {
+    final BytesBuilder builder = BytesBuilder(copy: false);
+    await for (final List<int> chunk in response) {
+      if (builder.length + chunk.length > maxBytes) {
+        throw const PanQrHttpException('登录接口响应过大');
+      }
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
+  }
+
+  String get _cookieHeader {
+    final List<String> parts = <String>[];
+    _cookies.forEach((String name, String value) {
+      if (name.isNotEmpty && value.isNotEmpty) {
+        parts.add('$name=$value');
+      }
+    });
+    return parts.join('; ');
+  }
+
+  void _absorbCookies(List<String> setCookies) {
+    for (final String raw in setCookies) {
+      final String first = raw.split(';').first.trim();
+      final int eq = first.indexOf('=');
+      if (eq <= 0) {
+        continue;
+      }
+      final String name = first.substring(0, eq).trim();
+      final String value = first.substring(eq + 1).trim();
+      if (name.isEmpty || name.startsWith('\$')) {
+        continue;
+      }
+      if (value.isEmpty || value.toLowerCase() == 'deleted') {
+        _cookies.remove(name);
+      } else {
+        _cookies[name] = value;
+      }
+    }
+  }
+
+  static bool _hasHeader(Map<String, String> headers, String name) {
+    final String lower = name.toLowerCase();
+    return headers.keys.any((String key) => key.toLowerCase() == lower);
   }
 
   static bool _isRedirect(int status) =>

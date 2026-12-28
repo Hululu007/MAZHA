@@ -63,6 +63,173 @@ String _formatCookies(Map<String, String> cookies) {
   return parts.join('; ');
 }
 
+/// 从百度二维码换票/登录状态响应中提取会话字段。
+///
+/// 百度在不同客户端下既可能通过 Set-Cookie 下发登录态，也可能只在 JSON
+/// 的 `data.session`（或相邻字段）里返回 BDUSS/STOKEN/PTOKEN。旧实现只看
+/// Cookie jar、把响应体整个丢掉，可能只拿到 BDUSS 却缺 STOKEN，随后校验
+/// 接口返回未登录。
+Map<String, String> _baiduSessionFromText(String text) {
+  final Map<String, String> out = <String, String>{};
+  final String raw = text.trim();
+  if (raw.isEmpty) {
+    return out;
+  }
+  const Set<String> names = <String>{
+    'BDUSS',
+    'BDUSS_BFESS',
+    'STOKEN',
+    'PTOKEN',
+    'SSTOKEN',
+  };
+  void collect(dynamic node, int depth) {
+    if (depth > 6) {
+      return;
+    }
+    if (node is Map) {
+      node.forEach((dynamic key, dynamic value) {
+        final String upper = key.toString().trim().toUpperCase();
+        if (names.contains(upper)) {
+          final String valueText = _stringOf(value);
+          if (valueText.isNotEmpty) {
+            out[upper] = valueText;
+          }
+        } else if (value is Map || value is List) {
+          collect(value, depth + 1);
+        }
+      });
+    } else if (node is List) {
+      for (final dynamic item in node) {
+        if (item is Map || item is List) {
+          collect(item, depth + 1);
+        }
+      }
+    }
+  }
+
+  dynamic decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } catch (_) {
+    final int open = raw.indexOf('{');
+    final int close = raw.lastIndexOf('}');
+    if (open >= 0 && close > open) {
+      final String slice = raw.substring(open, close + 1);
+      for (final String candidate in <String>[
+        slice,
+        slice.replaceAll('&quot;', '"'),
+      ]) {
+        try {
+          decoded = jsonDecode(candidate);
+          break;
+        } catch (_) {}
+      }
+    }
+  }
+  if (decoded != null) {
+    collect(decoded, 0);
+  }
+  // JSONP、单引号或 HTML 实体包裹时的兜底；只提取已知会话键。
+  for (final String name in names) {
+    if ((out[name] ?? '').isNotEmpty) {
+      continue;
+    }
+    final RegExp pattern = RegExp(
+      "\"?${RegExp.escape(name)}\"?\\s*[:=]\\s*[\"']([^\"']+)[\"']",
+      caseSensitive: false,
+    );
+    final RegExpMatch? match = pattern.firstMatch(raw);
+    if (match != null) {
+      final String value = match.group(1)?.trim() ?? '';
+      if (value.isNotEmpty) {
+        out[name] = value.replaceAll('&quot;', '"');
+      }
+    }
+  }
+  return out;
+}
+
+String _canonicalBaiduCookieName(String name) {
+  final String trimmed = name.trim();
+  if (trimmed.isEmpty) {
+    return '';
+  }
+  switch (trimmed.toUpperCase()) {
+    case 'BDUSS':
+      return 'BDUSS';
+    case 'BDUSS_BFESS':
+      return 'BDUSS_BFESS';
+    case 'STOKEN':
+      return 'STOKEN';
+    case 'PTOKEN':
+      return 'PTOKEN';
+    case 'SSTOKEN':
+      return 'SSTOKEN';
+    case 'BAIDUID':
+      return 'BAIDUID';
+    case 'DEVUID':
+      return 'DEVUID';
+    case 'PANPSC':
+      return 'PANPSC';
+    default:
+      return trimmed;
+  }
+}
+
+Map<String, String> _baiduCookiesFromSetCookie(List<String> setCookies) {
+  final Map<String, String> out = <String, String>{};
+  for (final String raw in setCookies) {
+    final String first = raw.split(';').first.trim();
+    final int eq = first.indexOf('=');
+    if (eq <= 0) {
+      continue;
+    }
+    final String name = _canonicalBaiduCookieName(
+      first.substring(0, eq).trim(),
+    );
+    final String value = first.substring(eq + 1).trim();
+    if (name.isEmpty || value.isEmpty || value.toLowerCase() == 'deleted') {
+      continue;
+    }
+    out[name] = value;
+  }
+  return out;
+}
+
+Map<String, String> _mergeBaiduSession(
+  Map<String, String> current,
+  Map<String, String> jar,
+  String body, {
+  bool preferBody = true,
+}) {
+  final Map<String, String> merged = <String, String>{...current};
+  void put(Map<String, String> source) {
+    source.forEach((String name, String value) {
+      final String key = _canonicalBaiduCookieName(name);
+      if (key.isEmpty || value.isEmpty) {
+        return;
+      }
+      // 百度的 Cookie 名大小写并不完全统一：响应头常见 STOKEN，JSON 常见
+      // stoken。按大小写不敏感去重，避免把两个 STOKEN 一起拼进 Cookie 头
+      // 导致鉴权 errno=-6（同一请求中出现重复同名凭据）。
+      merged.removeWhere(
+        (String existing, _) => existing.toLowerCase() == key.toLowerCase(),
+      );
+      merged[key] = value.trim();
+    });
+  }
+
+  final Map<String, String> fromBody = _baiduSessionFromText(body);
+  if (preferBody) {
+    put(jar);
+    put(fromBody);
+  } else {
+    put(fromBody);
+    put(jar);
+  }
+  return merged;
+}
+
 /// 原生 QR Provider 的公共实现：取消/终态缓存/凭据保存/过期检查。
 abstract class _NativeQrProvider implements PanQrProvider {
   _NativeQrProvider({
@@ -135,14 +302,33 @@ abstract class _NativeQrProvider implements PanQrProvider {
     }
     if (update.state == PanQrState.authorized) {
       if (update.credential.isEmpty) {
+        debugPrint('PAN QR authorized credential empty provider=$id');
         update = const PanQrUpdate(
           state: PanQrState.failed,
           message: '未取得有效凭据',
         );
       } else {
+        debugPrint(
+          'PAN QR authorized credential provider=$id '
+          '${panQrCredentialKeySummary(update.credential)}',
+        );
         try {
           await saveCredential?.call(update.credential);
-        } catch (_) {
+          debugPrint('PAN QR saved provider=$id');
+        } on PanQrCredentialSaveException catch (error) {
+          debugPrint(
+            'PAN QR save failed provider=$id stage=${error.stage} '
+            'detail=${error.detail}',
+          );
+          update = PanQrUpdate(
+            state: PanQrState.failed,
+            message: error.userMessage,
+          );
+        } catch (error) {
+          debugPrint(
+            'PAN QR save failed provider=$id stage=unknown '
+            'detail=${error.runtimeType}',
+          );
           update = const PanQrUpdate(
             state: PanQrState.failed,
             message: '登录成功，但保存凭据失败，请重试',
@@ -986,47 +1172,171 @@ class BaiduNativeQrProvider extends _NativeQrProvider {
     if (bdussd.isEmpty) {
       return const PanQrUpdate(state: PanQrState.pending, message: '正在等待百度凭证…');
     }
+    final int nowMs =
+        int.tryParse(now) ?? DateTime.now().millisecondsSinceEpoch;
     final Uri exchange = Uri.https(
       'passport.baidu.com',
       '/v3/login/main/qrbdusslogin',
       <String, String>{
         'v': now,
         'bduss': bdussd,
-        'u': 'https://pan.baidu.com/disk/main',
+        'u': 'https://pan.baidu.com/disk/home',
         'loginVersion': 'v4',
         'qrcode': '1',
         'tpl': 'netdisk',
         'apiver': 'v3',
+        'tt': now,
+        'time': '${nowMs ~/ 1000}',
+        'alg': 'v3',
       },
     );
-    await http.send(exchange, headers: _baiduHeaders);
-    if (!_hasCookie(http.cookies, 'BDUSS')) {
+    final PanQrHttpResponse exchanged = await http.send(
+      exchange,
+      headers: _baiduHeaders,
+    );
+    final Map<String, String> jarSession = _mergeBaiduSession(
+      const <String, String>{},
+      http.cookies,
+      '',
+    );
+    final Map<String, String> bodySession = _baiduSessionFromText(
+      exchanged.text,
+    );
+    bool sameValue(String name) =>
+        (jarSession[name] ?? '').isNotEmpty &&
+        jarSession[name] == bodySession[name];
+    debugPrint(
+      'PAN QR baidu exchange status=${exchanged.statusCode} '
+      'bodyLen=${exchanged.text.length} '
+      'jar=${panQrCredentialKeySummary(_formatCookies(jarSession))} '
+      'body=${panQrCredentialKeySummary(_formatCookies(bodySession))} '
+      'sameBDUSS=${sameValue('BDUSS')} '
+      'sameSTOKEN=${sameValue('STOKEN')} '
+      'samePTOKEN=${sameValue('PTOKEN')}',
+    );
+    Map<String, String> session = _mergeBaiduSession(
+      const <String, String>{},
+      http.cookies,
+      exchanged.text,
+      preferBody: false,
+    );
+    session = _mergeBaiduSession(
+      session,
+      _baiduCookiesFromSetCookie(exchanged.setCookies),
+      '',
+      preferBody: false,
+    );
+    if (!_hasCookie(session, 'BDUSS')) {
+      debugPrint(
+        'PAN QR baidu exchange missing BDUSS '
+        '${panQrCredentialKeySummary(_formatCookies(session))}',
+      );
       return const PanQrUpdate(
         state: PanQrState.failed,
         message: '百度已确认登录但未获取到 BDUSS，请重试',
       );
     }
-    if (!_hasCookie(http.cookies, 'STOKEN')) {
-      await _tryGet(
+    // passport 域和网盘域会各发一个值不同的 STOKEN，只能把 pan 域签发
+    // 的那个交给网盘接口。先丢弃扫码换票阶段拿到的 passport STOKEN，
+    // 再访问网盘根路径与登录后首页，按网盘参考实现领取 pan STOKEN。
+    session.removeWhere((String name, String _) {
+      final String upper = name.toUpperCase();
+      return upper == 'STOKEN' || upper == 'SSTOKEN';
+    });
+    session = await _baiduEnrich(
+      Uri.https('pan.baidu.com', '/'),
+      session,
+      dropStokenFromRequest: true,
+    );
+    session = await _baiduEnrich(
+      Uri.https('pan.baidu.com', '/disk/home'),
+      session,
+    );
+    // 网盘首页未下发 pan STOKEN 时保留旧的补查路径；拿到 pan STOKEN 后
+    // 不再用 loginStatus 覆盖它（该接口在部分会话下会回 passport STOKEN）。
+    if (!_hasCookie(session, 'STOKEN')) {
+      session = await _baiduEnrich(
         Uri.https('pan.baidu.com', '/api/loginStatus', <String, String>{
           'clienttype': '0',
           'app_id': '250528',
           'web': '1',
         }),
-        headers: _baiduHeaders,
+        session,
       );
     }
-    if (!_hasCookie(http.cookies, 'STOKEN')) {
-      await _tryGet(
-        Uri.https('pan.baidu.com', '/disk/main'),
-        headers: _baiduHeaders,
-      );
-    }
+    debugPrint(
+      'PAN QR baidu session ${panQrCredentialKeySummary(_formatCookies(session))} '
+      'missingToken=${!_hasCookie(session, 'STOKEN')}',
+    );
     return PanQrUpdate(
       state: PanQrState.authorized,
-      credential: _formatCookies(http.cookies),
+      credential: _formatCookies(session),
       message: '百度网盘凭证已获取',
     );
+  }
+
+  Future<Map<String, String>> _baiduEnrich(
+    Uri uri,
+    Map<String, String> session, {
+    bool dropStokenFromRequest = false,
+  }) async {
+    try {
+      final Map<String, String> requestSession = <String, String>{...session};
+      if (dropStokenFromRequest) {
+        requestSession.removeWhere(
+          (String name, String _) =>
+              name.toUpperCase() == 'STOKEN' || name.toUpperCase() == 'SSTOKEN',
+        );
+      }
+      final Map<String, String> beforeJar = Map<String, String>.from(
+        http.cookies,
+      );
+      final PanQrHttpResponse response = await http.send(
+        uri,
+        headers: <String, String>{
+          ..._baiduHeaders,
+          'Cookie': _formatCookies(requestSession),
+        },
+      );
+      final Map<String, String> setCookieSession = _baiduCookiesFromSetCookie(
+        response.setCookies,
+      );
+      final Map<String, String> jarDelta = <String, String>{
+        for (final MapEntry<String, String> entry in http.cookies.entries)
+          if ((beforeJar[entry.key] ?? '') != entry.value)
+            entry.key: entry.value,
+      };
+      Map<String, String> merged = _mergeBaiduSession(
+        session,
+        jarDelta,
+        response.text,
+        preferBody: false,
+      );
+      merged = _mergeBaiduSession(
+        merged,
+        setCookieSession,
+        '',
+        preferBody: false,
+      );
+      final Map<String, String> bodySession = _baiduSessionFromText(
+        response.text,
+      );
+      debugPrint(
+        'PAN QR baidu enrich host=${uri.host} path=${uri.path} '
+        'status=${response.statusCode} '
+        '${panQrCredentialKeySummary(_formatCookies(merged))} '
+        'setCookie=${panQrCredentialKeySummary(_formatCookies(setCookieSession))} '
+        'body=${panQrCredentialKeySummary(_formatCookies(bodySession))} '
+        'stokenChanged=${(session['STOKEN'] ?? '') != (merged['STOKEN'] ?? '')}',
+      );
+      return merged;
+    } catch (error) {
+      debugPrint(
+        'PAN QR baidu enrich failed host=${uri.host} path=${uri.path} '
+        'detail=${error.runtimeType}',
+      );
+      return session;
+    }
   }
 
   static const Map<String, String> _baiduHeaders = <String, String>{

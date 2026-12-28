@@ -28,6 +28,9 @@ import 'package:m3_catvod/catvod/js/js_spider_engine.dart';
 import 'package:m3_catvod/catvod/media_plan.dart';
 import 'package:m3_catvod/catvod/playback_resolver.dart';
 import 'package:m3_catvod/catvod/pan_account_store.dart';
+import 'package:m3_catvod/catvod/uc_tv_auth.dart';
+import 'package:m3_catvod/catvod/guard_pan_registry.dart';
+import 'package:m3_catvod/catvod/pan_identity_resolver.dart';
 import 'package:m3_catvod/catvod/pan_provider.dart';
 import 'package:m3_catvod/catvod/cloud_drive_playback.dart';
 import 'package:m3_catvod/catvod/cloud_drive_provider.dart';
@@ -146,6 +149,7 @@ class CatVodRepository {
   final CatVodApi _api;
   final PanAccountStore _panAccounts = PanAccountStore();
   final Map<String, String> _pushedGuardCookies = <String, String>{};
+  final Map<String, String> _pushedGuardTokens = <String, String>{};
   final TvBoxHttpSiteRuntime _httpRuntime;
   final ParseEngine _parseEngine;
   late final PlaybackResolver _playbackResolver;
@@ -1438,30 +1442,34 @@ class CatVodRepository {
     );
   });
 
-  /// P13：识别真实 Guard 为玩偶等插件生成的家族线路。
+  /// P13-R3：从真实 Guard 的网盘解析器注册表识别线路 provider。
   ///
-  /// 只在 Guard 返回的 episode JSON 上使用；不改变通用 PanDetection 对
-  /// 「夸父/优汐/嘟嘟」等插件家族名不作品牌强证据的原则。
-  String? _guardPanProviderForEpisode(String siteKey, String id, String flag) {
-    if (!id.trimLeft().startsWith('{') && !siteKey.contains('玩偶')) {
-      return null;
+  /// 不再用「夸父/优汐/嘟嘟」等中文家族名或站点名做映射；证据来自 Guard 自己
+  /// 已注册的线路表。只有确认是 Guard 时才读取，普通站源不碰注册表。
+  Future<GuardPanLineMatch> _guardPanLineMatchForEpisode(
+    String siteKey,
+    String id,
+    String flag,
+  ) async {
+    final TvBoxSite? site = _sites[siteKey];
+    final String api = site?.api?.trim() ?? '';
+    final bool guardSite =
+        api.endsWith('Guard') || id.trimLeft().startsWith('{');
+    if (!guardSite) {
+      return const GuardPanLineMatch(isGuard: false);
     }
-    if (flag.contains('夸父')) {
-      return 'quark';
-    }
-    if (flag.contains('优汐')) {
-      return 'uc';
-    }
-    if (flag.contains('嘟嘟')) {
-      return 'baidu';
-    }
-    return null;
+    final String raw = await _api.guardPanLineMap(siteKey);
+    final GuardPanLineMatch match = GuardPanRegistry.resolve(raw, flag);
+    sourceLog('GUARD identity site=$siteKey flag=$flag ${match.summary}');
+    return match;
   }
 
   String _guardPanLabel(String providerId) => switch (providerId) {
     'quark' => '夸克网盘',
     'uc' => 'UC 网盘',
     'baidu' => '百度网盘',
+    'aliyun' => '阿里云盘',
+    'pan115' => '115网盘',
     _ => '网盘',
   };
 
@@ -1484,6 +1492,115 @@ class CatVodRepository {
     }
   }
 
+  /// P13-R3：把 OAuth token 会话同步给真实 Guard spider。
+  ///
+  /// 与 Cookie 分槽；相同值不重复跨通道发送；日志只有 provider。
+  Future<bool> _syncGuardPanToken(String providerId, String token) async {
+    if (token == _pushedGuardTokens[providerId]) {
+      return true;
+    }
+    try {
+      await _api.setPanToken(providerId, token);
+      _pushedGuardTokens[providerId] = token;
+      return true;
+    } on Object catch (error) {
+      debugPrint('GUARD $providerId token push failed: ${error.runtimeType}');
+      return false;
+    }
+  }
+
+  /// P13-R3：Guard 的 UC 电视端会话独立于网页 Cookie。
+  ///
+  /// Cloud_uc 缺少官方 access_token 时只会返回“需再扫码”的守卫消息；这里先从
+  /// Keystore 读取、真实 probe（必要时刷新并保存回读），再交给原生 Guard。
+  Future<void> _prepareUcTvGuardSession() async {
+    final UcTvCredentialsStore store = UcTvCredentialsStore();
+    final UcTvAuthClient client = UcTvAuthClient();
+    UcTvSession? session;
+    try {
+      session = await store.load();
+    } on UcTvAuthException catch (error) {
+      debugPrint(
+        'UC TV session read failed stage=${error.stage} detail=${error.detail}',
+      );
+      session = null;
+    }
+    if (session == null) {
+      const String message = '需要扫码登录 UC 浏览器电视端后才能播放这条线路。';
+      throw const SourcePlayException(
+        message,
+        code: 'auth_required',
+        stage: 'prepare',
+        cause: CloudDriveException(
+          'ucTv',
+          'auth_required',
+          message,
+          needsAuth: true,
+        ),
+      );
+    }
+    UcTvSession? valid;
+    try {
+      valid = await client.ensureValid(session);
+    } on UcTvAuthException catch (error) {
+      debugPrint(
+        'UC TV session validate failed stage=${error.stage} detail=${error.detail}',
+      );
+      if (error.stage == 'validate') {
+        throw const SourcePlayException(
+          '暂时无法确认 UC 浏览器电视端登录态，请检查网络后重试。',
+          code: 'uc_tv_validate_failed',
+          stage: 'prepare',
+        );
+      }
+      const String message = 'UC 浏览器电视端授权已失效，请重新扫码。';
+      throw const SourcePlayException(
+        message,
+        code: 'auth_required',
+        stage: 'prepare',
+        cause: CloudDriveException(
+          'ucTv',
+          'auth_required',
+          message,
+          needsAuth: true,
+        ),
+      );
+    }
+    if (valid != session) {
+      try {
+        await store.save(valid);
+        final UcTvSession? readBack = await store.load();
+        if (readBack != valid) {
+          throw const UcTvAuthException('storage', 'session readback mismatch');
+        }
+      } on UcTvAuthException catch (error) {
+        debugPrint(
+          'UC TV session save failed stage=${error.stage} detail=${error.detail}',
+        );
+        const String message = 'UC 浏览器电视端授权刷新后保存失败，请重新扫码。';
+        throw const SourcePlayException(
+          message,
+          code: 'auth_required',
+          stage: 'prepare',
+          cause: CloudDriveException(
+            'ucTv',
+            'auth_required',
+            message,
+            needsAuth: true,
+          ),
+        );
+      }
+    }
+    final bool synced = await _syncGuardPanToken('ucTv', valid.toJsonString());
+    if (!synced) {
+      throw const SourcePlayException(
+        '无法把 UC 浏览器电视端授权交给插件内核，请重试。',
+        code: 'guard_token_sync_failed',
+        stage: 'prepare',
+      );
+    }
+  }
+
   /// P13：进入通用 player 前确认 Guard 线路的 P12 会话。
   ///
   /// 缺登录时抛出带 `needsAuth` 的 CloudDriveException，由播放页现有
@@ -1494,24 +1611,54 @@ class CatVodRepository {
     String id,
     String flag,
   ) async {
-    final String? providerId = _guardPanProviderForEpisode(siteKey, id, flag);
-    if (providerId == null) {
-      // 兼容：尚未识别到家族名的 Guard episode 仍同步夸克会话，保持既有行为。
-      if (id.trimLeft().startsWith('{')) {
-        try {
-          final String quark =
-              await _panAccounts.readActiveCredential('quark') ?? '';
-          if (quark.isNotEmpty) {
-            await _syncGuardPanSession('quark', quark);
-          }
-        } on Object catch (error) {
-          debugPrint(
-            'GUARD quark credential read failed: ${error.runtimeType}',
-          );
-        }
-      }
+    final GuardPanLineMatch parser = await _guardPanLineMatchForEpisode(
+      siteKey,
+      id,
+      flag,
+    );
+    if (!parser.isGuard) {
       return;
     }
+    final TvBoxSite? site = _sites[siteKey];
+    final PanIdentityResult identity = PanIdentityResolver.resolve(
+      id: id,
+      lineName: flag,
+      parser: parser,
+      sourceId: siteKey,
+      sourceName: site?.name ?? siteKey,
+      sourceLineName: flag,
+      // 站点类型只作来源诊断；不把站源名/别名当作 Provider 身份。
+      sourceMetadata: <String, Object?>{'siteType': site?.type ?? 0},
+      // 原生 injectGuardPanCookie 目前只有 quark/uc/baidu 三条已接线的注入路径；
+      // 阿里/115 即使能从注册表认出，也必须 fail-closed，不能把凭据交给未知分支。
+      supportedProviders: const <String>{'quark', 'uc', 'baidu'},
+    );
+    sourceLog('GUARD identity site=$siteKey flag=$flag ${identity.summary}');
+    if (identity.conflict) {
+      throw SourcePlayException(
+        '这条线路的证据指向多个网盘（${(identity.candidates.toList()..sort()).join('、')}），'
+        '无法安全选择登录态，请切换线路后再试。',
+        code: 'pan_identity_conflict',
+        stage: 'prepare',
+      );
+    }
+    if (identity.unsupported) {
+      throw SourcePlayException(
+        '这条线路属于${_guardPanLabel(identity.providerId)}，但当前 Guard 会话注入尚未接入，'
+        '请切换线路后再试。',
+        code: 'pan_provider_unsupported',
+        stage: 'prepare',
+      );
+    }
+    if (!identity.resolved) {
+      // 该 Guard 线路没有注册成已支持的网盘（可能是普通线路），交给 Guard
+      // 自己处理；这里绝不靠中文别名猜一个网盘去注入错误凭据。
+      sourceLog(
+        'GUARD identity unknown site=$siteKey flag=$flag; skip pan injection',
+      );
+      return;
+    }
+    final String providerId = identity.providerId;
     String cookie;
     try {
       cookie = await _panAccounts.readActiveCredential(providerId) ?? '';
@@ -1542,6 +1689,9 @@ class CatVodRepository {
         code: 'guard_session_sync_failed',
         stage: 'prepare',
       );
+    }
+    if (providerId == 'uc') {
+      await _prepareUcTvGuardSession();
     }
   }
 

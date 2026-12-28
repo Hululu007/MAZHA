@@ -305,6 +305,25 @@ void main() {
         '/v3/login/main/qrbdusslogin',
         _json('passport.baidu.com', <String, Object>{}),
       );
+      http.enqueue(
+        'pan.baidu.com',
+        '/',
+        _json('pan.baidu.com', <String, Object>{'errno': 0}),
+      );
+      http.enqueue(
+        'pan.baidu.com',
+        '/disk/home',
+        PanQrHttpResponse(
+          uri: Uri.https('pan.baidu.com', '/disk/home'),
+          statusCode: 200,
+          bytes: utf8.encode('{"errno":0}'),
+          headers: <String, List<String>>{
+            'set-cookie': <String>[
+              'STOKEN=pan-stoken; Path=/; Domain=.baidu.com',
+            ],
+          },
+        ),
+      );
       http.setCookie('BDUSS', 'bduss-value');
       http.setCookie('STOKEN', 'stoken-value');
       String? saved;
@@ -322,7 +341,8 @@ void main() {
       final PanQrUpdate authorized = await provider.poll(challenge);
       expect(authorized.state, PanQrState.authorized);
       expect(authorized.credential, contains('BDUSS=bduss-value'));
-      expect(authorized.credential, contains('STOKEN=stoken-value'));
+      expect(authorized.credential, contains('STOKEN=pan-stoken'));
+      expect(authorized.credential, isNot(contains('STOKEN=stoken-value')));
       expect(saved, authorized.credential);
     });
 

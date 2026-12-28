@@ -15,6 +15,7 @@ void main() {
         'baidu',
         'uc',
         'pan115',
+        'ucTv',
       ]) {
         expect(
           panLoginKindOf(id, PanQrEngine.native),

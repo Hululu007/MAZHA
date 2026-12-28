@@ -14,23 +14,18 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:m3_catvod/catvod/pan_cookie.dart';
 import 'package:m3_catvod/catvod/secure_store.dart';
 
 const String _baiduUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/126.0.6478.61 Safari/537.36';
-const String _baiduShareUa =
-    'netdisk;12.24.6;WinBox;android-android;12;JSbridge4.4.0;jointBridge;1.1.0';
 const String _baiduReferer = 'https://pan.baidu.com/';
 const String _baiduTokenUrl =
     'https://pan.baidu.com/api/gettemplatevariable'
     '?fields=%5B%22bdstoken%22%2C%22uk%22%5D&channel=chunlei&web=1&app_id=250528'
     '&clienttype=0';
-const String _baiduUserInfoUrl =
-    'https://mbd.baidu.com/userx/v1/info/get'
-    '?appname=baiduboxapp&fields=%5B%22bg_image%22,%22member%22,%22uid%22,'
-    '%22avatar%22,%22avatar_member%22%5D&lang=zh-cn';
 const String _baiduPanUinfoUrl =
     '${_baiduReferer}rest/2.0/xpan/nas?method=uinfo';
 
@@ -136,6 +131,22 @@ Future<BaiduSessionResult> refreshBaiduSession(
   try {
     final BaiduProbeRaw raw = await primary(original);
     final BaiduSessionResult first = evaluateBaiduProbe(original, raw);
+    if (!first.loggedIn) {
+      debugPrint(
+        'BAIDU session probe status=${raw.status} errno=${_probeErrno(raw)} '
+        'valid=${first.valid} cookieLen=${original.length} '
+        'keys=${_baiduCookieNames(original).join(',')}',
+      );
+      if (first.valid == false) {
+        final BaiduSessionResult? recovered = await _probeBaiduCookieVariants(
+          original,
+          primary,
+        );
+        if (recovered != null) {
+          return recovered;
+        }
+      }
+    }
     if (!first.loggedIn || first.userId.isNotEmpty) {
       return first;
     }
@@ -160,6 +171,199 @@ Future<BaiduSessionResult> refreshBaiduSession(
   } catch (_) {
     return BaiduSessionResult(cookie: original, changed: false, valid: null);
   }
+}
+
+int? _probeErrno(BaiduProbeRaw raw) {
+  try {
+    final Object? decoded = jsonDecode(raw.body);
+    if (decoded is Map) {
+      return (decoded['errno'] as num?)?.toInt();
+    }
+  } catch (_) {
+    // 只用于脱敏日志，不参与 valid 判定。
+  }
+  return null;
+}
+
+Map<String, String> _baiduCookieFields(String cookie) {
+  final Map<String, String> fields = <String, String>{};
+  for (final String segment in cookie.split(';')) {
+    final int eq = segment.indexOf('=');
+    if (eq <= 0) {
+      continue;
+    }
+    final String name = segment.substring(0, eq).trim();
+    final String value = segment.substring(eq + 1).trim();
+    if (name.isEmpty || value.isEmpty) {
+      continue;
+    }
+    fields[name] = value;
+  }
+  return fields;
+}
+
+String _joinBaiduCookieFields(Map<String, String> fields) {
+  final List<String> parts = <String>[];
+  fields.forEach((String name, String value) {
+    if (name.isNotEmpty && value.isNotEmpty) {
+      parts.add('$name=$value');
+    }
+  });
+  return parts.join('; ');
+}
+
+List<String> _baiduCookieNames(String cookie) {
+  final List<String> names = _baiduCookieFields(cookie).keys.toList();
+  names.sort();
+  return names;
+}
+
+class _BaiduProbeVariant {
+  const _BaiduProbeVariant(
+    this.name,
+    this.fields, {
+    required this.accept,
+    required this.keepStoken,
+  });
+
+  final String name;
+  final Map<String, String> fields;
+  final bool accept;
+  final bool keepStoken;
+}
+
+/// 百度扫码后的部分设备/产品 Cookie 组合会让网盘鉴权返回 -6。
+/// 这里逐个尝试**不含任何值日志**的规范组合，只有接口真正返回 errno=0
+/// 才会采用；诊断组合（删掉 STOKEN 等）只记录结果，不会被保存。
+Future<BaiduSessionResult?> _probeBaiduCookieVariants(
+  String cookie,
+  BaiduProbe probe,
+) async {
+  final Map<String, String> base = _baiduCookieFields(cookie);
+  if (!base.containsKey('BDUSS')) {
+    return null;
+  }
+  final bool hadStoken = (base['STOKEN'] ?? '').isNotEmpty;
+  Map<String, String> without(List<String> names) {
+    final Map<String, String> copy = <String, String>{...base};
+    for (final String name in names) {
+      copy.remove(name);
+    }
+    return copy;
+  }
+
+  Map<String, String> only(List<String> names) {
+    final Map<String, String> copy = <String, String>{};
+    for (final String name in names) {
+      final String value = base[name] ?? '';
+      if (value.isNotEmpty) {
+        copy[name] = value;
+      }
+    }
+    return copy;
+  }
+
+  final List<_BaiduProbeVariant> variants = <_BaiduProbeVariant>[
+    _BaiduProbeVariant(
+      'drop_bduss_bfess',
+      without(<String>['BDUSS_BFESS']),
+      accept: true,
+      keepStoken: true,
+    ),
+    _BaiduProbeVariant(
+      'drop_baiduid',
+      without(<String>['BAIDUID']),
+      accept: true,
+      keepStoken: true,
+    ),
+    _BaiduProbeVariant(
+      'drop_bfess_baiduid',
+      without(<String>['BDUSS_BFESS', 'BAIDUID']),
+      accept: true,
+      keepStoken: true,
+    ),
+    _BaiduProbeVariant(
+      'bduss_stoken_ptoken',
+      only(<String>['BDUSS', 'STOKEN', 'PTOKEN']),
+      accept: true,
+      keepStoken: true,
+    ),
+    _BaiduProbeVariant(
+      'bduss_stoken',
+      only(<String>['BDUSS', 'STOKEN']),
+      accept: false,
+      keepStoken: false,
+    ),
+    _BaiduProbeVariant(
+      'bduss_ptoken',
+      only(<String>['BDUSS', 'PTOKEN']),
+      accept: false,
+      keepStoken: false,
+    ),
+    _BaiduProbeVariant(
+      'drop_ptoken',
+      without(<String>['PTOKEN']),
+      accept: false,
+      keepStoken: true,
+    ),
+    _BaiduProbeVariant(
+      'drop_stoken',
+      without(<String>['STOKEN']),
+      accept: false,
+      keepStoken: false,
+    ),
+    _BaiduProbeVariant(
+      'bduss_only',
+      only(<String>['BDUSS']),
+      accept: false,
+      keepStoken: false,
+    ),
+  ];
+  final Set<String> tried = <String>{};
+  for (final _BaiduProbeVariant variant in variants) {
+    final String candidate = _joinBaiduCookieFields(variant.fields);
+    if (candidate.isEmpty || candidate == cookie || !tried.add(candidate)) {
+      continue;
+    }
+    try {
+      final BaiduProbeRaw raw = await probe(candidate);
+      final BaiduSessionResult result = evaluateBaiduProbe(candidate, raw);
+      debugPrint(
+        'BAIDU session variant name=${variant.name} '
+        'status=${raw.status} errno=${_probeErrno(raw)} valid=${result.valid} '
+        'keys=${_baiduCookieNames(candidate).join(',')}',
+      );
+      if (result.valid != true) {
+        continue;
+      }
+      if (!variant.accept) {
+        debugPrint(
+          'BAIDU session variant name=${variant.name} valid but not accepted '
+          '(diagnostic only)',
+        );
+        continue;
+      }
+      final Map<String, String> resultFields = _baiduCookieFields(
+        result.cookie,
+      );
+      if (hadStoken &&
+          variant.keepStoken &&
+          !resultFields.containsKey('STOKEN')) {
+        debugPrint(
+          'BAIDU session variant name=${variant.name} valid but lost STOKEN; '
+          'not accepted',
+        );
+        continue;
+      }
+      return result;
+    } catch (error) {
+      debugPrint(
+        'BAIDU session variant name=${variant.name} '
+        'error=${error.runtimeType}',
+      );
+    }
+  }
+  return null;
 }
 
 Future<BaiduProbeRaw> _probeToken(String cookie) async {

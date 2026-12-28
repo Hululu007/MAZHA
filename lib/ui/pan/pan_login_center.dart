@@ -37,6 +37,7 @@ const Set<String> _nativePanQrIds = <String>{
   'baidu',
   'uc',
   'pan115',
+  'ucTv',
 };
 
 const Set<String> _legacyWebPanIds = <String>{'aliyun', 'baidu', 'uc'};
@@ -69,6 +70,8 @@ String _panLoginLabel(String id, PanQrProvider provider, AppStrings strings) {
       return strings.id('pan.uc');
     case 'pan115':
       return '115网盘';
+    case 'ucTv':
+      return 'UC 浏览器电视端';
     default:
       return provider.label;
   }

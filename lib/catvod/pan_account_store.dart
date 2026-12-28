@@ -19,6 +19,7 @@ class PanAccountInfo {
     required this.updatedAt,
     required this.active,
     this.expiresAt,
+    this.referenceTime,
   });
 
   final String providerId;
@@ -29,7 +30,11 @@ class PanAccountInfo {
   final bool active;
   final DateTime? expiresAt;
 
-  bool get expired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
+  /// 生成该视图时的时钟快照；不参与持久化，仅用于可重复的过期判断。
+  final DateTime? referenceTime;
+
+  bool get expired =>
+      expiresAt != null && expiresAt!.isBefore(referenceTime ?? DateTime.now());
 
   String get providerLabel => PanAccountStore.providerLabel(providerId);
 }
@@ -61,6 +66,9 @@ class PanAccountStore {
     'uc',
     'pan115',
   ];
+
+  static bool isSupportedProvider(String providerId) =>
+      supportedProviders.contains(providerId);
 
   static String providerLabel(String providerId) {
     switch (providerId) {
@@ -177,6 +185,27 @@ class PanAccountStore {
     }
     all.addAll(accounts);
     index['accounts'] = all;
+  }
+
+  bool _accountExpired(Map<String, dynamic> account, DateTime now) {
+    final dynamic expiresAt = account['expiresAt'];
+    if (expiresAt is! int) {
+      return false;
+    }
+    return !DateTime.fromMillisecondsSinceEpoch(expiresAt).isAfter(now);
+  }
+
+  Map<String, dynamic>? _accountById(
+    Map<String, dynamic> index,
+    String providerId,
+    String accountId,
+  ) {
+    for (final Map<String, dynamic> item in _accountsOf(index, providerId)) {
+      if ('${item['id']}' == accountId) {
+        return item;
+      }
+    }
+    return null;
   }
 
   Map<String, String> _activeMap(Map<String, dynamic> index) {
@@ -345,7 +374,12 @@ class PanAccountStore {
       active.remove(providerId);
       return null;
     }
-    final String fallback = '${accounts.last['id']}';
+    final DateTime now = _now();
+    final List<Map<String, dynamic>> usable = accounts
+        .where((Map<String, dynamic> a) => !_accountExpired(a, now))
+        .toList(growable: false);
+    final String fallback =
+        '${(usable.isNotEmpty ? usable.last : accounts.last)['id']}';
     active[providerId] = fallback;
     index['active'] = active;
     await _writeIndex(index);
@@ -359,6 +393,11 @@ class PanAccountStore {
     final List<Map<String, dynamic>> accounts = _accountsOf(index, providerId);
     final String? active = await _ensureActiveId(providerId, index, accounts);
     if (active == null) {
+      await _clearLegacy(providerId);
+      return;
+    }
+    final Map<String, dynamic>? meta = _accountById(index, providerId, active);
+    if (meta == null || _accountExpired(meta, _now())) {
       await _clearLegacy(providerId);
       return;
     }
@@ -403,6 +442,13 @@ class PanAccountStore {
       throw ArgumentError('credential is empty');
     }
     final String provider = providerId.trim();
+    if (!isSupportedProvider(provider)) {
+      throw ArgumentError.value(
+        providerId,
+        'providerId',
+        'unsupported provider',
+      );
+    }
     final Map<String, dynamic> root = await _readIndex();
     await _migrateLegacy(provider, root);
     final List<Map<String, dynamic>> accounts = _accountsOf(root, provider);
@@ -453,7 +499,11 @@ class PanAccountStore {
     }
     await _writeIndex(root);
     if (setActive) {
-      await _writeLegacy(provider, clean);
+      if (expiresAt == null || expiresAt.isAfter(now)) {
+        await _writeLegacy(provider, clean);
+      } else {
+        await _clearLegacy(provider);
+      }
     }
     return PanAccountInfo(
       providerId: provider,
@@ -465,10 +515,14 @@ class PanAccountStore {
       updatedAt: DateTime.fromMillisecondsSinceEpoch(nowMs),
       active: setActive,
       expiresAt: expiresAt,
+      referenceTime: now,
     );
   }
 
   Future<List<PanAccountInfo>> accounts(String providerId) async {
+    if (!isSupportedProvider(providerId)) {
+      return const <PanAccountInfo>[];
+    }
     final Map<String, dynamic> index = await _readIndex();
     await _migrateLegacy(providerId, index);
     final List<Map<String, dynamic>> accounts = _accountsOf(index, providerId);
@@ -478,10 +532,11 @@ class PanAccountStore {
     }
     if (active == null ||
         !accounts.any((Map<String, dynamic> a) => '${a['id']}' == active)) {
-      active = '${accounts.last['id']}';
-      _activeMap(index)[providerId] = active;
-      await _writeIndex(index);
+      active =
+          await _ensureActiveId(providerId, index, accounts) ??
+          '${accounts.last['id']}';
     }
+    final DateTime now = _now();
     return accounts
         .map(
           (Map<String, dynamic> a) => PanAccountInfo(
@@ -498,6 +553,7 @@ class PanAccountStore {
             expiresAt: a['expiresAt'] is int
                 ? DateTime.fromMillisecondsSinceEpoch(a['expiresAt'])
                 : null,
+            referenceTime: now,
           ),
         )
         .toList(growable: false);
@@ -521,6 +577,9 @@ class PanAccountStore {
   }
 
   Future<String?> readActiveCredential(String providerId) async {
+    if (!isSupportedProvider(providerId)) {
+      return null;
+    }
     final Map<String, dynamic> index = await _readIndex();
     await _migrateLegacy(providerId, index);
     final List<Map<String, dynamic>> accounts = _accountsOf(index, providerId);
@@ -528,11 +587,21 @@ class PanAccountStore {
     if (id == null) {
       return null;
     }
+    final Map<String, dynamic>? meta = _accountById(index, providerId, id);
+    if (meta == null || _accountExpired(meta, _now())) {
+      if (meta != null) {
+        await _clearLegacy(providerId);
+      }
+      return null;
+    }
     final String credential = await _readCredential(providerId, id);
     return credential.isEmpty ? null : credential;
   }
 
   Future<bool> switchActive(String providerId, String accountId) async {
+    if (!isSupportedProvider(providerId)) {
+      return false;
+    }
     final Map<String, dynamic> index = await _readIndex();
     await _migrateLegacy(providerId, index);
     final List<Map<String, dynamic>> accounts = _accountsOf(index, providerId);
@@ -546,6 +615,9 @@ class PanAccountStore {
   }
 
   Future<bool> removeAccount(String providerId, String accountId) async {
+    if (!isSupportedProvider(providerId)) {
+      return false;
+    }
     final Map<String, dynamic> index = await _readIndex();
     await _migrateLegacy(providerId, index);
     final List<Map<String, dynamic>> accounts = _accountsOf(index, providerId);
@@ -571,6 +643,9 @@ class PanAccountStore {
   }
 
   Future<int> clearProvider(String providerId) async {
+    if (!isSupportedProvider(providerId)) {
+      return 0;
+    }
     final Map<String, dynamic> index = await _readIndex();
     final List<Map<String, dynamic>> accounts = _accountsOf(index, providerId);
     for (final Map<String, dynamic> a in accounts) {
@@ -586,6 +661,9 @@ class PanAccountStore {
   }
 
   Future<void> signOutActive(String providerId) async {
+    if (!isSupportedProvider(providerId)) {
+      return;
+    }
     final Map<String, dynamic> index = await _readIndex();
     await _migrateLegacy(providerId, index);
     final String? active = _activeMap(index)[providerId];

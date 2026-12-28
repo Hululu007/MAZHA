@@ -144,6 +144,49 @@ void main() {
       expect(r.userId, '');
     });
 
+    test(
+      'explore cookie variants: only accept a variant with a valid API result',
+      () async {
+        final List<String> calls = <String>[];
+        final BaiduSessionResult r = await refreshBaiduSession(
+          'BDUSS=x; BDUSS_BFESS=b; STOKEN=s; PTOKEN=p; BAIDUID=u',
+          probe: (String cookie) async {
+            calls.add(cookie);
+            if (cookie.contains('BDUSS_BFESS')) {
+              return raw(200, '{"errno":-6}');
+            }
+            if (cookie.contains('STOKEN=') && cookie.contains('PTOKEN=')) {
+              return raw(200, '{"errno":0,"result":{"uk":"7"}}');
+            }
+            return raw(200, '{"errno":-6}');
+          },
+        );
+        expect(r.valid, isTrue);
+        expect(r.cookie, contains('BDUSS=x'));
+        expect(r.cookie, isNot(contains('BDUSS_BFESS')));
+        expect(r.cookie, contains('STOKEN=s'));
+        expect(r.cookie, contains('PTOKEN=p'));
+        expect(calls.length, greaterThan(1));
+      },
+    );
+
+    test(
+      'diagnostic variant without STOKEN is never accepted as saved session',
+      () async {
+        final BaiduSessionResult r = await refreshBaiduSession(
+          'BDUSS=x; BDUSS_BFESS=b; STOKEN=s; PTOKEN=p',
+          probe: (String cookie) async {
+            if (cookie.contains('STOKEN=')) {
+              return raw(200, '{"errno":-6}');
+            }
+            return raw(200, '{"errno":0,"result":{"uk":"7"}}');
+          },
+        );
+        expect(r.valid, isFalse);
+        expect(r.cookie, contains('STOKEN=s'));
+      },
+    );
+
     test('探测抛错：cookie 原样返回、状态未知', () async {
       final BaiduSessionResult r = await refreshBaiduSession(
         'BDUSS=x',

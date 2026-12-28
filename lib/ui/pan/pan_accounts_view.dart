@@ -238,13 +238,33 @@ class PanAccountsView extends ConsumerWidget {
                 ? s.id('pan.loggedIn')
                 : s.id('pan.notLoggedIn'),
             statusOk: ucLogged,
-            detail: '官方原生二维码；登录后按 /1/clouddrive/member 校验再保存',
+            detail:
+                '官方原生二维码；登录后按 /1/clouddrive/member 校验再保存。'
+                'Guard 的 UC 线路另需电视端授权',
             actions: <Widget>[
               ExpressiveButton(
                 variant: ExpressiveButtonVariant.filled,
                 onPressed: () => _loginPanAccount(context, ref, PanProvider.uc),
                 icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                 label: ucLogged ? '添加账号' : s.id('pan.qrLogin'),
+              ),
+              const SizedBox(width: 8),
+              ExpressiveButton(
+                variant: ExpressiveButtonVariant.tonal,
+                icon: const Icon(Icons.tv_rounded, size: 18),
+                label: '电视端授权',
+                onPressed: () async {
+                  final bool? ok = await showPanLoginCenter(
+                    context,
+                    initialProviderId: 'ucTv',
+                    onlyProviderId: 'ucTv',
+                    title: 'UC 浏览器电视端',
+                    subtitle: 'Guard 的 UC 线路需要电视端独立授权；登录后回到原线路继续播放',
+                  );
+                  if (ok == true) {
+                    _invalidatePanAccountProviders(ref);
+                  }
+                },
               ),
             ],
           ),

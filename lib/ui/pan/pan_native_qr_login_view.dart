@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:m3_catvod/catvod/uc_tv_auth.dart';
 import 'package:m3_catvod/data/pan_qr_provider.dart';
 import 'package:m3_catvod/data/pan_qr_wiring.dart';
 import 'package:m3_catvod/ui/pan/pan_qr_login_shell.dart';
@@ -103,7 +104,9 @@ class _PanNativeQrLoginViewState extends ConsumerState<PanNativeQrLoginView> {
       setState(() {
         _challenge = challenge;
         _busy = false;
-        _status = '请使用${provider.label} App 扫描二维码';
+        _status = challenge.scanHint.isNotEmpty
+            ? challenge.scanHint
+            : '请使用${provider.label} App 扫描二维码';
       });
       _schedulePoll(challenge);
     } catch (error) {
@@ -229,6 +232,9 @@ class _PanNativeQrLoginViewState extends ConsumerState<PanNativeQrLoginView> {
   }
 
   String _describe(Object error) {
+    if (error is UcTvAuthException && error.userMessage.isNotEmpty) {
+      return error.userMessage;
+    }
     final String text = error.toString();
     return text.length > 180 ? '${text.substring(0, 180)}…' : text;
   }

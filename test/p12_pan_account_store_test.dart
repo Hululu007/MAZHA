@@ -90,7 +90,7 @@ void main() {
     final _MemoryStore store = _MemoryStore();
     final Map<String, String> legacy = <String, String>{};
     final PanAccountStore accounts = _store(store, legacy);
-    final DateTime past = DateTime.utc(2020, 1, 1);
+    final DateTime past = DateTime.fromMillisecondsSinceEpoch(0);
 
     final PanAccountInfo added = await accounts.upsert(
       'uc',

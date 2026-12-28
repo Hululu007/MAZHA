@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/catvod/baidu_session.dart';
 import 'package:m3_catvod/catvod/pan_account_store.dart';
@@ -5,7 +6,9 @@ import 'package:m3_catvod/catvod/pan_qr_http.dart';
 import 'package:m3_catvod/catvod/uc_session.dart';
 import 'package:m3_catvod/data/native_pan_qr.dart';
 import 'package:m3_catvod/data/native_quark_qr_backend.dart';
+import 'package:m3_catvod/data/pan_credential_save.dart';
 import 'package:m3_catvod/data/pan_qr_provider.dart';
+import 'package:m3_catvod/data/uc_tv_qr.dart';
 
 /// 多账号安全索引。所有扫码 Provider 成功后都经它落 Keystore，
 /// 并把当前账号同步到既有单槽凭据，播放链路继续读单槽即可。
@@ -36,7 +39,11 @@ final Provider<PanQrProvider> quarkWebQrProviderProvider =
       final PanAccountStore accounts = ref.watch(panAccountStoreProvider);
       return QuarkNativeQrProvider(
         http: ref.watch(panQrHttpFactoryProvider)(),
-        saveCredential: (String cookie) => accounts.upsert('quark', cookie),
+        saveCredential: (String cookie) => persistPanCredential(
+          accounts,
+          providerId: 'quark',
+          credential: cookie,
+        ),
         readCredential: () => accounts.readActiveCredential('quark'),
         clearCredential: () => accounts.signOutActive('quark'),
       );
@@ -47,8 +54,11 @@ final Provider<PanQrProvider> aliyunQrProviderProvider =
       final PanAccountStore accounts = ref.watch(panAccountStoreProvider);
       return AliyunNativeQrProvider(
         http: ref.watch(panQrHttpFactoryProvider)(),
-        saveCredential: (String refreshToken) =>
-            accounts.upsert('aliyun', refreshToken),
+        saveCredential: (String refreshToken) => persistPanCredential(
+          accounts,
+          providerId: 'aliyun',
+          credential: refreshToken,
+        ),
         readCredential: () => accounts.readActiveCredential('aliyun'),
         clearCredential: () => accounts.signOutActive('aliyun'),
       );
@@ -63,10 +73,17 @@ final Provider<PanQrProvider> baiduQrProviderProvider = Provider<PanQrProvider>(
       http: ref.watch(panQrHttpFactoryProvider)(),
       saveCredential: (String cookie) async {
         final BaiduSessionResult result = await refreshBaiduSession(cookie);
-        if (result.valid == false) {
-          throw StateError('百度登录态校验未通过');
-        }
-        await accounts.upsert('baidu', result.cookie);
+        debugPrint(
+          'PAN QR validate provider=baidu valid=${result.valid} '
+          '${panQrCredentialKeySummary(result.cookie)}',
+        );
+        await persistPanCredential(
+          accounts,
+          providerId: 'baidu',
+          credential: result.cookie,
+          validated: result.valid,
+          validationLabel: '百度',
+        );
       },
       readCredential: () => accounts.readActiveCredential('baidu'),
       clearCredential: () => accounts.signOutActive('baidu'),
@@ -83,10 +100,17 @@ final Provider<PanQrProvider> ucQrProviderProvider = Provider<PanQrProvider>((
     http: ref.watch(panQrHttpFactoryProvider)(),
     saveCredential: (String cookie) async {
       final UcSessionResult result = await refreshUcSession(cookie);
-      if (result.valid == false) {
-        throw StateError('UC 登录态校验未通过');
-      }
-      await accounts.upsert('uc', result.cookie);
+      debugPrint(
+        'PAN QR validate provider=uc valid=${result.valid} '
+        '${panQrCredentialKeySummary(result.cookie)}',
+      );
+      await persistPanCredential(
+        accounts,
+        providerId: 'uc',
+        credential: result.cookie,
+        validated: result.valid,
+        validationLabel: 'UC',
+      );
     },
     readCredential: () => accounts.readActiveCredential('uc'),
     clearCredential: () => accounts.signOutActive('uc'),
@@ -99,13 +123,23 @@ final Provider<PanQrProvider> pan115QrProviderProvider =
       final PanAccountStore accounts = ref.watch(panAccountStoreProvider);
       return Pan115NativeQrProvider(
         http: ref.watch(panQrHttpFactoryProvider)(),
-        saveCredential: (String cookie) => accounts.upsert('pan115', cookie),
+        saveCredential: (String cookie) => persistPanCredential(
+          accounts,
+          providerId: 'pan115',
+          credential: cookie,
+        ),
         readCredential: () => accounts.readActiveCredential('pan115'),
         clearCredential: () => accounts.signOutActive('pan115'),
       );
     });
 
-/// 登录中心注册表：五家全部使用官方原生二维码协议。
+/// UC 电视端：Guard 的 UC 线路要官方 access_token/refresh_token/device_id，
+/// 和网页 Cookie 是两套独立授权，失败也不能拿 Cookie 当 token 兜底。
+final Provider<PanQrProvider> ucTvQrProviderProvider = Provider<PanQrProvider>(
+  (Ref ref) => UcTvQrProvider(),
+);
+
+/// 登录中心注册表：五家网页/网盘授权加 UC 电视端独立授权。
 final Provider<PanQrRegistry> panQrRegistryProvider = Provider<PanQrRegistry>((
   Ref ref,
 ) {
@@ -115,5 +149,6 @@ final Provider<PanQrRegistry> panQrRegistryProvider = Provider<PanQrRegistry>((
     ref.watch(baiduQrProviderProvider),
     ref.watch(ucQrProviderProvider),
     ref.watch(pan115QrProviderProvider),
+    ref.watch(ucTvQrProviderProvider),
   ]);
 });

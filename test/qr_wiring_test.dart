@@ -36,7 +36,7 @@ void main() {
       expect(aliyun.engine, PanQrEngine.native);
     });
 
-    test('P0A-3 注册表：夸克 / 阿里 / 百度 / UC / 115 五家原生协议都在', () {
+    test('P0A-3 注册表：五家原生协议与 UC 电视端授权都在', () {
       final ProviderContainer container = ProviderContainer();
       addTearDown(container.dispose);
 
@@ -47,6 +47,7 @@ void main() {
         'baidu',
         'uc',
         'pan115',
+        'ucTv',
       ]) {
         expect(registry.byId(id), isNotNull, reason: '缺少 $id');
       }
@@ -56,6 +57,7 @@ void main() {
         'baidu',
         'uc',
         'pan115',
+        'ucTv',
       });
     });
   });

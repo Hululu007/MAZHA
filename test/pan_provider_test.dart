@@ -567,7 +567,19 @@ void main() {
         'episode',
         'created_at',
         'generation',
-      }, reason: '待恢复请求只存标识，没有 token / cookie / stoken 这类凭据字段');
+        'source_id',
+        'source_name',
+        'spider_instance_id',
+        'playback_params',
+        'share_url',
+        'share_protocol',
+        'provider_identity',
+        'interaction_session',
+        'job_id',
+        'header_names',
+        'request_state',
+        'attempt_kind',
+      }, reason: '待恢复请求只存标识与非敏感上下文，没有 token / cookie 这类凭据字段');
     });
 
     test(

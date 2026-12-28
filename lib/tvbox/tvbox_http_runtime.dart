@@ -243,6 +243,7 @@ class TvBoxHttpClient {
     Duration timeout = const Duration(seconds: 12),
     int maxBytes = 8 * 1024 * 1024,
     int maxRedirects = 5,
+    bool followRedirects = true,
   }) {
     final String normalized = method.trim().toUpperCase();
     if (normalized.isEmpty) {
@@ -257,6 +258,7 @@ class TvBoxHttpClient {
       maxRedirects: maxRedirects,
       method: normalized,
       body: body,
+      followRedirects: followRedirects,
     );
   }
 
@@ -269,6 +271,7 @@ class TvBoxHttpClient {
     required int maxRedirects,
     required String method,
     String? body,
+    bool followRedirects = true,
   }) async {
     Uri current = uri;
     String currentMethod = method;
@@ -371,12 +374,27 @@ class TvBoxHttpClient {
           308,
         }.contains(response.statusCode)) {
           final String? location = response.headers.value('location');
+          final int statusCode = response.statusCode;
+          if (!followRedirects) {
+            final BytesBuilder redirectBuilder = BytesBuilder(copy: false);
+            await for (final List<int> chunk in response.timeout(timeout)) {
+              redirectBuilder.add(chunk);
+              if (redirectBuilder.length > maxBytes) {
+                throw const FormatException('站点响应超过大小限制');
+              }
+            }
+            return HttpResponseData(
+              uri: current,
+              statusCode: statusCode,
+              bytes: redirectBuilder.takeBytes(),
+              headers: response.headers,
+            );
+          }
           await response.drain<void>();
           if (location == null || location.isEmpty) {
             throw HttpException('重定向缺少 Location', uri: current);
           }
           final Uri next = current.resolve(location);
-          final int statusCode = response.statusCode;
           if ((statusCode == 303 && currentMethod != 'HEAD') ||
               ((statusCode == 301 || statusCode == 302) &&
                   currentMethod == 'POST')) {

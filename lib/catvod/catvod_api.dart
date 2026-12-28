@@ -154,6 +154,52 @@ class CatVodApi {
     });
   }
 
+  /// P13-R3：同步需要 OAuth token 的网盘会话（如 UC 电视端）。
+  ///
+  /// 与 Cookie 分槽；空串表示清除。原生侧只驻留进程内，日志不输出 token。
+  Future<void> setPanToken(String provider, String token) async {
+    await _channel.invokeMethod<void>('setPanToken', {
+      'provider': provider,
+      'token': token,
+    });
+  }
+
+  /// P13-R3：读取真实 Guard 网盘解析器注册的线路表（原始 JSON）。
+  ///
+  /// 原生返回 `{guard: bool, lines: {provider: [lineName]}}`；通道失败返回空串，
+  /// 由上层按 UNKNOWN 处理，不用任何别名猜测 provider。
+  Future<String> guardPanLineMap(String siteKey) async {
+    try {
+      return await _channel.invokeMethod<String>('guardPanLineMap', {
+            'site': siteKey,
+          }) ??
+          '';
+    } on Object {
+      return '';
+    }
+  }
+
+  /// P13-R3：读取原生 SpiderHost 当前交互的脱敏状态。
+  ///
+  /// 仅返回是否存在 dialog/openWeb、是否有二维码、是否 busy 与 session id；
+  /// 不含输入值、Cookie 或 URL。通道不可用时返回空映射，不影响播放。
+  Future<Map<String, Object?>> spiderHostStatus() async {
+    try {
+      final Object? raw = await _channel.invokeMethod<Object?>(
+        'spiderHostStatus',
+      );
+      if (raw is Map) {
+        return <String, Object?>{
+          for (final MapEntry<Object?, Object?> entry in raw.entries)
+            if (entry.key != null) '${entry.key}': entry.value,
+        };
+      }
+    } on Object {
+      // 状态观察失败不能把一个正在进行的真实解析变成假成功或假交互。
+    }
+    return const <String, Object?>{};
+  }
+
   /// P13：回环地址是否属于真实 Guard 内核自己启动的媒体代理。
   ///
   /// 只做归属核对，不放行任意 localhost；失败按 false 处理。

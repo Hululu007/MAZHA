@@ -47,6 +47,7 @@ class PanQrChallenge {
     this.webLoginUri = '',
     this.qrImageBytes,
     this.data = const <String, String>{},
+    this.scanHint = '',
   });
 
   final String providerId;
@@ -65,6 +66,9 @@ class PanQrChallenge {
 
   /// 同一次挑战的附加会话字段（request_id/ck/sign 等），不落盘。
   final Map<String, String> data;
+
+  /// 扫码方式的精确提示；为空时由登录页按 provider.label 生成默认文案。
+  final String scanHint;
 
   bool get hasNativePayload => payload.isNotEmpty || qrImageBytes != null;
 }
@@ -89,6 +93,74 @@ class PanQrUpdate {
       state == PanQrState.expired ||
       state == PanQrState.cancelled ||
       state == PanQrState.failed;
+}
+
+/// 扫码授权成功后，校验/保存/回读阶段的失败分类。
+///
+/// [stage] 只允许是固定英文标识（validate_rejected/validate_unknown/
+/// persist/readback），[detail] 只能是错误类型或固定说明，严禁写入凭据值。
+/// UI 可以根据 [userMessage] 给出准确的可恢复提示，而不是把所有异常糊成
+/// 一句“保存凭据失败”。
+@immutable
+class PanQrCredentialSaveException implements Exception {
+  const PanQrCredentialSaveException({
+    required this.providerId,
+    required this.stage,
+    required this.detail,
+    this.userMessage = '登录成功，但保存凭据失败，请重试',
+  });
+
+  final String providerId;
+  final String stage;
+  final String detail;
+  final String userMessage;
+
+  @override
+  String toString() =>
+      'PanQrCredentialSaveException(provider=$providerId stage=$stage detail=$detail)';
+}
+
+/// 凭据脱敏摘要：只返回长度和已知 Cookie 名，不返回任何 Cookie/Token 值。
+String panQrCredentialKeySummary(String credential) {
+  final String trimmed = credential.trim();
+  if (trimmed.isEmpty) {
+    return 'len=0 keys=none';
+  }
+  if (!trimmed.contains('=')) {
+    return 'len=${trimmed.length} kind=token';
+  }
+  const Set<String> known = <String>{
+    'BDUSS',
+    'BDUSS_BFESS',
+    'STOKEN',
+    'PTOKEN',
+    'SSTOKEN',
+    'BAIDUID',
+    'DEVUID',
+    'PANPSC',
+    '__PUS',
+    '__PUUS',
+    '__UID',
+    '__U',
+    '__K',
+    '__UT',
+    '__A',
+  };
+  final Set<String> keys = <String>{};
+  for (final String part in trimmed.split(';')) {
+    final int index = part.indexOf('=');
+    if (index <= 0) {
+      continue;
+    }
+    final String name = part.substring(0, index).trim().toUpperCase();
+    final String value = part.substring(index + 1).trim();
+    if (value.isNotEmpty && known.contains(name)) {
+      keys.add(name);
+    }
+  }
+  final List<String> sorted = keys.toList()..sort();
+  return 'len=${trimmed.length} kind=cookie '
+      'keys=${sorted.isEmpty ? 'other' : sorted.join(',')}';
 }
 
 /// Provider 契约：所有网盘实现这五个方法，UI 只认它。
