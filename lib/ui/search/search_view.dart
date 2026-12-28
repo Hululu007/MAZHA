@@ -22,7 +22,9 @@ import 'package:m3_catvod/ui/null_status.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
 import 'package:m3_catvod/ui/surface.dart';
+import 'package:m3_catvod/ui/search/search_filters.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart'
     as expressive_icon;
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
@@ -54,6 +56,8 @@ class SearchView extends ConsumerStatefulWidget {
 
 class _SearchViewState extends ConsumerState<SearchView> {
   static const _historyKey = 'search_history';
+  static const _scopeKey = 'search_scope';
+  static const _activeSitePrefKey = 'search_active_site';
 
   final _controller = TextEditingController();
   final FocusNode _focus = FocusNode();
@@ -62,6 +66,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
   String? _siteKey;
   String? _activeSiteKey;
   List<String> _history = const [];
+  SearchScope _scope = SearchScope.all;
 
   /// 沉浸式头部状态：聚焦、有输入文字或有关键词时切到搜索栏形态。
   bool get _searching =>
@@ -76,7 +81,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadHistory());
+    unawaited(_loadPrefs());
     _controller.addListener(_onInputChanged);
     _focus.addListener(_onFocusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -87,6 +92,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
       ref.read(searchIntentProvider.notifier).clear();
       _controller.text = intent;
       _controller.selection = TextSelection.collapsed(offset: intent.length);
+      _debounce?.cancel();
       unawaited(_search(intent));
     });
   }
@@ -103,12 +109,57 @@ class _SearchViewState extends ConsumerState<SearchView> {
     super.dispose();
   }
 
-  Future<void> _loadHistory() async {
+  Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) {
       return;
     }
-    setState(() => _history = prefs.getStringList(_historyKey) ?? const []);
+    final String? site = prefs.getString(_activeSitePrefKey);
+    setState(() {
+      _history = prefs.getStringList(_historyKey) ?? const [];
+      _scope = SearchScope.fromValue(prefs.getString(_scopeKey));
+      _activeSiteKey = (site == null || site.isEmpty) ? null : site;
+    });
+  }
+
+  Future<void> _persistFilters() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_scopeKey, _scope.value);
+    final String? site = _activeSiteKey;
+    if (site == null || site.isEmpty) {
+      await prefs.remove(_activeSitePrefKey);
+    } else {
+      await prefs.setString(_activeSitePrefKey, site);
+    }
+  }
+
+  void _setScope(SearchScope next, SearchSession session) {
+    if (next == _scope) {
+      return;
+    }
+    final String? currentSite = _activeSiteKey;
+    final bool keepSite =
+        currentSite != null &&
+        session.hits.any(
+          (hit) =>
+              hit.sourceKey == currentSite &&
+              next.matches(hit.vod.typeName),
+        );
+    setState(() {
+      _scope = next;
+      if (!keepSite) {
+        _activeSiteKey = null;
+      }
+    });
+    unawaited(_persistFilters());
+  }
+
+  void _setActiveSite(String? key) {
+    if (key == _activeSiteKey) {
+      return;
+    }
+    setState(() => _activeSiteKey = key);
+    unawaited(_persistFilters());
   }
 
   Future<void> _remember(String keyword) async {
@@ -189,6 +240,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
     _debounce?.cancel();
     _controller.text = keyword;
     _controller.selection = TextSelection.collapsed(offset: keyword.length);
+    _debounce?.cancel();
     unawaited(_search(keyword));
   }
 
@@ -202,6 +254,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
       _keyword = '';
       _activeSiteKey = null;
     });
+    unawaited(_persistFilters());
   }
 
   /// 清除按钮：保留聚焦，回到热词态。
@@ -214,6 +267,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
       _keyword = '';
       _activeSiteKey = null;
     });
+    unawaited(_persistFilters());
   }
 
   String _bodyKey(bool noSites) {
@@ -305,6 +359,39 @@ class _SearchViewState extends ConsumerState<SearchView> {
         ),
       ],
         ),
+      ),
+    );
+  }
+
+  Widget _scopeFilterBar(BuildContext context, SearchSession session) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _s(context).id('search.filterLabel'),
+            style: AppTextStyle.caption2
+                .of(context)
+                .copyWith(color: context.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 4),
+          ExpressiveChipGroup<SearchScope>(
+            key: const ValueKey('search-scope-filter'),
+            values: SearchScope.values,
+            labelOf: (scope) => _s(context).id(scope.labelKey),
+            selected: <SearchScope>{_scope},
+            onChanged: (selection) {
+              if (selection.isEmpty) {
+                return;
+              }
+              unawaited(ExpressiveHaptics.selection());
+              _setScope(selection.first, session);
+            },
+            mode: ExpressiveChipGroupMode.single,
+            role: ExpressiveChipRole.filter,
+          ),
+        ],
       ),
     );
   }
@@ -431,9 +518,59 @@ class _SearchViewState extends ConsumerState<SearchView> {
     //
     // P3-1：默认「全部」——跨站源保守去重后每个作品只出现一次，
     // 角标显示有几个来源；点进去先选来源，再进该源真实详情。
-    final ranked = session.ranked;
+    final scopedHits = _scope == SearchScope.all
+        ? session.hits
+        : session.hits
+              .where((hit) => _scope.matches(hit.vod.typeName))
+              .toList(growable: false);
+    if (scopedHits.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _scopeFilterBar(context, session),
+          Expanded(
+            child: !session.done
+                ? _SearchProgress(
+                    keyword: keyword,
+                    status: session.statusSummary,
+                    elapsedMs: session.elapsedMs,
+                  )
+                : NullStatus(
+                    label: _s(context).id('search.noFilteredTitle'),
+                    description: _s(context).id('search.noFilteredHint'),
+                    action: ExpressiveButton(
+                      variant: ExpressiveButtonVariant.text,
+                      size: ExpressiveButtonSize.small,
+                      label: _s(context).id('search.clearFilter'),
+                      onPressed: () {
+                        unawaited(ExpressiveHaptics.press());
+                        setState(() {
+                          _scope = SearchScope.all;
+                          _activeSiteKey = null;
+                        });
+                        unawaited(_persistFilters());
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      );
+    }
+    // 上面一排「全部 / 各源」分类签，下面是海报墙。
+    //
+    // P3-1：默认「全部」——跨站源保守去重后每个作品只出现一次，
+    // 角标显示有几个来源；点进去先选来源，再进该源真实详情。
+    final counts = <String, int>{};
+    for (final hit in scopedHits) {
+      counts.update(hit.sourceKey, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final ranked = <SourceSearchState>[
+      for (final source in session.ranked)
+        if (counts[source.sourceKey] != null)
+          source.copyWith(resultCount: counts[source.sourceKey]),
+    ];
     // 稳定顺序：同名作品（年份不同、按保守策略不合并）排在一起，便于用户分辨。
-    final groups = [...groupAggregateHits(session.hits)]
+    final groups = [...groupAggregateHits(scopedHits)]
       ..sort((a, b) {
         final byTitle = a.title.compareTo(b.title);
         return byTitle != 0 ? byTitle : a.year.compareTo(b.year);
@@ -449,14 +586,19 @@ class _SearchViewState extends ConsumerState<SearchView> {
         : null;
     final visibleHits = active == null
         ? const <AggregateHit>[]
-        : session.hitsOf(active);
+        : scopedHits
+              .where((hit) => hit.sourceKey == active)
+              .toList(growable: false);
     final itemCount = active == null ? groups.length : visibleHits.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _scopeFilterBar(context, session),
+        const SizedBox(height: 2),
         SizedBox(
           height: 52,
           child: ListView(
+            key: const ValueKey('search-source-filter'),
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -466,7 +608,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
                 child: _SourceChip(
                   label: _s(context).id('search.all'),
                   selected: active == null,
-                  onTap: () => setState(() => _activeSiteKey = null),
+                  onTap: () => _setActiveSite(null),
                 ),
               ),
               for (final source in ranked)
@@ -476,8 +618,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
                     label: source.sourceName,
                     badge: source.resultCount,
                     selected: source.sourceKey == active,
-                    onTap: () =>
-                        setState(() => _activeSiteKey = source.sourceKey),
+                    onTap: () => _setActiveSite(source.sourceKey),
                   ),
                 ),
             ],
@@ -660,14 +801,31 @@ class _HitPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    return GestureDetector(
-      onTap: () {
-        ExpressiveHaptics.selection();
-        onTap();
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    void handleTap() {
+      ExpressiveHaptics.selection();
+      onTap();
+    }
+
+    final countLabel = sourceCount > 1
+        ? _s(context).idf('search.sourceCount', <String, String>{
+            'count': '$sourceCount',
+          })
+        : '';
+    final semanticLabel = <String>[
+      hit.vod.vodName,
+      if (_subtitle.isNotEmpty) _subtitle,
+      if (countLabel.isNotEmpty) countLabel,
+    ].where((part) => part.isNotEmpty).join(' · ');
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      onTap: handleTap,
+      child: GestureDetector(
+        onTap: handleTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Expanded(
             child: ClipRRect(
               borderRadius: AppRadius.all(14),
@@ -711,7 +869,8 @@ class _HitPoster extends StatelessWidget {
                   .of(context)
                   .copyWith(color: colorScheme.onSurfaceVariant),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -745,11 +904,18 @@ class _SourceChip extends StatelessWidget {
     final Color background = selected
         ? colorScheme.primary
         : colorScheme.surfaceContainerHighest;
+    final String semantics = badge > 0
+        ? _s(context).idf('search.sourceSemantic', <String, String>{
+            'name': label,
+            'count': '$badge',
+          })
+        : label;
     return Semantics(
       button: true,
       selected: selected,
-      label: '$label，$badge 条结果',
+      label: semantics,
       excludeSemantics: true,
+      onTap: onTap,
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
@@ -783,19 +949,20 @@ class _SourceChip extends StatelessWidget {
               ),
             ),
           ),
-          PositionedDirectional(
-            top: -6,
-            end: -6,
-            child: ExcludeSemantics(
-              child: ExpressiveCountBadge(
-                count: badge,
-                tone: selected
-                    ? ExpressiveBadgeTone.inverse
-                    : ExpressiveBadgeTone.accent,
-                semanticsLabel: '$label，$badge 条结果',
+          if (badge > 0)
+            PositionedDirectional(
+              top: -6,
+              end: -6,
+              child: ExcludeSemantics(
+                child: ExpressiveCountBadge(
+                  count: badge,
+                  tone: selected
+                      ? ExpressiveBadgeTone.inverse
+                      : ExpressiveBadgeTone.accent,
+                  semanticsLabel: semantics,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1046,6 +1213,7 @@ class _SearchInput extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
+                key: const ValueKey('search-input'),
                 controller: controller,
                 focusNode: focusNode,
                 textInputAction: TextInputAction.search,
@@ -1074,6 +1242,7 @@ class _SearchInput extends StatelessWidget {
                         scale: hasText ? 1 : 0.6,
                         duration: dur,
                         child: expressive_icon.ExpressiveIconButton(
+                          key: const ValueKey('search-clear'),
                           icon: const GlyphIcon(AppGlyphs.close, size: 16),
                           label: _s(context).id('search.clear'),
                           visualSize: 32,

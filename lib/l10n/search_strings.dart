@@ -218,4 +218,60 @@ const Map<String, Map<String, String>> kSearchStrings = <String, Map<String, Str
     'ko': '제목 / 배우 / 감독 (입력과 동시에 검색)',
     'ru': 'Название / актёр / режиссёр (поиск по мере ввода)',
   },
+  'search.filterLabel': <String, String>{
+    'zh': '筛选', 'en': 'Filter', 'es': 'Filtrar', 'fr': 'Filtrer',
+    'ja': '絞り込み', 'ko': '필터', 'ru': 'Фильтр',
+  },
+  'search.scopeMovie': <String, String>{
+    'zh': '电影', 'en': 'Movies', 'es': 'Películas', 'fr': 'Films',
+    'ja': '映画', 'ko': '영화', 'ru': 'Фильмы',
+  },
+  'search.scopeTv': <String, String>{
+    'zh': '剧集', 'en': 'Series', 'es': 'Series', 'fr': 'Séries',
+    'ja': 'ドラマ', 'ko': '드라마', 'ru': 'Сериалы',
+  },
+  'search.scopeAnime': <String, String>{
+    'zh': '动漫', 'en': 'Anime', 'es': 'Anime', 'fr': 'Animés',
+    'ja': 'アニメ', 'ko': '애니메이션', 'ru': 'Аниме',
+  },
+  'search.scopeVariety': <String, String>{
+    'zh': '综艺', 'en': 'Variety', 'es': 'Variedades', 'fr': 'Variétés',
+    'ja': 'バラエティ', 'ko': '예능', 'ru': 'Развлечения',
+  },
+  'search.scopeOther': <String, String>{
+    'zh': '其他', 'en': 'Other', 'es': 'Otros', 'fr': 'Autres',
+    'ja': 'その他', 'ko': '기타', 'ru': 'Другое',
+  },
+  'search.noFilteredTitle': <String, String>{
+    'zh': '当前筛选下没有结果',
+    'en': 'No results for this filter',
+    'es': 'No hay resultados para este filtro',
+    'fr': 'Aucun résultat pour ce filtre',
+    'ja': 'この絞り込みには結果がありません',
+    'ko': '현재 필터에 결과가 없습니다',
+    'ru': 'По этому фильтру ничего не найдено',
+  },
+  'search.noFilteredHint': <String, String>{
+    'zh': '可以切换到“全部”类型，或清除站源筛选后再看看。',
+    'en': 'Try switching the type to All or clearing the source filter.',
+    'es': 'Prueba con el tipo Todos o quita el filtro de fuente.',
+    'fr': 'Essayez le type Tous ou retirez le filtre de source.',
+    'ja': '種類を「すべて」に切り替えるか、ソースの絞り込みを解除してみてください。',
+    'ko': "유형을 '전체'로 바꾸거나 소스 필터를 지워 보세요.",
+    'ru': 'Переключитесь на тип «Все» или сбросьте фильтр источника.',
+  },
+  'search.clearFilter': <String, String>{
+    'zh': '清除筛选', 'en': 'Clear filters', 'es': 'Quitar filtros',
+    'fr': 'Effacer les filtres', 'ja': '絞り込みを解除',
+    'ko': '필터 지우기', 'ru': 'Сбросить фильтры',
+  },
+  'search.sourceSemantic': <String, String>{
+    'zh': '{name}，{count} 条结果',
+    'en': '{name}, {count} results',
+    'es': '{name}, {count} resultados',
+    'fr': '{name}, {count} résultats',
+    'ja': '{name}、{count} 件',
+    'ko': '{name}, 결과 {count}개',
+    'ru': '{name}, результатов: {count}',
+  },
 };
