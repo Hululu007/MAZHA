@@ -41,6 +41,11 @@ import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
 
 AppStrings _s(BuildContext context) => AppStrings.of(context);
 
+/// P14-G：可用高度低于 hShort（480dp）时，搜索页进入紧凑布局。
+///
+/// 只看窗口高度和键盘占用后的剩余空间，不按机型或固定分辨率分支。
+const double _kSearchCompactHeight = 480;
+
 /// 搜索页：边打边搜（400ms 防抖）+ 空框时的「实时热词」。
 ///
 /// 热词两部分：
@@ -291,6 +296,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
     final bool searching = _searching;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     final double topInset = MediaQuery.paddingOf(context).top;
+    final MediaQueryData media = MediaQuery.of(context);
     // R4.3：整页由搜索页自绘主题 Surface（SurfaceLevel.card：深色走
     // surfaceContainer，不再让外壳的页面底色透成一块黑色底板）；顶部沉浸容器、
     // 胶囊轨与结果区都在这同一层之上，之间没有额外容器/黑色残留。
@@ -298,9 +304,27 @@ class _SearchViewState extends ConsumerState<SearchView> {
       color: SurfaceLevel.card.colorOf(cs),
       child: MazhaSystemOverlayRegion(
         surface: cs.surfaceContainerHigh,
-        child: Column(
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            // 键盘占用后的剩余高度也按矮窗处理：窄横屏 / 外屏弹出 IME 时，
+            // 不能让固定的标题与筛选行把结果区挤出屏幕。Scaffold 吞掉 IME
+            // 时 MediaQuery 仍可能是全高，因此同时看当前布局约束。
+            final double insetAvailable =
+                media.size.height - media.viewInsets.bottom;
+            final double layoutAvailable = constraints.maxHeight.isFinite
+                ? constraints.maxHeight
+                : insetAvailable;
+            final bool compact =
+                insetAvailable < _kSearchCompactHeight ||
+                layoutAvailable < _kSearchCompactHeight;
+            // AppShell 不缩页面高度，IME 以 viewInsets 叠在底部；在真实壳内
+            // 把内容区抬到键盘上方，否则空态/清除筛选等操作会落到键盘后面。
+            return Padding(
+              padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+              child: Column(
       children: [
         Container(
+          key: const ValueKey<String>('search-header'),
           width: double.infinity,
           decoration: BoxDecoration(
             color: cs.surfaceContainerHigh,
@@ -308,11 +332,16 @@ class _SearchViewState extends ConsumerState<SearchView> {
               bottom: Radius.circular(44),
             ),
           ),
-          padding: EdgeInsets.fromLTRB(12, topInset + 10, 12, 16),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            topInset + (compact ? 6 : 10),
+            12,
+            compact ? 8 : 16,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!searching)
+              if (!searching && !compact)
                 Padding(
                   padding: const EdgeInsets.only(left: 10, bottom: 10),
                   child: Text(
@@ -338,6 +367,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
                       focusNode: _focus,
                       onSubmit: _submit,
                       onClear: _clearInput,
+                      compact: compact,
                     ),
                   ),
                 ],
@@ -345,7 +375,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: compact ? 4 : 8),
         Expanded(
           child: AnimatedSwitcher(
             duration: reduce ? Duration.zero : ExpressiveTokens.durationFast,
@@ -353,29 +383,43 @@ class _SearchViewState extends ConsumerState<SearchView> {
             switchOutCurve: Curves.easeInCubic,
             child: KeyedSubtree(
               key: ValueKey<String>(_bodyKey(sites.isEmpty)),
-              child: _buildBody(context, sites.isEmpty, current),
+              child: _buildBody(
+                context,
+                sites.isEmpty,
+                current,
+                compact: compact,
+              ),
             ),
           ),
         ),
       ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _scopeFilterBar(BuildContext context, SearchSession session) {
+  Widget _scopeFilterBar(
+    BuildContext context,
+    SearchSession session, {
+    bool compact = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _s(context).id('search.filterLabel'),
-            style: AppTextStyle.caption2
-                .of(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 4),
+          if (!compact) ...<Widget>[
+            Text(
+              _s(context).id('search.filterLabel'),
+              style: AppTextStyle.caption2
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 4),
+          ],
           ExpressiveChipGroup<SearchScope>(
             key: const ValueKey('search-scope-filter'),
             values: SearchScope.values,
@@ -396,7 +440,12 @@ class _SearchViewState extends ConsumerState<SearchView> {
     );
   }
 
-  Widget _buildBody(BuildContext context, bool noSites, String? currentKey) {
+  Widget _buildBody(
+    BuildContext context,
+    bool noSites,
+    String? currentKey, {
+    bool compact = false,
+  }) {
     if (noSites) {
       return NullStatus(
         label: _s(context).id('search.noSourceTitle'),
@@ -524,35 +573,46 @@ class _SearchViewState extends ConsumerState<SearchView> {
               .where((hit) => _scope.matches(hit.vod.typeName))
               .toList(growable: false);
     if (scopedHits.isEmpty) {
+      final Widget body = !session.done
+          ? _SearchProgress(
+              keyword: keyword,
+              status: session.statusSummary,
+              elapsedMs: session.elapsedMs,
+            )
+          : NullStatus(
+              label: _s(context).id('search.noFilteredTitle'),
+              description: _s(context).id('search.noFilteredHint'),
+              action: ExpressiveButton(
+                variant: ExpressiveButtonVariant.text,
+                size: ExpressiveButtonSize.small,
+                label: _s(context).id('search.clearFilter'),
+                onPressed: () {
+                  unawaited(ExpressiveHaptics.press());
+                  setState(() {
+                    _scope = SearchScope.all;
+                    _activeSiteKey = null;
+                  });
+                  unawaited(_persistFilters());
+                },
+              ),
+            );
+      if (compact) {
+        return CustomScrollView(
+          key: const ValueKey<String>('search-filtered-scroll'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: <Widget>[
+            SliverToBoxAdapter(
+              child: _scopeFilterBar(context, session, compact: true),
+            ),
+            SliverFillRemaining(hasScrollBody: false, child: body),
+          ],
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _scopeFilterBar(context, session),
-          Expanded(
-            child: !session.done
-                ? _SearchProgress(
-                    keyword: keyword,
-                    status: session.statusSummary,
-                    elapsedMs: session.elapsedMs,
-                  )
-                : NullStatus(
-                    label: _s(context).id('search.noFilteredTitle'),
-                    description: _s(context).id('search.noFilteredHint'),
-                    action: ExpressiveButton(
-                      variant: ExpressiveButtonVariant.text,
-                      size: ExpressiveButtonSize.small,
-                      label: _s(context).id('search.clearFilter'),
-                      onPressed: () {
-                        unawaited(ExpressiveHaptics.press());
-                        setState(() {
-                          _scope = SearchScope.all;
-                          _activeSiteKey = null;
-                        });
-                        unawaited(_persistFilters());
-                      },
-                    ),
-                  ),
-          ),
+          Expanded(child: body),
         ],
       );
     }
@@ -590,42 +650,71 @@ class _SearchViewState extends ConsumerState<SearchView> {
               .where((hit) => hit.sourceKey == active)
               .toList(growable: false);
     final itemCount = active == null ? groups.length : visibleHits.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _scopeFilterBar(context, session),
-        const SizedBox(height: 2),
-        SizedBox(
-          height: 52,
-          child: ListView(
-            key: const ValueKey('search-source-filter'),
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: _SourceChip(
-                  label: _s(context).id('search.all'),
-                  selected: active == null,
-                  onTap: () => _setActiveSite(null),
-                ),
-              ),
-              for (final source in ranked)
-                Padding(
-                  padding: const EdgeInsets.only(right: 14),
-                  child: _SourceChip(
-                    label: source.sourceName,
-                    badge: source.resultCount,
-                    selected: source.sourceKey == active,
-                    onTap: () => _setActiveSite(source.sourceKey),
-                  ),
-                ),
-            ],
+    Widget buildItem(BuildContext context, int index) {
+      if (active != null) {
+        final hit = visibleHits[index];
+        final group = groupOf[hit.identity];
+        return _HitPoster(
+          hit: hit,
+          sourceCount: group?.sourceCount ?? 1,
+          onTap: () => _openUnified(
+            title: hit.vod.vodName.isEmpty
+                ? group?.title ?? ''
+                : hit.vod.vodName,
+            year: hit.vod.vodYear,
+            hits: group?.hits ?? <AggregateHit>[hit],
           ),
+        );
+      }
+      final group = groups[index];
+      return _HitPoster(
+        hit: group.primary,
+        sourceCount: group.sourceCount,
+        subtitleOverride: _groupSubtitle(group),
+        onTap: () => _openUnified(
+          title: group.title,
+          year: group.year,
+          hits: group.hits,
         ),
-        if (!session.done || _hasProblems(session))
+      );
+    }
+
+    final Widget scopeFilter = _scopeFilterBar(
+      context,
+      session,
+      compact: compact,
+    );
+    final Widget sourceFilter = SizedBox(
+      height: 52,
+      child: ListView(
+        key: const ValueKey('search-source-filter'),
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
           Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: _SourceChip(
+              label: _s(context).id('search.all'),
+              selected: active == null,
+              onTap: () => _setActiveSite(null),
+            ),
+          ),
+          for (final source in ranked)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: _SourceChip(
+                label: source.sourceName,
+                badge: source.resultCount,
+                selected: source.sourceKey == active,
+                onTap: () => _setActiveSite(source.sourceKey),
+              ),
+            ),
+        ],
+      ),
+    );
+    final Widget? status = (!session.done || _hasProblems(session))
+        ? Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Text(
               session.done
@@ -637,7 +726,50 @@ class _SearchViewState extends ConsumerState<SearchView> {
                   .of(context)
                   .copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
+          )
+        : null;
+    // 列数由可用宽度决定：折叠态约 3 列，展开态自动多列。
+    // 固定 crossAxisCount: 3 在展开态会把海报拉得过大，一屏只
+    // 剩一行，读起来像「不能多行预览」。
+    const SliverGridDelegateWithMaxCrossAxisExtent gridDelegate =
+        SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 132,
+      mainAxisSpacing: 14,
+      crossAxisSpacing: 10,
+      childAspectRatio: 0.56,
+    );
+
+    if (compact) {
+      // 矮窗 / 键盘占用时把筛选与海报墙放进同一个可滚动区域：
+      // 非弹性行不再把结果区挤到 overflow，筛选也能随滚动让出高度。
+      return CustomScrollView(
+        key: const ValueKey<String>('search-results-scroll'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: <Widget>[
+          SliverToBoxAdapter(child: scopeFilter),
+          const SliverToBoxAdapter(child: SizedBox(height: 2)),
+          SliverToBoxAdapter(child: sourceFilter),
+          if (status != null) SliverToBoxAdapter(child: status),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, shellTailGap(context)),
+            sliver: SliverGrid(
+              gridDelegate: gridDelegate,
+              delegate: SliverChildBuilderDelegate(
+                buildItem,
+                childCount: itemCount,
+              ),
+            ),
           ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        scopeFilter,
+        const SizedBox(height: 2),
+        sourceFilter,
+        if (status != null) status,
         const SizedBox(height: 6),
         Expanded(
           child: GridView.builder(
@@ -648,44 +780,9 @@ class _SearchViewState extends ConsumerState<SearchView> {
               16,
               shellTailGap(context),
             ),
-            // 列数由可用宽度决定：折叠态约 3 列，展开态自动多列。
-            // 固定 crossAxisCount: 3 在展开态会把海报拉得过大，一屏只
-            // 剩一行，读起来像「不能多行预览」。
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 132,
-              mainAxisSpacing: 14,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.56,
-            ),
+            gridDelegate: gridDelegate,
             itemCount: itemCount,
-            itemBuilder: (context, index) {
-              if (active != null) {
-                final hit = visibleHits[index];
-                final group = groupOf[hit.identity];
-                return _HitPoster(
-                  hit: hit,
-                  sourceCount: group?.sourceCount ?? 1,
-                  onTap: () => _openUnified(
-                    title: hit.vod.vodName.isEmpty
-                        ? group?.title ?? ''
-                        : hit.vod.vodName,
-                    year: hit.vod.vodYear,
-                    hits: group?.hits ?? <AggregateHit>[hit],
-                  ),
-                );
-              }
-              final group = groups[index];
-              return _HitPoster(
-                hit: group.primary,
-                sourceCount: group.sourceCount,
-                subtitleOverride: _groupSubtitle(group),
-                onTap: () => _openUnified(
-                  title: group.title,
-                  year: group.year,
-                  hits: group.hits,
-                ),
-              );
-            },
+            itemBuilder: buildItem,
           ),
         ),
       ],
@@ -1184,12 +1281,14 @@ class _SearchInput extends StatelessWidget {
     required this.focusNode,
     required this.onSubmit,
     required this.onClear,
+    this.compact = false,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onSubmit;
   final VoidCallback onClear;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1201,7 +1300,8 @@ class _SearchInput extends StatelessWidget {
       borderRadius: AppRadius.full,
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        height: 56,
+        key: const ValueKey<String>('search-input-shell'),
+        height: compact ? 48 : 56,
         child: Row(
           children: [
             const SizedBox(width: 16),

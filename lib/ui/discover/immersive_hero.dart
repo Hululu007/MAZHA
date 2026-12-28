@@ -205,7 +205,19 @@ class _ImmersiveHeroState extends State<ImmersiveHero> {
     final TmdbHeroItem item = _current;
     final TmdbInfo? info = item.info;
 
-    final double height = MediaQuery.sizeOf(context).height * 0.62;
+    final double viewportHeight = MediaQuery.sizeOf(context).height;
+    // P14-G：hShort（<480dp）按窗口高度收缩 Hero 并同步收紧内容，
+    // 否则 368.8dp 高的外屏横屏会被 420dp 下限的 Hero 占满首屏。
+    final bool shortHeight = viewportHeight < 480;
+    final double height = shortHeight
+        ? (viewportHeight * 0.62).clamp(200.0, 280.0)
+        : (viewportHeight * 0.62).clamp(420.0, 720.0);
+    final double contentBottom = shortHeight ? 12 : 18;
+    final double contentGap = shortHeight ? 6 : 10;
+    final double actionsGap = shortHeight ? 8 : 14;
+    final double logoMaxHeight = shortHeight ? 44 : 84;
+    final double logoMaxWidth = shortHeight ? 220 : 300;
+    final int overviewLines = shortHeight ? 2 : 3;
     final Color pageColor = widget.bottomColor ?? context.colorScheme.surface;
 
     return GestureDetector(
@@ -221,7 +233,7 @@ class _ImmersiveHeroState extends State<ImmersiveHero> {
         _go(_index + (v < 0 ? 1 : -1));
       },
       child: SizedBox(
-        height: height.clamp(420, 720),
+        height: height,
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
@@ -307,16 +319,16 @@ class _ImmersiveHeroState extends State<ImmersiveHero> {
             Positioned(
               left: 20,
               right: 20,
-              bottom: 18,
+              bottom: contentBottom,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   if (info?.logoUrl.isNotEmpty ?? false)
                     ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxHeight: 84,
-                        maxWidth: 300,
+                      constraints: BoxConstraints(
+                        maxHeight: logoMaxHeight,
+                        maxWidth: logoMaxWidth,
                       ),
                       child: Image.network(
                         info!.logoUrl,
@@ -328,15 +340,15 @@ class _ImmersiveHeroState extends State<ImmersiveHero> {
                     )
                   else
                     _HeroTitle(text: item.card.title),
-                  const SizedBox(height: 10),
+                  SizedBox(height: contentGap),
                   _MetaRow(item: item, info: info),
                   if ((info?.overview ?? item.card.overview)
                       .trim()
                       .isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 10),
+                    SizedBox(height: contentGap),
                     Text(
                       (info?.overview ?? item.card.overview).trim(),
-                      maxLines: 3,
+                      maxLines: overviewLines,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.caption1
                           .of(context)
@@ -346,7 +358,7 @@ class _ImmersiveHeroState extends State<ImmersiveHero> {
                           ),
                     ),
                   ],
-                  const SizedBox(height: 14),
+                  SizedBox(height: actionsGap),
                   Row(
                     children: <Widget>[
                       for (int i = 0; i < widget.items.length; i++)

@@ -58,6 +58,31 @@ RenderBox? _valueAnchorBox(BuildContext anchorContext) {
   return found;
 }
 
+/// 重新读取锚点当前在 overlay 坐标系里的位置。
+///
+/// 菜单路由在窗口旋转 / 分屏尺寸变化时不会被重建；若继续使用打开瞬间的
+/// 固定矩形，菜单会停留在旧位置。锚点在变化后不可用时回退初始矩形。
+Rect _currentAnchorRect({
+  required RenderBox anchorBox,
+  required RenderBox overlayBox,
+  required Rect fallback,
+}) {
+  if (!anchorBox.attached || !overlayBox.attached || !anchorBox.hasSize) {
+    return fallback;
+  }
+  final Offset topLeft = overlayBox.globalToLocal(
+    anchorBox.localToGlobal(Offset.zero),
+  );
+  final Offset bottomRight = overlayBox.globalToLocal(
+    anchorBox.localToGlobal(anchorBox.size.bottomRight(Offset.zero)),
+  );
+  final Rect current = Rect.fromPoints(topLeft, bottomRight);
+  if (!current.isFinite || current.isEmpty) {
+    return fallback;
+  }
+  return current;
+}
+
 /// 吸附式单选菜单（R1.3 移植 FlClash / prism_ui 的 platter → card morph）。
 ///
 /// 交互（对照 `plugins/prism_ui/lib/popup.dart` 的 `AnchoredPopupRoute` +
@@ -99,6 +124,8 @@ Future<T?> showChoiceMenu<T>({
   final ColorScheme cs = Theme.of(context).colorScheme;
   final _ChoiceMenuRoute<T> route = _ChoiceMenuRoute<T>(
     anchorRect: anchorRect,
+    anchorBox: anchorBox,
+    overlayBox: overlayBox,
     options: options,
     selected: selected,
     title: title,
@@ -165,6 +192,8 @@ double _closeProgress(double raw) {
 class _ChoiceMenuRoute<T> extends PopupRoute<T> {
   _ChoiceMenuRoute({
     required this.anchorRect,
+    required this.anchorBox,
+    required this.overlayBox,
     required this.options,
     required this.selected,
     required this.title,
@@ -175,6 +204,8 @@ class _ChoiceMenuRoute<T> extends PopupRoute<T> {
        _barrierText = barrierLabel;
 
   final Rect anchorRect;
+  final RenderBox anchorBox;
+  final RenderBox overlayBox;
   final List<ChoiceMenuOption<T>> options;
   final T? selected;
   final String? title;
@@ -212,6 +243,8 @@ class _ChoiceMenuRoute<T> extends PopupRoute<T> {
   ) {
     return _ChoiceMenuOverlay<T>(
       anchorRect: anchorRect,
+      anchorBox: anchorBox,
+      overlayBox: overlayBox,
       options: options,
       selected: selected,
       title: title,
@@ -407,6 +440,8 @@ class _PlatterClipper extends CustomClipper<Path> {
 class _ChoiceMenuOverlay<T> extends StatelessWidget {
   const _ChoiceMenuOverlay({
     required this.anchorRect,
+    required this.anchorBox,
+    required this.overlayBox,
     required this.options,
     required this.selected,
     required this.title,
@@ -415,6 +450,8 @@ class _ChoiceMenuOverlay<T> extends StatelessWidget {
   });
 
   final Rect anchorRect;
+  final RenderBox anchorBox;
+  final RenderBox overlayBox;
   final List<ChoiceMenuOption<T>> options;
   final T? selected;
   final String? title;
@@ -429,9 +466,14 @@ class _ChoiceMenuOverlay<T> extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final Size screen = constraints.biggest;
+        final Rect currentAnchor = _currentAnchorRect(
+          anchorBox: anchorBox,
+          overlayBox: overlayBox,
+          fallback: anchorRect,
+        );
         final _ChoiceMenuLayout layout = _ChoiceMenuLayout.compute(
           screen: screen,
-          anchor: anchorRect,
+          anchor: currentAnchor,
           itemCount: options.length,
           hasTitle: title != null,
         );
@@ -449,7 +491,7 @@ class _ChoiceMenuOverlay<T> extends StatelessWidget {
               p: p,
               raw: raw,
               closing: closing,
-              anchor: anchorRect,
+              anchor: currentAnchor,
               card: card,
             );
             final bool interactive =
@@ -504,6 +546,7 @@ class _ChoiceMenuOverlay<T> extends StatelessWidget {
                               behavior: HitTestBehavior.opaque,
                               onTap: () {},
                               child: _ChoiceMenuCardBody<T>(
+                                key: const ValueKey<String>('choice-menu-card'),
                                 cardColor: cardColor,
                                 options: options,
                                 selected: selected,
@@ -527,6 +570,7 @@ class _ChoiceMenuOverlay<T> extends StatelessWidget {
 
 class _ChoiceMenuCardBody<T> extends StatelessWidget {
   const _ChoiceMenuCardBody({
+    super.key,
     required this.cardColor,
     required this.options,
     required this.selected,
