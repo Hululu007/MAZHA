@@ -139,6 +139,48 @@ final tmdbSearchFeedProvider = FutureProvider.autoDispose
           .searchFeed(query: args.query, kind: args.kind);
     });
 
+/// 发现候选的分页请求键（`kind` ∈ {movie, tv}，`page` 从 1 开始）。
+class TmdbCandidatePageRequest {
+  const TmdbCandidatePageRequest({required this.kind, required this.page});
+
+  final String kind;
+  final int page;
+
+  @override
+  bool operator ==(Object other) {
+    return other is TmdbCandidatePageRequest &&
+        other.kind == kind &&
+        other.page == page;
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, page);
+}
+
+/// 发现候选分页（P14-F）：真实 `/discover` 分页 + 失败分类。
+///
+/// 官方线路第一页为空/失败时问映匣 Worker；Worker 没有分页元数据，
+/// 因此 `totalPages` 为 0 时界面不会误报「已经到底」。
+final tmdbCandidatePageProvider = FutureProvider.autoDispose
+    .family<TmdbFeed<TmdbCard>, TmdbCandidatePageRequest>((
+      Ref ref,
+      TmdbCandidatePageRequest request,
+    ) async {
+      await ensureTmdbImageBase(ref);
+      final TmdbFeed<TmdbCard> feed = await ref
+          .watch(tmdbClientProvider)
+          .discover(
+            kind: request.kind,
+            query: const <String, Object?>{},
+            page: request.page,
+          );
+      if (feed.items.isNotEmpty || request.page != 1) return feed;
+      final TmdbFeed<TmdbCard> viaWorker = await ref
+          .watch(tmdbWorkerGatewayProvider)
+          .trending(kind: request.kind);
+      return viaWorker.items.isEmpty ? feed : viaWorker;
+    });
+
 /// 只要列表的旧接口。
 final tmdbTrendingProvider = FutureProvider.family<List<TmdbCard>, String>((
   ref,

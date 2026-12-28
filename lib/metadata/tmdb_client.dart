@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import 'package:m3_catvod/metadata/tmdb_card.dart';
 import 'package:m3_catvod/metadata/tmdb_diag.dart';
@@ -22,6 +22,29 @@ import 'tmdb_retry.dart';
 import 'tmdb_settings.dart';
 import 'tmdb_module.dart';
 import 'tmdb_models.dart';
+
+/// 搜索结果缓存键：语言、地区与图片语言不同的请求必须彼此隔离。
+///
+/// 旧键只拼了关键词和 [language]，切换地区或图片语言后会命中旧候选。
+@visibleForTesting
+String tmdbSearchCacheKey({
+  required Iterable<String> keywords,
+  required String language,
+  required String region,
+  required String imageLanguage,
+}) {
+  final String group = String.fromCharCode(30);
+  final String unit = String.fromCharCode(31);
+  final String table = String.fromCharCode(29);
+  return '${keywords.join(group)}$table$language$unit$region$unit$imageLanguage';
+}
+
+int _tmdbIntFrom(Object? raw, String key, int fallback) {
+  if (raw is Map && raw[key] is num) {
+    return (raw[key] as num).toInt();
+  }
+  return fallback;
+}
 
 class TmdbClient {
   TmdbClient({
@@ -461,7 +484,12 @@ class TmdbClient {
       return null;
     }
     // 同一部作品会在详情页 + 推荐位 + 历史卡片里反复 resolve；10 分钟内同 key 只打一次网络。
-    final String cacheKey = '${keywords.join('\u0001')}\u0002$language';
+    final String cacheKey = tmdbSearchCacheKey(
+      keywords: keywords,
+      language: language,
+      region: region,
+      imageLanguage: imageLanguage,
+    );
     return _searchCache.memoize(
       cacheKey,
       () => _searchUncached(query, keywords),
@@ -511,6 +539,7 @@ class TmdbClient {
                 ..._auth,
                 'query': keyword,
                 'language': language,
+                'region': region,
                 'include_adult': 'false',
                 'page': 1,
               },
@@ -893,6 +922,7 @@ class TmdbClient {
       // 而首页 trending 却正常——同一份配置两种结果。
       ..._auth,
       'language': language,
+      'region': region,
       'sort_by': sortBy,
       'page': page,
       ...query,
@@ -926,6 +956,9 @@ class TmdbClient {
               failure: TmdbFailureKind.ok,
               message: '自定义凭据已失效，本次使用内置凭据',
               usedFallback: true,
+              page: retry.page,
+              totalPages: retry.totalPages,
+              totalResults: retry.totalResults,
             );
           }
         }
@@ -958,6 +991,9 @@ class TmdbClient {
         items: items,
         failure: items.isEmpty ? TmdbFailureKind.match : TmdbFailureKind.ok,
         message: items.isEmpty ? '没有更多内容了' : '',
+        page: _tmdbIntFrom(raw, 'page', page),
+        totalPages: _tmdbIntFrom(raw, 'total_pages', 0),
+        totalResults: _tmdbIntFrom(raw, 'total_results', 0),
       );
     } on DioException catch (error) {
       final bool timedOut =
@@ -1028,6 +1064,9 @@ class TmdbClient {
       failure: TmdbFailureKind.ok,
       message: '自定义凭据已失效，本次使用内置凭据',
       usedFallback: true,
+      page: retry.page,
+      totalPages: retry.totalPages,
+      totalResults: retry.totalResults,
     );
   }
 
@@ -1062,6 +1101,7 @@ class TmdbClient {
       ..._auth,
       'query': keyword,
       'language': language,
+      'region': region,
       'include_adult': 'false',
       'page': page,
     };
@@ -1111,6 +1151,9 @@ class TmdbClient {
         items: items,
         failure: items.isEmpty ? TmdbFailureKind.match : TmdbFailureKind.ok,
         message: items.isEmpty ? '没有找到匹配的影视资料' : '',
+        page: _tmdbIntFrom(raw, 'page', page),
+        totalPages: _tmdbIntFrom(raw, 'total_pages', 0),
+        totalResults: _tmdbIntFrom(raw, 'total_results', 0),
       );
     } on DioException catch (error) {
       final TmdbFailureKind failureKind = error.response != null
@@ -1157,6 +1200,9 @@ class TmdbClient {
       failure: TmdbFailureKind.ok,
       message: '自定义凭据已失效，本次使用内置凭据',
       usedFallback: true,
+      page: retry.page,
+      totalPages: retry.totalPages,
+      totalResults: retry.totalResults,
     );
   }
 
@@ -1409,6 +1455,9 @@ class TmdbClient {
         items: items,
         failure: items.isEmpty ? TmdbFailureKind.match : TmdbFailureKind.ok,
         message: items.isEmpty ? '没有返回可用条目' : '',
+        page: _tmdbIntFrom(raw, 'page', 1),
+        totalPages: _tmdbIntFrom(raw, 'total_pages', 0),
+        totalResults: _tmdbIntFrom(raw, 'total_results', 0),
       );
     } on DioException catch (error) {
       final bool timedOut =
@@ -1470,6 +1519,9 @@ class TmdbClient {
               failure: TmdbFailureKind.ok,
               message: '自定义凭据已失效，本次使用内置凭据',
               usedFallback: true,
+              page: retry.page,
+              totalPages: retry.totalPages,
+              totalResults: retry.totalResults,
             );
           }
         }
@@ -1485,9 +1537,8 @@ class TmdbClient {
           ),
         );
       }
-      final Object? results = response.data is Map
-          ? (response.data as Map)['results']
-          : null;
+      final Object? raw = response.data;
+      final Object? results = raw is Map ? raw['results'] : null;
       if (results is! List) {
         return const TmdbFeed<TmdbCard>(
           items: <TmdbCard>[],
@@ -1504,6 +1555,9 @@ class TmdbClient {
         items: cards,
         failure: cards.isEmpty ? TmdbFailureKind.match : TmdbFailureKind.ok,
         message: cards.isEmpty ? 'TMDB 返回 0 条' : '',
+        page: _tmdbIntFrom(raw, 'page', 1),
+        totalPages: _tmdbIntFrom(raw, 'total_pages', 0),
+        totalResults: _tmdbIntFrom(raw, 'total_results', 0),
       );
     } on Object catch (error) {
       watch.stop();
@@ -1554,6 +1608,10 @@ class TmdbClient {
       ),
       year: date.length >= 4 ? date.substring(0, 4) : '',
       voteAverage: vote is num ? vote.toDouble() : 0,
+      voteCount: (json['vote_count'] as num?)?.toInt() ?? 0,
+      popularity: (json['popularity'] as num?)?.toDouble() ?? 0,
+      releaseDate: date,
+      originalLanguage: ((json['original_language'] as String?) ?? '').trim(),
       subtitle: ((json['known_for_department'] as String?) ?? '').trim(),
       profileUrl: tmdbImage(
         (json['profile_path'] as String?) ?? '',

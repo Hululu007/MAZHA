@@ -23,6 +23,7 @@ import 'package:m3_catvod/ui/detail/unified_detail_view.dart';
 import 'package:m3_catvod/metadata/tmdb_image_service.dart';
 import 'package:m3_catvod/ui/discover/collection_providers.dart';
 import 'package:m3_catvod/ui/discover/tmdb_fallback_note.dart';
+import 'package:m3_catvod/ui/discover/discover_candidates.dart';
 import 'package:m3_catvod/ui/discover/discover_explorer.dart';
 import 'package:m3_catvod/ui/discover/discover_modules.dart';
 import 'package:m3_catvod/ui/discover/continue_watching_rail.dart';
@@ -376,7 +377,7 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
         child: DiscoverNotice(strings.id('discover.metadataOnly')),
       ),
       SliverToBoxAdapter(
-        child: _DiscoverCandidateSection(
+        child: DiscoverCandidateSection(
           scope: _scope,
           onOpen: (TmdbCard card) {
             unawaited(_openWork(context, ref, card));
@@ -1260,112 +1261,6 @@ class _RailSkeleton extends StatelessWidget {
   }
 }
 
-class _DiscoverCandidateSection extends ConsumerWidget {
-  const _DiscoverCandidateSection({required this.scope, required this.onOpen});
-
-  final DiscoverScope scope;
-  final ValueChanged<TmdbCard> onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppStrings strings = AppStrings.of(context);
-    final List<String> kinds = scope == DiscoverScope.all
-        ? const <String>['movie', 'tv']
-        : <String>[scope.tmdbKind];
-    final Map<String, AsyncValue<TmdbFeed<TmdbCard>>> states =
-        <String, AsyncValue<TmdbFeed<TmdbCard>>>{
-          for (final String kind in kinds)
-            kind: ref.watch(tmdbFeedProvider(kind)),
-        };
-    final bool loading = states.values.any(
-      (AsyncValue<TmdbFeed<TmdbCard>> state) =>
-          state.isLoading && state.value == null,
-    );
-    final List<TmdbFeed<TmdbCard>> feeds = states.values
-        .map((AsyncValue<TmdbFeed<TmdbCard>> state) => state.value)
-        .whereType<TmdbFeed<TmdbCard>>()
-        .toList();
-    final List<TmdbCard> cards = scope == DiscoverScope.all && feeds.length == 2
-        ? _interleaveCandidates(feeds[0].items, feeds[1].items)
-        : (feeds.isEmpty
-              ? const <TmdbCard>[]
-              : List<TmdbCard>.of(feeds.first.items));
-
-    Widget content;
-    if (loading) {
-      content = const DiscoverCandidateSkeletonGrid(count: 8);
-    } else if (cards.isEmpty) {
-      final List<TmdbFeed<TmdbCard>> badFeeds = feeds
-          .where(
-            (TmdbFeed<TmdbCard> feed) => feed.failure != TmdbFailureKind.ok,
-          )
-          .toList();
-      final bool asyncError = states.values.any(
-        (AsyncValue<TmdbFeed<TmdbCard>> state) => state.hasError,
-      );
-      final String reason = badFeeds.isNotEmpty
-          ? _feedReasonOf(badFeeds.first, strings)
-          : asyncError
-          ? strings.idf('discover.tmdbRequestFail', <String, String>{
-              'suffix': '',
-            })
-          : strings.id('discover.tmdbNoData');
-      content = _SearchFeedback(
-        title: strings.id('discover.candidatesTitle'),
-        message: reason,
-        retry: () {
-          for (final String kind in kinds) {
-            ref.invalidate(tmdbFeedProvider(kind));
-          }
-        },
-      );
-    } else {
-      final bool partial = feeds.any(
-        (TmdbFeed<TmdbCard> feed) =>
-            feed.failure != TmdbFailureKind.ok &&
-            feed.failure != TmdbFailureKind.match,
-      );
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (partial)
-            DiscoverNotice(
-              strings.id('discover.partialUnavailable'),
-              error: true,
-            ),
-          DiscoverCandidateGrid(cards: cards, onOpen: onOpen),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                strings.id('discover.candidatesTitle'),
-                style: AppTextStyle.title2.of(context, emphasized: true),
-              ),
-              const SizedBox(height: ExpressiveTokens.space1),
-              Text(
-                strings.id('discover.candidatesSubtitle'),
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-        ),
-        content,
-      ],
-    );
-  }
-}
-
 class _SearchFeedback extends StatelessWidget {
   const _SearchFeedback({
     required this.title,
@@ -1402,24 +1297,6 @@ class _SearchFeedback extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 合并电影与剧集候选：交替取出，避免某一类连续刷屏；同一作品只保留一次。
-List<TmdbCard> _interleaveCandidates(List<TmdbCard> movies, List<TmdbCard> tv) {
-  final List<TmdbCard> result = <TmdbCard>[];
-  final Set<String> seen = <String>{};
-  final int longest = movies.length > tv.length ? movies.length : tv.length;
-  for (int i = 0; i < longest && result.length < 12; i++) {
-    if (i < movies.length) {
-      final TmdbCard card = movies[i];
-      if (seen.add('${card.kind}:${card.id}')) result.add(card);
-    }
-    if (i < tv.length && result.length < 12) {
-      final TmdbCard card = tv[i];
-      if (seen.add('${card.kind}:${card.id}')) result.add(card);
-    }
-  }
-  return result;
 }
 
 /// 点作品：先做一次站源聚合搜索，再进入既有统一详情页。

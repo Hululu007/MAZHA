@@ -42,6 +42,20 @@ import 'package:m3_catvod/ui/widgets/choice_menu.dart';
 import 'package:m3_catvod/ui/widgets/liquid_card_flow.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// P14-F：TMDB 地区覆盖项。地区与语言解耦，默认跟随当前语言的默认地区。
+const List<String> _kRegionCodes = <String>[
+  'CN',
+  'HK',
+  'TW',
+  'US',
+  'GB',
+  'JP',
+  'KR',
+  'FR',
+  'ES',
+  'RU',
+];
+
 /// R1.3「我的」页：紧凑化 + 信息重心明确的状态卡。
 ///
 /// 版式（自上而下）：
@@ -106,6 +120,43 @@ class _MineViewState extends ConsumerState<MineView> {
     }
   }
 
+  String _regionLabel(AppStrings s, String code) {
+    final String key = 'region.${code.toLowerCase()}';
+    final String label = s.id(key);
+    return label == key ? code : label;
+  }
+
+  Future<void> _pickRegion(
+    BuildContext context,
+    BuildContext anchorContext,
+  ) async {
+    unawaited(ExpressiveHaptics.press());
+    final AppearanceNotifier notifier = ref.read(appearanceProvider.notifier);
+    final AppearanceSettings appearance = ref.read(appearanceProvider);
+    final AppStrings s = AppStrings.of(context);
+    final String? picked = await showChoiceMenu<String>(
+      context: context,
+      anchorContext: anchorContext,
+      selected: appearance.regionCode ?? '',
+      title: s.id('mine.region'),
+      options: <ChoiceMenuOption<String>>[
+        ChoiceMenuOption<String>(
+          value: '',
+          label:
+              '${s.id('mine.regionFollow')} (${appearance.language.defaultRegion})',
+        ),
+        for (final String code in _kRegionCodes)
+          ChoiceMenuOption<String>(
+            value: code,
+            label: _regionLabel(s, code),
+          ),
+      ],
+    );
+    if (picked != null) {
+      notifier.setRegionCode(picked.isEmpty ? null : picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppStrings s = AppStrings.of(context);
@@ -126,6 +177,12 @@ class _MineViewState extends ConsumerState<MineView> {
         : (timing?.millis != null ? '${timing!.millis} ms' : '\u2014');
     final String? customTitle = ref.watch(appearanceProvider).mainScreenTitle;
     final String languageCode = ref.watch(appearanceProvider).localeCode;
+    final String? regionCode = ref.watch(
+      appearanceProvider.select((AppearanceSettings settings) => settings.regionCode),
+    );
+    final String regionTrailing = regionCode == null
+        ? s.id('mine.regionFollow')
+        : _regionLabel(s, regionCode);
 
     final ConnectivityState connectivity = ref.watch(mineConnectivityProvider);
     final ConnectivitySummary summary = summarizeConnectivity(
@@ -326,6 +383,14 @@ class _MineViewState extends ConsumerState<MineView> {
                           Localizations.maybeLocaleOf(context),
                         ).label,
                         onTap: () => _pickLanguage(context, anchorContext),
+                      ),
+                    ),
+                    Builder(
+                      builder: (BuildContext anchorContext) => _SettingsRow(
+                        glyph: AppGlyphs.locate,
+                        title: s.id('mine.region'),
+                        trailing: regionTrailing,
+                        onTap: () => _pickRegion(context, anchorContext),
                       ),
                     ),
                     _SettingsRow(

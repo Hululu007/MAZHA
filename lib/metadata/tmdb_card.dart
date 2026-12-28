@@ -15,6 +15,10 @@ class TmdbCard {
     this.backdropUrl = '',
     this.year = '',
     this.voteAverage = 0,
+    this.voteCount = 0,
+    this.popularity = 0,
+    this.releaseDate = '',
+    this.originalLanguage = '',
     this.subtitle = '',
     this.profileUrl = '',
   });
@@ -29,6 +33,18 @@ class TmdbCard {
   final String backdropUrl;
   final String year;
   final double voteAverage;
+
+  /// 投票数：排序加权时避免只有一票的高分作品霸榜。
+  final int voteCount;
+
+  /// TMDB 原始热度；只用于资料候选排序，不参与播放源判定。
+  final double popularity;
+
+  /// 原始上映日期（YYYY-MM-DD）；缺失为空串。
+  final String releaseDate;
+
+  /// TMDB 原始语言（如 zh、ja、en）；缺失为空串。
+  final String originalLanguage;
 
   /// 人物：known_for_department 或代表作品；影视：空。
   final String subtitle;
@@ -56,6 +72,10 @@ class TmdbCard {
       backdropUrl: pathOf(json['backdrop_path']),
       year: date.length >= 4 ? date.substring(0, 4) : '',
       voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0,
+      voteCount: (json['vote_count'] as num?)?.round() ?? 0,
+      popularity: (json['popularity'] as num?)?.toDouble() ?? 0,
+      releaseDate: date,
+      originalLanguage: '${json['original_language'] ?? ''}'.trim(),
     );
   }
 }

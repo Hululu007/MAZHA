@@ -66,13 +66,19 @@ class TmdbFeed<T> {
     this.failure,
     this.message = '',
     this.usedFallback = false,
+    this.page = 1,
+    this.totalPages = 0,
+    this.totalResults = 0,
   });
 
   const TmdbFeed.empty()
     : items = const <Never>[],
       failure = null,
       message = '',
-      usedFallback = false;
+      usedFallback = false,
+      page = 1,
+      totalPages = 0,
+      totalResults = 0;
 
   final List<T> items;
   final TmdbFailureKind? failure;
@@ -81,8 +87,14 @@ class TmdbFeed<T> {
   /// true 表示自定义凭据 401，本次数据来自内置兜底凭据。
   final bool usedFallback;
 
+  /// TMDB 分页元数据；0 表示来源（如 Worker 兜底）没有给出总页数。
+  final int page;
+  final int totalPages;
+  final int totalResults;
+
   bool get ok => failure == null || failure == TmdbFailureKind.ok;
   bool get isEmpty => items.isEmpty;
+  bool get hasMore => totalPages > page;
 }
 
 /// 脱敏：去掉任何可能像凭据的长串，保留错误语义。

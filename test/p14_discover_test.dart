@@ -124,6 +124,10 @@ Widget _discoverHost({
       tmdbApiKeyProvider.overrideWith((Ref ref) async => apiKey),
       tmdbClientProvider.overrideWith((Ref ref) => client),
       tmdbFeedProvider.overrideWith((Ref ref, String kind) async => feed(kind)),
+      tmdbCandidatePageProvider.overrideWith(
+        (Ref ref, TmdbCandidatePageRequest request) async =>
+            feed(request.kind),
+      ),
       tmdbSearchFeedProvider.overrideWith(
         (Ref ref, _SearchArgs args) async => search(args),
       ),
