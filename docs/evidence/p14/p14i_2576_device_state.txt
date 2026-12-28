@@ -1,0 +1,7 @@
+﻿Committed state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+Physical size: 1856x2160
+Physical density: 420
+1.0
+1
+0
+  mInputShown=false

@@ -7,7 +7,7 @@
 - 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
 - 交互层证据：`docs/evidence/p14/`
 
-> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页**、**P14-E：搜索页**、**P14-F：元数据与发现候选**、**P14-G：Fold 内/外屏自适应** 与 **P14-H：MaterialGlass 播放器原型**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)、[`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)、[`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)、[`MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`](MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md)）；P14-I–J（全局 UI 统一、回归交付）仍未完成，状态见第 9 节。
+> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页**、**P14-E：搜索页**、**P14-F：元数据与发现候选**、**P14-G：Fold 内/外屏自适应**、**P14-H：MaterialGlass 播放器原型** 与 **P14-I：全局共享控件语义与字号统一**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)、[`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)、[`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)、[`MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`](MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md)、[`MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`](MAZHA_P14I_GLOBAL_UI_UNIFICATION.md)）；P14-J（回归与最终交付）仍未完成，状态见第 9 节。
 
 ## 1. P14-A 结论
 
@@ -207,7 +207,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 2. **真实 JS `host.dialog` 源**：P14-A 用真实 `SpiderHostService.dialog` 夹具验证全链路；P13-R2 的真实 QuickJS 源本轮未重放，列入回归待办。
 3. **Spider 输入类型**：真机验证了 text、select、multiselect、textarea；phone/number/password、图片 data URI 与 `copyable` 仅由 widget 测试或静态实现覆盖，无真机证据。
 4. **系统返回键与手势返回**：`PopScope(canPop:false)` 已实现并会调用控制器关闭；本轮仅用头部 X/完成按钮触发，未单独做系统返回键真机验证。
-5. **无障碍**：200% 字号、对比度实测、读屏完整朗读流程未覆盖；共享 `ExpressiveButton` 会重复朗读标签的问题属于既有组件层，待统一修复。
+5. **无障碍**：200% 字号、对比度实测、读屏完整朗读流程未覆盖；共享 `ExpressiveButton` 重复朗读标签的问题已由 P14-I 在组件层统一修复，但真机 TalkBack 全流程尚未验收。
 6. **真机刷新率/帧率**：未采集，所有结论不声称动效刷新率实测。
 7. **QA 钩子**：仅编译期 define 生效，但相关 Java/Kotlin/Dart 方法仍编入普通 release APK；后续可在发布收敛时移除或保持为测试接口，不应被运行时远程触发。
 
@@ -220,7 +220,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - **P14-F**：完成。语言/地区感知的 TMDB 检索与缓存、候选贝叶斯/新近度/热度稳定排序与去重、稳定加载更多与失败重试、我的页地区设置见 [`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)；源码提交 `f54f697a507056753e13aee6a435dc586ef90f46`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-G**：完成。搜索页紧凑窗口与 IME 抬升、ImmersiveHero 短高度收缩、ChoiceMenu 旋转锚点跟随，以及 Fold6 内/外屏横竖与键盘态验收见 [`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)；源码提交 `61352539509e660d486c53e8329844c0c492552c`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-H**：完成。独立、可回退的 MaterialGlass 播放器原型（仅顶/底两块玻璃、tinted 可读表面、实色回退、减少动效与合成场景 120Hz 采样）及采用边界见 [`MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`](MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md)；源码提交 `bd7aa266cc71c0ea62c0a50f8bba21b22d7cd75d`，证据索引见 `docs/evidence/p14/README.md`。
-- **P14-I**：全局 UI 组件/动效统一（含本轮发现的无障碍与共享按钮语义问题）。
+- **P14-I**：完成。共享 `ExpressiveButton`、旧 `ExpressiveIconButton`、`ExpressiveChip`、`ExpressiveStatusPill` 与 `ExpressiveConnectedGroup` 统一为单一语义节点，支持大字号 2 行/最小高度与键盘焦点环；P14-H 原型与站点交互宿主改走 `showExpressiveSheet`/`ExpressiveSpringProfile.reduceMotionOf`。新增测试 11/11、聚焦回归 298/298、build 2576（versionCode 4576）、Fold6 100%/200% 字号验证，全量测试 34 个 JS 运行时失败（Windows 缺 `quickjs_c_bridge.dll`）已如实记录；详见 [`MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`](MAZHA_P14I_GLOBAL_UI_UNIFICATION.md)，源码提交 `a9cdc28e7806c764162ec2123cd68b1b4c87b5f8`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-J**：P9/P13/普通源回归、真机与自动化验证、证据归档、报告与分阶段提交推送。
 
 每个阶段完成时按项目要求执行自动化、静态分析、真机验收、报告、显式文件提交、推送与三方核对。
@@ -256,3 +256,5 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - P14-H 自动化与真机：新增原型测试 10/10、相关回归 61/61；定向 analyze No issues、全量 367 条存量 info/warning、0 error；原型构建 2575 arm64 release 16,234,819 bytes（独立入口，versionCode 4575）；Fold6 内/外屏横竖、亮/暗/高饱和、列表、档位与实色回退验证；120Hz 合成场景 3 档采样约 120.02fps、无 >16.7ms 间隔（仅原型场景）；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md` 与 `docs/evidence/p14/`。
 - P14-H 文档/证据提交：`940fd01b6b280f65278d16036cb92b71b52c88fd` — `docs(p14-h): add MaterialGlass prototype report and evidence`，显式暂存 45 个文件（5 个文档 + 40 个证据，日志用 `git add -f`），推送 `origin/main`（`bd7aa26..940fd01`）。
 - P14-H 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `940fd01b6b280f65278d16036cb92b71b52c88fd`；P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14h_after_push.txt`）；记录见 `docs/evidence/p14/p14h_sync.txt`。
+- P14-I 源码提交：`a9cdc28e7806c764162ec2123cd68b1b4c87b5f8` — `feat(p14-i): unify shared expressive semantics and text scaling`，显式暂存 6 个源/测试文件（修改 `expressive_buttons.dart`、`expressive_chips.dart`、`expressive_motion.dart`、`material_glass_page.dart`、`site_interaction_host.dart`，新增 `p14_i_global_ui_test.dart`），未包含文档、证据或任何 P9/P10 文件。
+- P14-I 自动化与真机：新增测试 11/11、守卫修复 6 文件 72/72、聚焦回归 22 文件 298/298；定向 analyze 6 项 No issues、全量 367 条存量 warning/info、0 error；全量测试 `+3140 ~9 -34`，34 个失败全部为 Windows 缺 `quickjs_c_bridge.dll` 的 5 个 JS 运行时测试文件；build 2576 arm64 release 19,786,427 bytes（versionCode 4576，SHA-256 `71fd6a7f…0f1e75`）；Fold6 内屏 100% 与系统 `font_scale=2.0` 首页/搜索/结果/详情验证，logcat 70,012 行 0 error/0 overflow/0 FATAL；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14I_GLOBAL_UI_UNIFICATION.md` 与 `docs/evidence/p14/`。

@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G / P14-H）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G / P14-H / P14-I）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28–2026-12-29（设备本地时间）。
@@ -156,5 +156,23 @@
 | `p9_protected_sha256_check_p14h_precommit.txt`、`p9_protected_sha256_check_p14h_after_source_push.txt`、`p9_protected_sha256_check_p14h_after_push.txt` | P14-H 提交前/源码推送后/文档推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
 | `p14h_sync.txt` | P14-H 源码 `bd7aa26` 与文档 `940fd01` 提交、推送、三方核对与 P9 复核记录 |
 | `p14h_evidence_manifest.txt` | P14-H 证据文件大小清单（38 个 `p14h_*` 文件） |
+| `p14i_2576_search.png` / `.xml` | P14-I build 2576 内屏 100% 字号搜索页：历史/热词胶囊 |
+| `p14i_2576_search_results.png` / `.xml` | 搜索「暴雪2026」结果页：范围/来源筛选，来源 chip 单节点语义 |
+| `p14i_2576_search_source_selected.png` / `.xml` | 选中来源 chip 后 selected=true 且标签/结果数同节点 |
+| `p14i_2576_detail.png` / `.xml` | 普通结果详情页：按钮语义「返回/分享/搜索片源/追剧/收藏/播出日历/查看集数」 |
+| `p14i_2576_font200_home2.png` / `.xml` | 系统 font_scale=2.0 首页：分类/按钮文字完整、无溢出（首张含 launcher 弹窗的截图未入库） |
+| `p14i_2576_font200_search.png` / `.xml` | 200% 字号搜索页：历史/热词 capsule 增高、无裁切 |
+| `p14i_2576_font200_results.png` / `.xml` | 200% 字号结果页：范围/来源 chip 增高，来源语义仍为「来源，N 条结果」 |
+| `p14i_2576_font200_detail.png` / `.xml` | 200% 字号详情页：标题/简介换行，操作仍约 48dp |
+| `p14i_2576_final_home.png` | 验收后恢复 font_scale=1.0 并回首页 |
+| `p14i_2576_logcat_summary.txt`、`p14i_2576_device_state.txt` | 真机日志摘要（70,012 行、E/flutter 0、FATAL/溢出 0）与最终设备状态 |
+| `p14i_test4.log`、`p14i_guards_fix1.log` | P14-I 新增测试 11/11、守卫修复 6 文件 72/72 |
+| `p14i_regression3.log` / `p14i_regression3.status.txt` | 聚焦回归 22 文件 298/298、REG_EXIT=0 |
+| `p14i_analyze3.log`、`p14i_analyze_full.log` / `.status.txt` | 定向 6 项 No issues；全量 367 条存量 warning/info、0 error |
+| `p14i_build_2576.log` / `.status.txt`、`p14i_apk_sha256.txt` | build 2576 arm64 release：Gradle 386.9s、19,786,427 bytes、versionCode 4576、SHA-256 `71fd6a7f…0f1e75` |
+| `p14i_fulltest_final.log` / `.status.txt`、`p14i_fulltest_summary.txt` | 全量测试 `+3140 ~9 -34`；34 个失败全为 Windows 缺 `quickjs_c_bridge.dll` 的 5 个 JS 运行时测试文件；摘要同时列明 P14-I/回归/守卫通过数 |
+| `p9_protected_sha256_check_p14i_precommit.txt`、`p9_protected_sha256_check_p14i_after_source_push.txt` | P14-I 提交前 / 源码推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p14i_evidence_manifest.txt` | P14-I 证据文件大小清单（35 个 P14-I 相关文件含 2 个 P9 校验） |
+| `p14i_sync.txt`、`p9_protected_sha256_check_p14i_after_push.txt` | 文档/证据推送后三方核对与 P9 27 文件复核记录 |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`，P14-I 迁移见 `../../migration/MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`。

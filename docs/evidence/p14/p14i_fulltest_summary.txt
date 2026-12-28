@@ -1,0 +1,14 @@
+﻿P14-I full test summary (flutter test --no-pub)
+command: flutter test --no-pub
+result: +3140 ~9 -34: Some tests failed. (FULLTEST_EXIT=1)
+full log: p14i_fulltest_final.log (1.1MB)
+failures: 34, all in 5 JS runtime test files, loaded quickjs_c_bridge.dll fails on this Windows host:
+- test/p11_core_p2_transport_test.dart
+- test/p4_host_dsl_test.dart
+- test/p4_js_category_filters_test.dart
+- test/p4_js_http_replay_test.dart
+- test/p4_js_site_client_test.dart
+shared error: Invalid argument(s): Failed to load dynamic library 'quickjs_c_bridge.dll': The specified module could not be found. (error code: 126)
+P14-I new test: 11/11 passed (p14i_test4.log)
+focused regression: 22 files, 298/298 passed (p14i_regression3.log)
+guard tests: 72/72 passed (p14i_guards_fix1.log)

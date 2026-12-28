@@ -1,0 +1,1 @@
+﻿FULLTEST_EXIT=1

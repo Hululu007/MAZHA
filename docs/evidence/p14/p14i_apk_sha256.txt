@@ -1,0 +1,9 @@
+﻿build-number=2576
+versionCode=4576
+versionName=0.1.0
+apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+bytes=19786427
+lastWriteTime=2026-12-29 01:45:37 (Asia/Shanghai)
+sha256=71fd6a7f31cda1558f7248a637e07fa798f1bfbcfff28be5422fcdba410f1e75
+gradleAssembleRelease=386.9s
+BUILD_EXIT=0

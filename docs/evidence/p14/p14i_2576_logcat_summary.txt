@@ -1,0 +1,5 @@
+﻿P14-I build 2576 logcat summary
+lines=70012
+E/flutter=0
+F/flutter or FATAL EXCEPTION=0
+RenderFlex/RenderBox overflowed=0
