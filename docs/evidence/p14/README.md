@@ -153,7 +153,8 @@
 | `p14h_logcat_summary.txt` | 原型运行日志摘要：43,625 行、Flutter error/FATAL/overflow/exception 均 0（完整日志留本地） |
 | `p14h_device_state.txt`、`p14h_device_state_final.txt` | 原型验收后/主应用恢复后的 OPENED、1856×2160/420dpi、旋转设置与键盘状态记录 |
 | `p14h_prod_restore_build_2575.log` / `.status.txt`、`p14h_restored_main_home.png` | 恢复普通主入口：2574 因 versionCode 降级被拒，2575 构建并安装成功、首页截图确认 |
-| `p9_protected_sha256_check_p14h_precommit.txt`、`p9_protected_sha256_check_p14h_after_source_push.txt` | P14-H 提交前/源码推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p9_protected_sha256_check_p14h_precommit.txt`、`p9_protected_sha256_check_p14h_after_source_push.txt`、`p9_protected_sha256_check_p14h_after_push.txt` | P14-H 提交前/源码推送后/文档推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p14h_sync.txt` | P14-H 源码 `bd7aa26` 与文档 `940fd01` 提交、推送、三方核对与 P9 复核记录 |
 | `p14h_evidence_manifest.txt` | P14-H 证据文件大小清单（38 个 `p14h_*` 文件） |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`。

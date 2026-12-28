@@ -1,0 +1,45 @@
+MAZHA P14-H sync verification
+
+Date: 2026-12-29
+Repo: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+
+Baseline (P14-G final sync): 79d488263f7953c75ba2aa8e6c8e34317b9df929
+Source commit: bd7aa266cc71c0ea62c0a50f8bba21b22d7cd75d
+Source title: feat(p14-h): add opt-in MaterialGlass player prototype
+Docs/evidence commit: 940fd01b6b280f65278d16036cb92b71b52c88fd
+Docs/evidence title: docs(p14-h): add MaterialGlass prototype report and evidence
+
+Push:
+  git push origin main (79d4882..bd7aa26, success)
+  git push origin main (bd7aa26..940fd01, success)
+
+Three-way check after docs push:
+  HEAD        = 940fd01b6b280f65278d16036cb92b71b52c88fd
+  origin/main = 940fd01b6b280f65278d16036cb92b71b52c88fd
+  ls-remote   = 940fd01b6b280f65278d16036cb92b71b52c88fd (refs/heads/main)
+  MATCH       = true
+
+P9 protection:
+  Before commit:      27 MATCH / 0 DIFF (p9_protected_sha256_check_p14h_precommit.txt)
+  After source push:  27 MATCH / 0 DIFF (p9_protected_sha256_check_p14h_after_source_push.txt)
+  After docs push:    27 MATCH / 0 DIFF (p9_protected_sha256_check_p14h_after_push.txt)
+  P9/P10 worktree changes were not staged or committed.
+
+Build and verification:
+  Prototype build 2575, versionCode 4575, arm64-v8a release, 16,234,819 bytes, BUILD_EXIT=0, Gradle 81.5s
+  Production restore build 2575, versionCode 4575, 19,784,079 bytes, BUILD_EXIT=0, Gradle 94.5s; normal main entry installed and home screen confirmed
+  New P14-H tests: 10/10 (p14h_test6.log)
+  Related regression: 61/61 (p14h_regression_final.log)
+  Analyze targeted: No issues (p14h_analyze3.log)
+  Analyze full lib: 367 pre-existing issues (80 warnings, 287 info), 0 errors (p14h_analyze_full_final.log)
+  Device: Fold6 RFCX61NMQQM, inner OPENED 1856x2160 @420dpi (707.0x822.9dp), inner landscape 2160x1856 @420dpi (822.9x707.0dp), outer CLOSED 968x2376 @420dpi (368.8x905.1dp), outer landscape 2376x968 @420dpi (905.1x368.8dp)
+  Verified: MaterialGlass standard/ultra/solid tiers, bright/night/vivid synthetic scenes, player/list modes, review sheet, reduced motion, single-row controls on outer landscape, white-list/readability, 200% text widget matrix
+  Performance sampling: 120Hz, standard 707/706 intervals/120.02fps, ultra 714/713/120.02fps, solid 705/704/120.02fps; zero >16.7ms intervals (synthetic prototype scene only)
+  Logcat summary: 43,625 lines; E/flutter 0, FATAL 0, overflow 0, exception 0
+  Prototype APK SHA-256: 000acb73825e188575e1e313b3582f16ce70a518e44be7191f6bf7119d78db3f
+
+Evidence: docs/evidence/p14/ (38 p14h_* files, p9_protected_sha256_check_p14h_*.txt including after-push, report; full logcat and APK remain local in _p13 and are not committed)
+Report: docs/migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md
+Sync record commit: added in the subsequent docs(p14-h): record sync verification commit; final HEAD is reported in the delivery response.
+Worktree after delivery: only pre-existing P9/P10 worktree changes remain; none are staged or committed.
