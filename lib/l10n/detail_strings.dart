@@ -540,4 +540,18 @@ const Map<String, Map<String, String>> kDetailStrings = <String, Map<String, Str
     'fr': 'Voir les épisodes', 'ja': 'エピソードを見る', 'ko': '에피소드 보기',
     'ru': 'Список серий',
   },
+  'detail.sourcesAndLines': <String, String>{
+    'zh': '片源与线路', 'en': 'Sources and lines', 'es': 'Fuentes y líneas',
+    'fr': 'Sources et lignes', 'ja': '配信元と回線', 'ko': '소스 및 회선',
+    'ru': 'Источники и линии',
+  },
+  'detail.switchSiteSemantic': <String, String>{
+    'zh': '切换站源，当前：{current}，共 {n} 个来源',
+    'en': 'Switch source. Current: {current}. {n} sources',
+    'es': 'Cambiar de origen. Actual: {current}. {n} fuentes',
+    'fr': 'Changer de source. Actuelle : {current}. {n} sources',
+    'ja': 'ソースを切り替える。現在：{current}、全 {n} 件',
+    'ko': '소스 전환. 현재: {current}, 총 {n}개',
+    'ru': 'Сменить источник. Текущий: {current}. Всего источников: {n}',
+  },
 };

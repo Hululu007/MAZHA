@@ -24,7 +24,7 @@ import 'package:m3_catvod/metadata/tmdb_image_service.dart';
 import 'package:m3_catvod/catvod/episode_align_season.dart';
 import 'package:m3_catvod/catvod/episode_normalizer.dart';
 import 'package:m3_catvod/catvod/pan_line_label.dart';
-import 'package:m3_catvod/ui/detail/line_chips.dart';
+import 'package:m3_catvod/ui/detail/detail_version_bar.dart';
 import 'package:m3_catvod/catvod/pan_line_login.dart';
 import 'package:m3_catvod/catvod/pan_provider.dart';
 import 'package:m3_catvod/data/pan_qr_wiring.dart';
@@ -937,10 +937,16 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final int visibleEpisodes = _episodesExpanded
         ? firstEpisodes.length
         : (firstEpisodes.length > 12 ? 12 : firstEpisodes.length);
-    final Widget lineChips = LineChips(
+    final Widget versionBar = DetailVersionBar(
+      sourceCount: _hits.length,
+      currentSourceName: _hit.site.name,
+      onPickSource: () {
+        unawaited(ExpressiveHaptics.press());
+        _openSourcePicker();
+      },
       groups: groups,
-      selectedIndex: _lineIndex,
-      onSelected: (int i) {
+      selectedLineIndex: _lineIndex,
+      onSelectLine: (int i) {
         unawaited(ExpressiveHaptics.press());
         setState(() {
           _lineIndex = i;
@@ -950,17 +956,14 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       },
     );
 
-    // P2I：站源 → 季 → 全部集数，作为**选集标题行右侧**的紧凑相连组。
-    // 高度 34、按内容宽度排布；无季时季段完全隐藏；窄屏时站源名截断，避免与标题抢位。
-    final String sourceLabel = _hit.site.name.length > 10
-        ? '${_hit.site.name.substring(0, 10)}…'
-        : _hit.site.name;
+    // P2I：季 → 全部集数，作为**选集标题行右侧**的紧凑相连组。
+    // 高度 34、按内容宽度排布；无季时季段完全隐藏。
     final Widget episodeActions = ConnectedButtonGroup(
       height: 34,
       showLabels: true,
       compact: true,
-      // P11：站源名可能很长，窄屏（320dp）下这组会把标题行撑爆 75px。
-      // 开启 shrinkToFit 后每段可压缩，站源名按省略号收敛。
+      // P11：窄屏下这组必须能压缩。
+      // 开启 shrinkToFit 后每段可压缩，按省略号收敛。
       shrinkToFit: true,
       accent: dyn.accent,
       primaryFill: dyn.buttonPrimary,
@@ -970,19 +973,6 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       selectedEmphasis: dyn.segmentSelected,
       onSelectedEmphasis: dyn.onSegmentSelected,
       actions: <ConnectedAction>[
-        ConnectedAction(
-          icon: Icons.swap_horiz_rounded,
-          label: sourceLabel,
-          selected: _hits.length > 1,
-          tooltip: _hits.length > 1 ? _s(context).id('detail.switchSite') : _hit.site.name,
-          onTap: () {
-            if (_hits.length <= 1) {
-              return;
-            }
-            unawaited(ExpressiveHaptics.press());
-            _openSourcePicker();
-          },
-        ),
         if ((tmdb?.seasonCount ?? 0) > 1)
           ConnectedAction(
             icon: Icons.video_library_outlined,
@@ -1080,7 +1070,7 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final bool hasAirData =
         _canFollow(tmdb) && (tmdb!.nextEpisode != null || tmdb.lastEpisode != null);
 
-    // P2E 主操作：Connected Icon Button Group（播放/搜索片源 · 换源 · 追剧 · 收藏）。
+    // P2E 主操作：Connected Icon Button Group（播放/搜索片源 · 追剧 · 收藏 · 播出日历）。
     // 收藏与追剧是两套数据：收藏走 favorites.v1，追剧走 watchlist.v1。
     final FavoriteScope favoriteScope = resolveFavoriteScope(
       siteKey: _hit.site.key,
@@ -1136,16 +1126,6 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
               return;
             }
             _primaryAction(tmdb);
-          },
-        ),
-        ConnectedAction(
-          icon: Icons.swap_horiz_rounded,
-          selected: _hits.length > 1,
-          tooltip: _s(context)
-              .idf('detail.switchSourceCount', <String, String>{'n': '${_hits.length}'}),
-          onTap: () {
-            unawaited(ExpressiveHaptics.press());
-            _openSourcePicker();
           },
         ),
         ConnectedAction(
@@ -1333,11 +1313,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final Widget pageChildrenBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // P2I：恢复横向实时缩略图选集；站源/季/全部集数挂在标题行右侧。
+        // P14-D：选集标题保留季与集数；片源与线路切换集中到下方独立区。
         episodeHeader,
-        // 线路 chip 行：站源返回多条线路时才出现（LineChips 内部自行收敛）。
-        // 之前这一行只声明、没插进树里，真机上永远看不到「这条是夸克网盘」。
-        lineChips,
+        versionBar,
         const SizedBox(height: 10),
         episodeStrip,
         const SizedBox(height: 24),
