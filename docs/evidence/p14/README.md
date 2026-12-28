@@ -132,5 +132,7 @@
 | `p14g_build_2574.log` / `p14g_build_2574.status.txt` | build 2574 arm64 release：Gradle 215.2s、19,784,079 bytes、versionCode 4574、BUILD_EXIT=0 |
 | `p14g_2574_logcat_summary.txt` | build 2574 真机日志摘要：116,107 行、E/flutter 0、框架/溢出/FATAL 0（完整日志留在本地 `_p13`） |
 | `p14g_evidence_manifest.txt` | P14-G 证据文件大小清单 |
+| `p9_protected_sha256_check_p14g_after_push.txt` | P14-G 文档推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14g_sync.txt` | P14-G 源码 `6135253` 与文档 `ce2b9c7` 提交、推送、三方核对与 P9 复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`。

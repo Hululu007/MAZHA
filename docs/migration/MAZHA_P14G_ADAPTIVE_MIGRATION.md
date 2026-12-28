@@ -171,5 +171,5 @@ insets 说明：上表中的系统 insets 来自 `dumpsys window`/task snapshot 
 - 证据索引：`docs/evidence/p14/README.md`；P14-G 证据文件（含 png/xml/log/status/manifest）位于 `docs/evidence/p14/p14g_*` 与 `docs/evidence/p14/p9_protected_sha256_check_p14g_*.txt`；完整日志仅保留在 `_p13` 本地，不进入仓库。
 - 自动化与真机日志见 `docs/evidence/p14/p14g_test7.log`、`p14g_regression2.log`、`p14g_analyze_targeted3.log`、`p14g_analyze_full_final.log`、`p14g_build_2574.log`、`p14g_build_2574.status.txt`、`p14g_2574_logcat_summary.txt`。
 - P9 保护：源码提交前 27 MATCH / 0 DIFF（`p9_protected_sha256_check_p14g_precommit.txt`）；源码推送后 27 MATCH / 0 DIFF（`p9_protected_sha256_check_p14g_after_source_push.txt`）。
-- 文档/证据提交与推送、三方核对（HEAD = origin/main = git ls-remote）及最终 P9 复核记录：见 `docs/evidence/p14/p14g_sync.txt`（本次交付生成；同步提交随后加入）。
+- 文档/证据提交：`ce2b9c7f19d8e97be79a65753bcae3510b1e737c` — `docs(p14-g): add adaptive migration report and device evidence`，显式暂存 37 个文档/证据文件；推送 `origin/main`（`6135253..ce2b9c7`）。推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `ce2b9c7f19d8e97be79a65753bcae3510b1e737c`；P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14g_after_push.txt`）；记录见 `docs/evidence/p14/p14g_sync.txt`。
 - 本阶段只以已验收的 build 2574 作为最终验收依据；worktree 中既有 P9/P10 修改保持未暂存、未提交。

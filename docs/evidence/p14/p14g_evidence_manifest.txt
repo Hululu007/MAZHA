@@ -28,6 +28,8 @@
       1971  p14g_build_2574.log
         13  p14g_build_2574.status.txt
      31526  p14g_regression2.log
+      2469  p14g_sync.txt
       1062  p14g_test7.log
+      3062  p9_protected_sha256_check_p14g_after_push.txt
       3062  p9_protected_sha256_check_p14g_after_source_push.txt
       3062  p9_protected_sha256_check_p14g_precommit.txt

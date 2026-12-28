@@ -1,0 +1,42 @@
+MAZHA P14-G sync verification
+
+Date: 2026-12-29
+Repo: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+
+Baseline (P14-F final sync): c8552c8c7f94fa3df03e887f0a10c3bd7d63c099
+Source commit: 61352539509e660d486c53e8329844c0c492552c
+Source title: feat(p14-g): adapt search hero and menus to compact windows
+Docs/evidence commit: ce2b9c7f19d8e97be79a65753bcae3510b1e737c
+Docs/evidence title: docs(p14-g): add adaptive migration report and device evidence
+
+Push:
+  git push origin main (c8552c8..6135253, success)
+  git push origin main (6135253..ce2b9c7, success)
+
+Three-way check after docs push:
+  HEAD        = ce2b9c7f19d8e97be79a65753bcae3510b1e737c
+  origin/main = ce2b9c7f19d8e97be79a65753bcae3510b1e737c
+  ls-remote   = ce2b9c7f19d8e97be79a65753bcae3510b1e737c (refs/heads/main)
+  MATCH       = true
+
+P9 protection:
+  Before commit:    27 MATCH / 0 DIFF (p9_protected_sha256_check_p14g_precommit.txt)
+  After source push: 27 MATCH / 0 DIFF (p9_protected_sha256_check_p14g_after_source_push.txt)
+  After docs push:  27 MATCH / 0 DIFF (p9_protected_sha256_check_p14g_after_push.txt)
+  P9/P10 worktree changes were not staged or committed.
+
+Build and verification:
+  Build 2574, versionCode 4574, arm64-v8a release, 19,784,079 bytes, BUILD_EXIT=0, Gradle 215.2s
+  New P14-G tests: 12/12 (p14g_test7.log)
+  Related regression: 194/194 (p14g_regression2.log)
+  Analyze targeted: 2 existing info, 0 errors (p14g_analyze_targeted3.log)
+  Analyze full lib: 367 pre-existing issues (80 warnings, 287 info), 0 errors (p14g_analyze_full_final.log)
+  Device: Fold6 RFCX61NMQQM, inner OPENED 1856x2160 @420dpi (707.0x822.9dp), inner landscape 2160x1856 @420dpi (822.9x707.0dp), outer CLOSED 968x2376 @420dpi (368.8x905.1dp), outer landscape 2376x968 @420dpi (905.1x368.8dp)
+  Verified: compact Search + IME lift on inner/outer portrait/landscape, short-height ImmersiveHero, ChoiceMenu rotation anchor follow, draft/focus retention
+  Logcat summary: 116,107 lines; E/flutter 0, F/flutter 0, framework overflow/build error matches 0, FATAL 0
+
+Evidence: docs/evidence/p14/ (p14g_* files and manifest, P9 checks, report; full logcat remains local in _p13 and is not committed)
+Report: docs/migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md
+Sync record commit: added in the subsequent docs(p14-g): record sync verification commit; final HEAD is reported in the delivery response.
+Worktree after delivery: only pre-existing P9/P10 worktree changes remain; none are staged or committed.
