@@ -171,8 +171,8 @@
 | `p14i_analyze3.log`、`p14i_analyze_full.log` / `.status.txt` | 定向 6 项 No issues；全量 367 条存量 warning/info、0 error |
 | `p14i_build_2576.log` / `.status.txt`、`p14i_apk_sha256.txt` | build 2576 arm64 release：Gradle 386.9s、19,786,427 bytes、versionCode 4576、SHA-256 `71fd6a7f…0f1e75` |
 | `p14i_fulltest_final.log` / `.status.txt`、`p14i_fulltest_summary.txt` | 全量测试 `+3140 ~9 -34`；34 个失败全为 Windows 缺 `quickjs_c_bridge.dll` 的 5 个 JS 运行时测试文件；摘要同时列明 P14-I/回归/守卫通过数 |
-| `p9_protected_sha256_check_p14i_precommit.txt`、`p9_protected_sha256_check_p14i_after_source_push.txt` | P14-I 提交前 / 源码推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
-| `p14i_evidence_manifest.txt` | P14-I 证据文件大小清单（35 个 P14-I 相关文件含 2 个 P9 校验） |
-| `p14i_sync.txt`、`p9_protected_sha256_check_p14i_after_push.txt` | 文档/证据推送后三方核对与 P9 27 文件复核记录 |
+| `p9_protected_sha256_check_p14i_precommit.txt`、`p9_protected_sha256_check_p14i_after_source_push.txt`、`p9_protected_sha256_check_p14i_after_push.txt` | P14-I 提交前 / 源码推送后 / 文档证据推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p14i_evidence_manifest.txt` | P14-I 相关证据文件大小清单（37 个文件：34 个 `p14i_*` 含 sync/manifest + 3 个 P9 校验） |
+| `p14i_sync.txt` | 文档/证据提交 `6a185cd`、两段推送区间、推送后三方核对与 P9 27 文件复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`，P14-I 迁移见 `../../migration/MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`。

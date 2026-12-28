@@ -4,6 +4,7 @@
 - 仓库：<https://github.com/zuopie2024/MAZHA.git>（分支 `main`）
 - 阶段基线：P14-H 最终同步提交 `3adbff0ea90361ff748b8529254a7e77e396d92a`
 - 源码提交：`a9cdc28e7806c764162ec2123cd68b1b4c87b5f8` — `feat(p14-i): unify shared expressive semantics and text scaling`
+- 文档/证据提交：`6a185cdf6511417e71e3a0ff242f0f0dab66185c` — `docs(p14-i): add global UI unification report and evidence`
 - 真机：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）
 - 普通主入口验收构建：`versionCode 4576`（`--build-number 2576`，arm64-v8a release）
 - 证据目录：`docs/evidence/p14/`（索引见 `docs/evidence/p14/README.md`）
@@ -104,7 +105,7 @@
   `Invalid argument(s): Failed to load dynamic library 'quickjs_c_bridge.dll': The specified module could not be found. (error code: 126)`。
   这是本机 Windows 环境缺少 native JS 引擎 DLL 导致的运行时加载失败，与 P14-I 修改的 Dart 共享控件文件无交集；守卫测试、Expressive 测试与 P14-I 测试全部通过。未通过 `flutter test` 全绿，不将其宣称为全量通过；摘要见 `docs/evidence/p14/p14i_fulltest_summary.txt`。
 - 格式与 diff：对 5 个源文件与 1 个新测试执行 `dart format`（0 changed），并对修改文件执行 `git diff --check`，无格式/空白错误；文档手工校对；P9 保护文件未改。
-- P9 保护：提交前 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14i_precommit.txt`）；源码推送后 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14i_after_source_push.txt`）。
+- P9 保护：提交前 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14i_precommit.txt`）；源码推送后 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14i_after_source_push.txt`）；文档/证据推送后 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14i_after_push.txt`）。
 
 ## 6. 构建与真机验收
 
@@ -174,8 +175,8 @@
 
 - 源码提交：`a9cdc28e7806c764162ec2123cd68b1b4c87b5f8` — `feat(p14-i): unify shared expressive semantics and text scaling`，显式暂存 6 个文件：`lib/ui/expressive/expressive_buttons.dart`、`lib/ui/expressive/expressive_chips.dart`、`lib/ui/expressive/expressive_motion.dart`、`lib/dev/material_glass/material_glass_page.dart`、`lib/ui/interaction/site_interaction_host.dart`、`test/p14_i_global_ui_test.dart`。未包含文档、证据或任何 P9/P10 文件。
 - P9 保护：提交前 27 MATCH / 0 DIFF（`docs/evidence/p14/p9_protected_sha256_check_p14i_precommit.txt`）；源码推送后 27 MATCH / 0 DIFF（`docs/evidence/p14/p9_protected_sha256_check_p14i_after_source_push.txt`）。
-- 证据索引：`docs/evidence/p14/README.md`；`docs/evidence/p14/` 下本阶段共 35 个文件（33 个 `p14i_*`：17 个截图/XML、13 个日志/状态/摘要、1 个 APK 哈希、1 个全量测试摘要、1 个清单；另有 2 个 `p9_protected_sha256_check_p14i_*` 校验文件），另有推送后 P9 校验文件与同步记录 `p14i_sync.txt`（在 docs 提交后的同步提交中回填文档提交号与最终核对）。清单见 `p14i_evidence_manifest.txt`。
-- 文档/证据提交：见 `docs/evidence/p14/p14i_sync.txt`（文档/证据提交 SHA、推送区间与推送后三方核对在 docs commit 后回填；本报告在后续同步提交中更新该记录），推送后 P9 27 文件 `27 MATCH / 0 DIFF`。
+- 证据索引：`docs/evidence/p14/README.md`；`docs/evidence/p14/` 下本阶段共 37 个相关文件：34 个 `p14i_*`（17 个截图/XML、13 个日志/状态/摘要、1 个 APK 哈希、1 个全量测试摘要、1 个清单、1 个推送后同步记录）与 3 个 `p9_protected_sha256_check_p14i_*` 校验文件（提交前、源码推送后、文档/证据推送后）。清单见 `p14i_evidence_manifest.txt`。
+- 文档/证据提交：`6a185cdf6511417e71e3a0ff242f0f0dab66185c` — `docs(p14-i): add global UI unification report and evidence`，显式暂存 40 个文件（4 个文档 + 36 个证据文件，其中 17 个 PNG/XML 与测试/构建日志由 `.gitignore` 忽略后用 `git add -f` 加入）；推送区间 `a9cdc28..6a185cd`。推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `6a185cdf6511417e71e3a0ff242f0f0dab66185c`；P9 27 文件 `27 MATCH / 0 DIFF`。记录见 `docs/evidence/p14/p14i_sync.txt`。
 - 本阶段验证摘要：P14-I 测试 11/11、守卫修复 6 文件 72/72、聚焦回归 22 文件 298/298、定向 analyze No issues、全量 analyze 367 条存量/0 error、build 2576（versionCode 4576，19,786,427 bytes）、Fold6 100%/200% 字号真机、logcat 70,012 行 0 error/0 overflow/0 FATAL。
 - 设计偏离：`MAZHA_M3_ADAPTATION.md` D-18 登记共享组件语义/自适应行为；`MAZHA_DESIGN_TOKENS.md` 无新增 token；P14-H 报告两处实现说明已标注 P14-I 起改用 `showExpressiveSheet` 与 `reduceMotionOf`。
 

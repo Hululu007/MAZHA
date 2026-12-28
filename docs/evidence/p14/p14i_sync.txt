@@ -1,0 +1,45 @@
+MAZHA P14-I sync verification
+
+Date: 2026-12-29
+Repo: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+
+Baseline (P14-H final sync): 3adbff0ea90361ff748b8529254a7e77e396d92a
+Source commit: a9cdc28e7806c764162ec2123cd68b1b4c87b5f8
+Source title: feat(p14-i): unify shared expressive semantics and text scaling
+Docs/evidence commit: 6a185cdf6511417e71e3a0ff242f0f0dab66185c
+Docs/evidence title: docs(p14-i): add global UI unification report and evidence
+
+Push:
+  git push origin main (3adbff0..a9cdc28, success)
+  git push origin main (a9cdc28..6a185cd, success)
+
+Three-way check after docs push:
+  HEAD        = 6a185cdf6511417e71e3a0ff242f0f0dab66185c
+  origin/main = 6a185cdf6511417e71e3a0ff242f0f0dab66185c
+  ls-remote   = 6a185cdf6511417e71e3a0ff242f0f0dab66185c (refs/heads/main)
+  MATCH       = true
+
+P9 protection:
+  Before commit:      27 MATCH / 0 DIFF (p9_protected_sha256_check_p14i_precommit.txt)
+  After source push:  27 MATCH / 0 DIFF (p9_protected_sha256_check_p14i_after_source_push.txt)
+  After docs push:    27 MATCH / 0 DIFF (p9_protected_sha256_check_p14i_after_push.txt)
+  P9/P10 worktree changes were not staged or committed.
+
+Build and verification:
+  Build 2576, versionCode 4576, arm64-v8a release, 19,786,427 bytes, BUILD_EXIT=0, Gradle 386.9s, SHA-256 71fd6a7f31cda1558f7248a637e07fa798f1bfbcfff28be5422fcdba410f1e75
+  New P14-I tests: 11/11 (p14i_test4.log)
+  Guard fix tests (6 files): 72/72 (p14i_guards_fix1.log)
+  Focused regression (22 files): 298/298 (p14i_regression3.log, p14i_regression3.status.txt)
+  Analyze targeted (6 items): No issues (p14i_analyze3.log)
+  Analyze full lib + new test: 367 issues (80 warnings, 287 info), 0 errors (p14i_analyze_full.log)
+  Full test: +3140 ~9 -34; all 34 failures are 5 JS runtime test files failing to load quickjs_c_bridge.dll on this Windows host (p14i_fulltest_final.log, p14i_fulltest_summary.txt)
+  Device: Fold6 RFCX61NMQQM, inner OPENED 1856x2160 @420dpi (707.0x822.9dp), Android 15, main entry build 2576 installed
+  Verified: 100% font search source-chip single-node semantics (full label + result count + selected/clickable), normal detail buttons, system font_scale=2.0 home/search/results/detail without clipping/overflow, 48dp controls
+  Logcat summary: 70,012 lines; E/flutter 0, FATAL/FATAL EXCEPTION 0, overflow 0 (full logcat local-only in _p13)
+  Final device state: font_scale=1.0, accelerometer_rotation=1, user_rotation=0, cmd device_state state 3 OPENED, keyboard hidden
+
+Evidence: docs/evidence/p14/ (37 P14-I-related files including 34 p14i_* [with sync + manifest], 3 p9_protected_sha256_check_p14i_* checks; timestamps in the manifest are byte sizes). The docs/evidence commit staged 40 files: 4 docs + 36 evidence.
+Report: docs/migration/MAZHA_P14I_GLOBAL_UI_UNIFICATION.md
+Sync record commit: added in the subsequent docs(p14-i): record sync verification commit; final HEAD is reported in the delivery response.
+Worktree after delivery: only pre-existing P9/P10 worktree changes remain; none are staged or committed.
