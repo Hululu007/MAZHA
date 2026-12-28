@@ -1,0 +1,57 @@
+P14-C source/document commits and sync verification
+Date: 2026-12-28 (Asia/Shanghai)
+
+Repository: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+Remote: origin
+
+Source commit: 9eeb25203c156d305a8a876d4662d21f47af4ebd
+Subject: feat(p14-c): migrate Discover filtering, inline search and candidates
+Files in source commit (explicit git add, no P9/P10 files):
+- lib/l10n/discover_strings.dart
+- lib/metadata/tmdb_client.dart
+- lib/providers/tmdb_providers.dart
+- lib/ui/discover/discover_explorer.dart
+- lib/ui/discover/discover_view.dart
+- test/p14_discover_test.dart
+
+Documentation/evidence commit: 847a95c4359801df3afdb9bdccc3da4a3f584222
+Subject: docs(p14-c): add Discover migration report and device evidence
+Files in documentation commit (explicit git add; log files via git add -f):
+- docs/migration/MAZHA_P14C_DISCOVER_MIGRATION.md
+- docs/migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md
+- docs/evidence/p14/README.md
+- docs/evidence/p14/p9_protected_sha256_check_p14c.txt
+- docs/evidence/p14/p14c_before_outer_scope_overlap.png/.xml
+- docs/evidence/p14/p14c_before_inner_search_under_dock.png
+- docs/evidence/p14/p14c_2569_inner_top.png/.xml
+- docs/evidence/p14/p14c_2569_inner_search_open.png
+- docs/evidence/p14/p14c_2569_inner_search_dune.png/.xml
+- docs/evidence/p14/p14c_2569_inner_candidates.png/.xml
+- docs/evidence/p14/p14c_2569_outer_top.png/.xml
+- docs/evidence/p14/p14c_2569_outer_search.png/.xml
+- docs/evidence/p14/p14c_2569_logcat.txt
+- docs/evidence/p14/p14c_discover_tests.log
+- docs/evidence/p14/p14c_analyze_targeted.log
+- docs/evidence/p14/p14c_build_2569.log
+- docs/evidence/p14/p14c_final_format.log
+- docs/evidence/p14/p14c_final_analyze_full.log
+- docs/evidence/p14/p14c_final_regression.log
+(25 tracked files total in the documentation commit.)
+
+Push: git push origin main succeeded (4855666..847a95c main -> main).
+Three-way check after push:
+  git rev-parse HEAD              = 847a95c4359801df3afdb9bdccc3da4a3f584222
+  git rev-parse origin/main       = 847a95c4359801df3afdb9bdccc3da4a3f584222
+  git ls-remote origin refs/heads/main = 847a95c4359801df3afdb9bdccc3da4a3f584222
+
+Verification before push:
+  flutter test test/p14_discover_test.dart --no-pub -> 16 tests passed
+  combined regression (discover + module l10n + site/spider interaction + P6 TMDB) -> 43 tests passed
+  flutter analyze lib --no-pub -> 366 issues (existing info/warning), 0 errors
+  build 2569 arm64 release -> 18.8MB (19,761,911 bytes), versionCode 4569
+  P9 hash check against docs/evidence/p13_r3/p9_protected_sha256_final.txt -> 27 MATCH / 0 DIFF
+
+Protection check after push against docs/evidence/p13_r3/p9_protected_sha256_final.txt:
+  P9_AFTER_PUSH total=27 match=27 diff=0 missing=0
+The worktree still contains the pre-existing P9/P10 WIP; none of it was staged or committed.

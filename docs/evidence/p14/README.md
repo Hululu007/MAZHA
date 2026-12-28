@@ -43,5 +43,6 @@
 | `p14c_final_regression.log` | P14-C + 相关回归 43 条通过 |
 | `p14c_final_analyze_full.log` | 全量 analyze 输出（366 条存量 info/warning，0 error） |
 | `p9_protected_sha256_check_p14c.txt` | P14-C 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14c_sync.txt` | P14-C 源码 `9eeb252` 与文档 `847a95c` 提交、推送、三方核对与 P9 27 文件复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`。

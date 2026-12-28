@@ -177,4 +177,6 @@ provider 先 `await ensureTmdbImageBase(ref)`，再调用 `tmdbClientProvider.se
 ## 9. 源码与文档提交
 
 - 源码提交：`9eeb25203c156d305a8a876d4662d21f47af4ebd` — `feat(p14-c): migrate Discover filtering, inline search and candidates`（6 个文件，未包含 P9/P10 WIP）。
-- 文档/证据提交、推送与三方核对记录在推送后写入 `docs/evidence/p14/p14c_sync.txt` 并同步到主报告 §10。
+- 文档/证据提交：`847a95c4359801df3afdb9bdccc3da4a3f584222` — `docs(p14-c): add Discover migration report and device evidence`（25 个文档/证据文件；日志以 `git add -f` 加入）。
+- 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `847a95c4359801df3afdb9bdccc3da4a3f584222`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）。
+- P9 推送后复核：27 MATCH / 0 DIFF；详细记录见 `docs/evidence/p14/p14c_sync.txt`，主报告 §10 已同步。
