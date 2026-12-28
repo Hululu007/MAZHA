@@ -7,7 +7,7 @@
 - 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
 - 交互层证据：`docs/evidence/p14/`
 
-> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页** 与 **P14-D：统一详情页**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)）；P14-E–J（Search、元数据、MaterialGlass 等）仍未完成，状态见第 9 节。
+> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页** 与 **P14-E：搜索页**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)）；P14-F–J（元数据、Fold 巡检、MaterialGlass、全局 UI 统一、回归）仍未完成，状态见第 9 节。
 
 ## 1. P14-A 结论
 
@@ -216,7 +216,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - **P14-B**：完成。Lumora 上游源码与许可证审计、采用边界与依赖清单见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)；审计证据在 `docs/evidence/p14/p14b_upstream_audit.txt`。
 - **P14-C**：完成。Discover 范围筛选、就地 TMDB 搜索、候选网格与状态反馈见 [`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)；源码提交 `9eeb25203c156d305a8a876d4662d21f47af4ebd`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-D**：完成。统一详情页的片源/线路独立切换区、首屏动作层级、单源/多源与线路状态、内外屏验收见 [`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)；源码提交 `5e782ec7ae969c52ec3571045df3af165cd3a5c6`，证据索引见 `docs/evidence/p14/README.md`。
-- **P14-E**：Search 搜索页迁移。
+- **P14-E**：完成。搜索页的 400ms 防抖与取消、历史持久化、范围/来源筛选恢复、加载/空/错状态与窄/宽窗口验收见 [`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)；源码提交 `20f0cc316b2b83727867c198fc12d1d72a812cb6`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-F**：全球/中国大陆元数据体系重建。
 - **P14-G**：Fold 内/外屏自适应全量巡检。
 - **P14-H**：MaterialGlass 播放器原型与采用边界。
@@ -240,3 +240,5 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - P14-D 自动化与真机：详情测试 7/7、详情相关回归 57/57、相邻测试 21/21；定向 analyze 24 条存量 issue、全量 366 条存量 info/warning、均为 0 error；build 2570 arm64 release 19,764,207 bytes（versionCode 4570）；Fold6 内屏 707.0×822.9dp / 外屏 368.8×905.1dp 完成片源/线路与查看集数真机验收；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14D_DETAIL_MIGRATION.md` 与 `docs/evidence/p14/`。
 - P14-D 文档/证据提交：`974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c` — `docs(p14-d): add detail migration report and device evidence`，显式暂存 27 个文档/证据文件（日志用 `git add -f`），推送 `origin/main`（`9c06f4c..974c6ab`）。
 - P14-D 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c`；P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14d_after_push.txt`）；记录见 `docs/evidence/p14/p14d_sync.txt`。
+- P14-E 源码提交：`20f0cc316b2b83727867c198fc12d1d72a812cb6` — `feat(p14-e): add search filters, state restore and accessible results`，显式暂存 4 个源/测试文件（新增 `search_filters.dart`、`p14_search_test.dart`，修改 `search_view.dart`、`search_strings.dart`），未包含任何 P9 文件。
+- P14-E 自动化与真机：搜索测试 7/7、相关回归 81/81；定向 analyze 1 条既有 info、全量 366 条存量 info/warning、均为 0 error；build 2571 arm64 release 19,772,599 bytes（versionCode 4571）；Fold6 内屏 707.0×822.9dp / 外屏 368.8×905.1dp 完成防抖、历史、筛选、空态与详情返回验证；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14E_SEARCH_MIGRATION.md` 与 `docs/evidence/p14/`。

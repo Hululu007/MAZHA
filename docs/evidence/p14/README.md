@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B / P14-C / P14-D）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28（设备本地时间）。
@@ -61,5 +61,29 @@
 | `p9_protected_sha256_check_p14d.txt` | P14-D 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p9_protected_sha256_check_p14d_after_push.txt` | P14-D 推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p14d_sync.txt` | P14-D 源码 `5e782ec` 与文档 `974c6ab` 提交、推送、三方核对与 P9 复核记录 |
+| `p14e_inner_search_idle.png` / `.xml` | build 2571 内屏搜索空闲页：输入框、最近搜索、本源热词；含既有来源历史 |
+| `p14e_inner_search_loading.png` | 输入 `dune` 后 400ms 防抖触发的搜索中状态 |
+| `p14e_inner_search_results.png` / `.xml` | 搜索中：筛选行、来源行、进度状态行与 5 列网格（键盘展开） |
+| `p14e_inner_all_results.png` / `.xml` | 搜索完成后的全部结果：6 源有结果、筛选与来源计数、5 列网格 |
+| `p14e_inner_movie_results.png` / `.xml` | 「电影」筛选空态「当前筛选下没有结果」与「清除筛选」按钮；实时命中缺少可识别 typeName |
+| `p14e_inner_other_results.png` / `.xml` | 「其他」范围命中（20 条未知类型结果），清除筛选后的结果页 |
+| `p14e_inner_source_ai.png` / `.xml` | 来源 AI剧 选中（selected=true）并按来源过滤，来源语义带结果数 |
+| `p14e_inner_hot_results.png` / `.xml` | 热词「寒夜怪谈」搜索：范围保持「其他」，来源重置，17 源有结果 |
+| `p14e_inner_submit.png` | 输入 `abcxyz` 并显式提交后的结果页（范围已清除筛选） |
+| `p14e_inner_history_final.png` / `.xml` | 退出/重进并清空输入后，最近搜索首项为 `abcxyz` |
+| `p14e_inner_detail_open.png` / `.xml` | 从过滤结果打开统一详情页（《怪谈设计师2》） |
+| `p14e_inner_back_preserved.png` / `.xml` | 详情返回后保留查询「寒夜怪谈」、范围与 AI剧 来源选中态 |
+| `p14e_outer_results.png` / `.xml` | 外屏 368.8×905.1dp：筛选 chips、来源横条、3 列结果；选中来源 chip 在视口外 |
+| `p14e_outer_all.png` / `.xml` | 外屏隐藏键盘后的全部结果，6 个范围 chips 与来源行可见 |
+| `p14e_outer_source.png` / `.xml` | 外屏切换哔哔合集来源后 selected=true、20 条结果 3 列布局 |
+| `p14e_outer_empty.png` / `.xml` | 外屏「电影」筛选空态与清除动作 |
+| `p14e_outer_cleared.png` | 外屏清除筛选后恢复结果 |
+| `p14e_inner_restored.png` / `.xml` | `cmd device_state state 3` 回内屏后查询与页面状态保留 |
+| `p14e_logcat.txt` | build 2571 真机日志 1870 行：11 条 engine frame-time clamping 告警、框架错误/溢出/FATAL 0、PROBE 367 |
+| `p14e_build_2571.log` / `p14e_build_2571.status.txt` | 2571 arm64 release 构建（Gradle 278.3s、18.9MB、BUILD_EXIT=0） |
+| `p14e_test_final.log` | P14-E 搜索测试 7/7（`00:04 +7: All tests passed!`） |
+| `p14e_regression1.log` | 搜索与相关回归 81/81 通过 |
+| `p14e_analyze_targeted.log` / `p14e_analyze_full.log` | 定向 1 条既有 info/0 error；全量 366 条存量 info/warning、0 error |
+| `p9_protected_sha256_check_p14e.txt` | P14-E 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`。
