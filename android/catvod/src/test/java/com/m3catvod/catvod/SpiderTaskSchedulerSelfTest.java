@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * SpiderTaskScheduler 自检（无 JUnit 依赖，javac + java 直接跑）。
@@ -25,6 +28,8 @@ public final class SpiderTaskSchedulerSelfTest {
         busyAfterAbandoned();
         queuedSameKeyDroppedOnAbandon();
         abandonedClearedAfterFinish();
+        interactionPausesBudget();
+        interactionHardCap();
         System.out.println("all " + passed + " assertions passed");
     }
 
@@ -67,8 +72,8 @@ public final class SpiderTaskSchedulerSelfTest {
         bg1.join(3000);
         bg2.join(3000);
 
-        int fgStart = indexOfFirst(log, "SPIDER start key=fg1");
-        int bgStart = indexOfFirst(log, "SPIDER start key=bg1");
+        int fgStart = indexOfContaining(log, "key=fg1 state=running");
+        int bgStart = indexOfContaining(log, "key=bg1 state=running");
         check(fgStart >= 0 && bgStart >= 0, "前台与后台都执行了");
         check(fgStart < bgStart, "前台先于后台派发（fg=" + fgStart + ", bg=" + bgStart + "）");
     }
@@ -308,10 +313,83 @@ public final class SpiderTaskSchedulerSelfTest {
         Thread.sleep(200);
         String snapshot = scheduler.snapshot();
         check(snapshot.contains("abandoned=[]"), "旧任务结束后 abandoned 清空：" + snapshot);
-        check(log.stream().anyMatch(l -> l.contains("SPIDER released key=reuse")), "记到 key 释放");
+        check(log.stream().anyMatch(l -> l.contains("key=reuse state=released")), "记到 key 释放");
 
         String value = scheduler.call("reuse", true, () -> "again", 5);
         check("again".equals(value), "释放后同 key 可正常执行");
+    }
+
+    // 10) 交互期间普通预算暂停；交互结束后继续等待原任务返回
+    private static void interactionPausesBudget() throws Exception {
+        List<String> log = Collections.synchronizedList(new ArrayList<>());
+        SpiderTaskScheduler scheduler = new SpiderTaskScheduler(1, log::add);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean active = new AtomicBoolean(true);
+        AtomicReference<String> got = new AtomicReference<>();
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        long start = System.currentTimeMillis();
+
+        Thread worker = new Thread(() -> {
+            try {
+                got.set(scheduler.call("interactive", true, () -> {
+                    started.countDown();
+                    release.await();
+                    return "interactive-ok";
+                }, 1, active::get, 5));
+            } catch (Throwable t) {
+                error.set(t);
+            }
+        });
+        worker.start();
+        check(started.await(2, TimeUnit.SECONDS), "交互任务已开始执行");
+        Thread.sleep(1500);
+        check(worker.isAlive(), "交互活跃期间调用方仍等待（超过普通 1s 预算）");
+        active.set(false);
+        Thread.sleep(350);
+        check(worker.isAlive(), "交互结束后等待原任务继续完成");
+        release.countDown();
+        worker.join(3000);
+        long cost = System.currentTimeMillis() - start;
+        check(!worker.isAlive(), "交互结束后调用方收尾");
+        check(error.get() == null && "interactive-ok".equals(got.get()), "返回原交互任务结果");
+        check(cost >= 1500 && cost < 3500, "总耗时符合交互暂停语义，实际=" + cost + "ms");
+        check(log.stream().anyMatch(l -> l.contains("interaction=1")), "日志记录交互暂停");
+        check(log.stream().anyMatch(l -> l.contains("interaction=0")), "日志记录交互结束恢复预算");
+    }
+
+    // 11) 交互持续超过硬上限时按超时放弃，站点在任务真正结束后释放
+    private static void interactionHardCap() throws Exception {
+        List<String> log = Collections.synchronizedList(new ArrayList<>());
+        SpiderTaskScheduler scheduler = new SpiderTaskScheduler(1, log::add);
+        CountDownLatch release = new CountDownLatch(1);
+        long start = System.currentTimeMillis();
+        boolean timedOut = false;
+        try {
+            scheduler.call("interactive-hard", true, () -> {
+                release.await();
+                return "late";
+            }, 1, () -> true, 2);
+        } catch (IllegalStateException expected) {
+            timedOut = true;
+        }
+        long cost = System.currentTimeMillis() - start;
+        check(timedOut, "交互持续超过硬上限时调用方超时");
+        check(cost >= 1700 && cost < 4000, "硬上限约 2s，实际=" + cost + "ms");
+        check(scheduler.snapshot().contains("abandoned=[interactive-hard]"), "硬超时后站点保持占用");
+        release.countDown();
+        Thread.sleep(200);
+    }
+
+    private static int indexOfContaining(List<String> log, String needle) {
+        synchronized (log) {
+            for (int i = 0; i < log.size(); i++) {
+                if (log.get(i).contains(needle)) {
+                    return i;
+                }
+            }
+        }
+        return -1;
     }
 
     private static int indexOfFirst(List<String> log, String prefix) {

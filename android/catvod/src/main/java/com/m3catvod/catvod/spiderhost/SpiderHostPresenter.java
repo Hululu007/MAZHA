@@ -20,4 +20,12 @@ public interface SpiderHostPresenter {
 
     /** Start the web flow. The result says whether the request was accepted, with a stable code. */
     OpenWebResult openWeb(SpiderWebOptions options);
+
+    /**
+     * Start the web flow with a host interaction id so the service can observe its lifecycle.
+     * Presenters that do not need lifecycle tracking keep the original method.
+     */
+    default OpenWebResult openWeb(String interactionId, SpiderWebOptions options) {
+        return openWeb(options);
+    }
 }

@@ -10,6 +10,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 /**
  * Spider 调用调度器（SOURCE-P2-03）。
@@ -142,6 +143,23 @@ final class SpiderTaskScheduler {
      */
     String call(String taskId, String key, boolean foreground, Callable<String> callable,
                 int seconds) throws Exception {
+        return call(taskId, key, foreground, callable, seconds, null, seconds);
+    }
+
+    /**
+     * P13-R3-E：交互感知的等待。
+     *
+     * <p>正常预算只累计「没有交互」的时间；[keepWaitingWhile] 为 true 时暂停消耗，直到交互
+     * 结束或总等待到达 [maxSeconds] 硬上限。供 Spider playerContent 阻塞在 host.dialog /
+     * 扫码 / 用户确认等交互时使用，避免调用方按普通页面预算提前放弃。
+     */
+    String call(String key, boolean foreground, Callable<String> callable, int seconds,
+                BooleanSupplier keepWaitingWhile, int maxSeconds) throws Exception {
+        return call(null, key, foreground, callable, seconds, keepWaitingWhile, maxSeconds);
+    }
+
+    String call(String taskId, String key, boolean foreground, Callable<String> callable,
+                int seconds, BooleanSupplier keepWaitingWhile, int maxSeconds) throws Exception {
         final String effectiveKey = key == null ? "" : key;
         final String effectiveTaskId = (taskId == null || taskId.isEmpty())
                 ? "auto-" + seq.incrementAndGet() : taskId;
@@ -156,7 +174,10 @@ final class SpiderTaskScheduler {
         }
         Task task = submit(effectiveTaskId, effectiveKey, foreground, callable);
         try {
-            return task.future.get(seconds, TimeUnit.SECONDS);
+            if (keepWaitingWhile == null) {
+                return task.future.get(seconds, TimeUnit.SECONDS);
+            }
+            return awaitWithInteraction(task, seconds, keepWaitingWhile, maxSeconds);
         } catch (TimeoutException timeout) {
             int dropped;
             boolean neverStarted;
@@ -190,6 +211,60 @@ final class SpiderTaskScheduler {
                 throw (Exception) cause;
             }
             throw new IllegalStateException(String.valueOf(cause.getMessage()), cause);
+        }
+    }
+
+    /**
+     * 每 200ms 采样一次交互态：交互期间不计入普通预算，交互结束后从剩余预算继续。
+     * 总等待不能超过 maxSeconds；如果正常预算用尽且没有交互，按原有超时语义抛 TimeoutException。
+     */
+    private String awaitWithInteraction(Task task, int normalSeconds, BooleanSupplier keepWaitingWhile,
+            int maxSeconds) throws InterruptedException, ExecutionException, TimeoutException {
+        final long hardDeadline = System.nanoTime()
+                + TimeUnit.SECONDS.toNanos(Math.max(normalSeconds, maxSeconds));
+        long remainingNanos = TimeUnit.SECONDS.toNanos(Math.max(0, normalSeconds));
+        long last = System.nanoTime();
+        boolean active = false;
+        while (true) {
+            long now = System.nanoTime();
+            boolean activeNow;
+            try {
+                activeNow = keepWaitingWhile.getAsBoolean();
+            } catch (Throwable ignored) {
+                activeNow = false;
+            }
+            long elapsed = Math.max(0L, now - last);
+            last = now;
+            if (!activeNow) {
+                remainingNanos -= elapsed;
+            }
+            if (activeNow != active) {
+                if (activeNow) {
+                    log("SPIDER wait task=" + task.taskId + " key=" + task.key
+                            + " interaction=1 paused_at_left="
+                            + TimeUnit.NANOSECONDS.toMillis(Math.max(0L, remainingNanos)) + "ms");
+                } else {
+                    log("SPIDER wait task=" + task.taskId + " key=" + task.key
+                            + " interaction=0 budget_resumed_left="
+                            + TimeUnit.NANOSECONDS.toMillis(Math.max(0L, remainingNanos)) + "ms");
+                }
+                active = activeNow;
+            }
+            if (now >= hardDeadline || (!activeNow && remainingNanos <= 0L)) {
+                throw new TimeoutException();
+            }
+            long slice = Math.min(TimeUnit.MILLISECONDS.toNanos(200), hardDeadline - now);
+            if (!activeNow) {
+                slice = Math.min(slice, remainingNanos);
+            }
+            if (slice <= 0L) {
+                throw new TimeoutException();
+            }
+            try {
+                return task.future.get(slice, TimeUnit.NANOSECONDS);
+            } catch (TimeoutException ignored) {
+                // 继续采样交互态或等待任务完成
+            }
         }
     }
 

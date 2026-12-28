@@ -24,8 +24,15 @@ import android.view.WindowManager
  */
 object WindowAddProbe {
 
-    /** 关掉它即恢复原样（不装代理），用于对比与回归。 */
-    const val ENABLED = true
+    /**
+     * 关掉它即恢复原样（不装代理），用于对比与回归。
+     *
+     * P13-R3 E：Android 15 的 Dialog.<init> 会把 Context.getSystemService(WINDOW_SERVICE)
+     * 的结果直接 cast 给 WindowManagerImpl；这个只读代理不是该类型，导致 host.dialog 在弹窗
+     * 创建阶段 ClassCastException。P9 的报告已记录该风险。host dialog 是正式功能，因此默认
+     * 不再包装 WindowManager；需要取证时再临时改回并接受原生 Dialog 不可用的限制。
+     */
+    const val ENABLED = false
 
     private const val TAG = "M3CatVod"
     private const val MAX_DUMPS = 6

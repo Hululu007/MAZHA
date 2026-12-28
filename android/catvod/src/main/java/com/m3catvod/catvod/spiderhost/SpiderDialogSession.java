@@ -381,6 +381,11 @@ public final class SpiderDialogSession {
         return defaultButtons;
     }
 
+    /** Whether the dialog currently renders a QR payload; never exposes the payload itself. */
+    public synchronized boolean hasQrcode() {
+        return qrcode != null && !qrcode.isEmpty();
+    }
+
     public String getTitle() {
         return title;
     }

@@ -135,13 +135,16 @@ class SpiderHostUi(private val activity: Activity) : SpiderHostPresenter {
         }
     }
 
-    override fun openWeb(options: SpiderWebOptions): OpenWebResult {
+    override fun openWeb(options: SpiderWebOptions): OpenWebResult =
+        openWeb("", options)
+
+    override fun openWeb(interactionId: String, options: SpiderWebOptions): OpenWebResult {
         if (!isAvailable()) {
             return OpenWebResult.failure(
                 SpiderHostException.OPENWEB_NO_ACTIVITY, "No foreground Activity for openWeb")
         }
         return try {
-            activity.startActivity(SpiderWebActivity.intent(activity, options.toJson()))
+            activity.startActivity(SpiderWebActivity.intent(activity, options.toJson(), interactionId))
             OpenWebResult.success()
         } catch (error: Throwable) {
             OpenWebResult.failure(

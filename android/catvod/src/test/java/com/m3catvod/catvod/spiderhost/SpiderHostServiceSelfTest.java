@@ -56,6 +56,7 @@ public final class SpiderHostServiceSelfTest {
         run("service: concurrent dialogs are independent", SpiderHostServiceSelfTest::testConcurrent);
         run("service: disabled button ignores submit", SpiderHostServiceSelfTest::testDisabledButton);
         run("service: openWeb result passthrough and failure codes", SpiderHostServiceSelfTest::testOpenWeb);
+        run("service: status exposes redacted dialog/web interaction lifecycle", SpiderHostServiceSelfTest::testStatus);
 
         System.out.println();
         System.out.println(failed == 0 ? "ALL PASSED (" + PASSED.size() + " checks)"
@@ -518,6 +519,47 @@ public final class SpiderHostServiceSelfTest {
         f.shutdown();
     }
 
+    private static void testStatus() throws Exception {
+        Fixture f = new Fixture();
+        Map<String, Object> idle = f.service.status();
+        check("status idle", ((Integer) idle.get("dialogs")) == 0
+                && ((Integer) idle.get("webFlows")) == 0 && Boolean.FALSE.equals(idle.get("interaction")));
+
+        CompletableFuture<String> dialog = f.service.dialog(
+                "{\"message\":\"m\",\"qrcode\":\"qr-payload-secret\"}", null);
+        SpiderDialogSession session = f.presenter.lastPresented();
+        Map<String, Object> active = f.service.status();
+        check("status dialog active", ((Integer) active.get("dialogs")) == 1
+                && Boolean.TRUE.equals(active.get("interaction"))
+                && session.getId().equals(active.get("dialogId"))
+                && Boolean.TRUE.equals(active.get("hasQrcode"))
+                && Boolean.FALSE.equals(active.get("busy")));
+        check("status redacts qr payload",
+                !active.toString().contains("qr-payload-secret")
+                        && !active.keySet().contains("qrcode"));
+
+        OpenWebResult open = f.service.openWeb("{\"url\":\"https://example.com/b\"}");
+        check("openWeb accepted", open.isOk());
+        Map<String, Object> withWeb = f.service.status();
+        check("web flow tracked with interaction id",
+                ((Integer) withWeb.get("webFlows")) == 1
+                        && f.presenter.lastInteractionId != null
+                        && !f.presenter.lastInteractionId.isEmpty()
+                        && Boolean.TRUE.equals(withWeb.get("interaction")));
+        f.service.finishWebInteraction(f.presenter.lastInteractionId);
+        check("web flow closes", ((Integer) f.service.status().get("webFlows")) == 0);
+
+        f.presenter.failOpenWeb = true;
+        f.service.openWeb("{\"url\":\"https://example.com/c\"}");
+        check("failed openWeb leaves no web flow", ((Integer) f.service.status().get("webFlows")) == 0);
+        f.presenter.failOpenWeb = false;
+
+        session.dismissByUser();
+        dialog.get(1, TimeUnit.SECONDS);
+        check("status dialog clears after dismiss", ((Integer) f.service.status().get("dialogs")) == 0);
+        f.shutdown();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static final class Fixture {
@@ -552,6 +594,7 @@ public final class SpiderHostServiceSelfTest {
         final List<SpiderDialogSession> dismissed = Collections.synchronizedList(new ArrayList<>());
         final AtomicInteger openWebCalls = new AtomicInteger();
         volatile SpiderWebOptions lastOpenWeb;
+        volatile String lastInteractionId;
 
         @Override public boolean isAvailable() { return available; }
 
@@ -573,6 +616,11 @@ public final class SpiderHostServiceSelfTest {
             if (failOpenWeb) throw new IllegalStateException("open failed");
             if (openWebNull) return null;
             return OpenWebResult.success();
+        }
+
+        @Override public OpenWebResult openWeb(String interactionId, SpiderWebOptions options) {
+            lastInteractionId = interactionId;
+            return openWeb(options);
         }
 
         SpiderDialogSession lastPresented() { return presented.get(presented.size() - 1); }

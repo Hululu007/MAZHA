@@ -23,6 +23,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.m3catvod.catvod.spiderhost.SpiderHostException
+import com.m3catvod.catvod.spiderhost.SpiderHostService
 import com.m3catvod.catvod.spiderhost.SpiderWebOptions
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -37,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class SpiderWebActivity : Activity() {
     private var webView: WebView? = null
     private var options: SpiderWebOptions? = null
+    private var interactionId: String = ""
     private val main = Handler(Looper.getMainLooper())
     private val finishedOnce = AtomicBoolean(false)
     @Volatile private var resumed = false
@@ -66,6 +68,7 @@ class SpiderWebActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppWindowGuard.enterOwnedWindow()
+        interactionId = intent?.getStringExtra(EXTRA_INTERACTION_ID) ?: ""
         val raw = intent?.getStringExtra(EXTRA_WEB)
         val parsed = SpiderWebOptions.parse(raw)
         if (parsed == null) {
@@ -205,6 +208,7 @@ class SpiderWebActivity : Activity() {
 
     private fun finishWith(code: String, message: String?) {
         if (!finishedOnce.compareAndSet(false, true)) return
+        SpiderHostService.get().finishWebInteraction(interactionId)
         val data = Intent().putExtra(EXTRA_RESULT_CODE, code)
         if (message != null) data.putExtra(EXTRA_RESULT_MESSAGE, message)
         setResult(if (code == RESULT_OK_STRING) RESULT_OK else RESULT_CANCELED, data)
@@ -212,6 +216,7 @@ class SpiderWebActivity : Activity() {
     }
 
     override fun onDestroy() {
+        SpiderHostService.get().finishWebInteraction(interactionId)
         main.removeCallbacks(checkLogin)
         try {
             webView?.stopLoading()
@@ -224,6 +229,7 @@ class SpiderWebActivity : Activity() {
 
     companion object {
         const val EXTRA_WEB = "spider_host_web"
+        const val EXTRA_INTERACTION_ID = "spider_host_web_interaction"
         const val EXTRA_RESULT_CODE = "spider_host_web_code"
         const val EXTRA_RESULT_MESSAGE = "spider_host_web_message"
         const val RESULT_OK_STRING = "OK"
@@ -233,8 +239,10 @@ class SpiderWebActivity : Activity() {
         const val LOAD_FAILED = "SPIDER_HOST_OPENWEB_LOAD_FAILED"
         private const val POLL_MS = 1000L
 
-        fun intent(context: Context, optionsJson: String): Intent =
-            Intent(context, SpiderWebActivity::class.java).putExtra(EXTRA_WEB, optionsJson)
+        fun intent(context: Context, optionsJson: String, interactionId: String = ""): Intent =
+            Intent(context, SpiderWebActivity::class.java)
+                .putExtra(EXTRA_WEB, optionsJson)
+                .putExtra(EXTRA_INTERACTION_ID, interactionId)
 
         private val BLOCKED_SCHEMES = setOf("file", "content", "javascript", "data", "about", "intent")
 

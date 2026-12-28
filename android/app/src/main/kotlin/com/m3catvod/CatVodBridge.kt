@@ -116,9 +116,30 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 result.success(null)
             }
 
+            // P13-R3：同步 OAuth token 会话（如 UC 电视端），与 Cookie 分槽。
+            "setPanToken" -> {
+                engine.setPanToken(
+                    call.argument<String>("provider") ?: "",
+                    call.argument<String>("token") ?: "",
+                )
+                result.success(null)
+            }
+
             // P13：核对回环媒体地址是否属于真实 Guard 自己的 ProxyOrigin。
             "isGuardProxyUrl" -> runAsync(result) {
                 engine.isGuardProxyUrl(call.argument<String>("url") ?: "")
+            }
+
+            // P13-R3：读取真实 Guard 网盘解析器注册的线路表（provider → 线路名前缀）。
+            "guardPanLineMap" -> runAsync(result) {
+                engine.guardPanLineMap(requireArg(call, "site"))
+            }
+
+            // P13-R3-E：脱敏的原生 Spider 交互状态，供播放恢复/动态超时协调。
+            "spiderHostStatus" -> {
+                result.success(
+                    com.m3catvod.catvod.spiderhost.SpiderHostService.get().status()
+                )
             }
 
             "liveContent" -> runAsync(result) {

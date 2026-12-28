@@ -1,6 +1,7 @@
 package com.m3catvod.catvod.spiderhost;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -9,6 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
@@ -25,6 +27,8 @@ public final class SpiderHostService {
     private final long timeoutMs;
     private final ScheduledExecutorService scheduler;
     private final ConcurrentHashMap<String, SpiderDialogSession> sessions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Long> webFlows = new ConcurrentHashMap<>();
+    private final AtomicLong webSequence = new AtomicLong();
     private final Object presenterLock = new Object();
     private volatile SpiderHostPresenter presenter;
 
@@ -149,15 +153,59 @@ public final class SpiderHostService {
         if (current == null || !presenterAvailable()) {
             return OpenWebResult.failure(SpiderHostException.OPENWEB_NO_ACTIVITY, "no Activity presenter attached");
         }
+        final String interactionId =
+                "web-" + Long.toHexString(System.nanoTime()) + "-" + webSequence.incrementAndGet();
+        webFlows.put(interactionId, System.nanoTime());
         try {
-            OpenWebResult result = current.openWeb(parsed);
+            OpenWebResult result = current.openWeb(interactionId, parsed);
             if (result == null) {
+                webFlows.remove(interactionId);
                 return OpenWebResult.failure(SpiderHostException.OPENWEB_NO_HANDLER, "presenter returned no result");
+            }
+            if (!result.isOk()) {
+                webFlows.remove(interactionId);
             }
             return result;
         } catch (Throwable error) {
+            webFlows.remove(interactionId);
             return OpenWebResult.failure(SpiderHostException.PRESENTER_FAILED, describe(error));
         }
+    }
+
+    /** Called by the web activity when the user closes it or a login cookie group completes. */
+    public void finishWebInteraction(String interactionId) {
+        if (interactionId != null && !interactionId.isEmpty()) {
+            webFlows.remove(interactionId);
+        }
+    }
+
+    /**
+     * Redacted state for Dart-side recovery/timeout coordination. No dialog input values,
+     * QR payloads, cookies or URLs are exposed.
+     */
+    public Map<String, Object> status() {
+        int dialogs = 0;
+        String dialogId = "";
+        boolean hasQrcode = false;
+        boolean busy = false;
+        for (SpiderDialogSession session : sessions.values()) {
+            if (session.isFinished()) continue;
+            dialogs++;
+            if (dialogId.isEmpty()) {
+                dialogId = session.getId();
+                hasQrcode = session.hasQrcode();
+                busy = session.isBusy();
+            }
+        }
+        int webs = webFlows.size();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("dialogs", dialogs);
+        out.put("dialogId", dialogId);
+        out.put("hasQrcode", hasQrcode);
+        out.put("busy", busy);
+        out.put("webFlows", webs);
+        out.put("interaction", dialogs > 0 || webs > 0);
+        return out;
     }
 
     /** Fail every pending dialog with a stable code (engine destroy / Activity detach). */

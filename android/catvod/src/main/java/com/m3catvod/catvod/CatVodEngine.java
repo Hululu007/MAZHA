@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 import dalvik.system.DexClassLoader;
 
@@ -68,6 +69,11 @@ public final class CatVodEngine {
     private final Map<String, Spider> spiders = new ConcurrentHashMap<>();
     /** P13：Dart 侧同步来的各网盘会话（provider → cookie）；只驻留进程内，不写入日志。 */
     private final Map<String, String> panCookies = new ConcurrentHashMap<>();
+    /**
+     * P13-R3：需要 OAuth token 的网盘会话（如 UC 电视端）。只驻留进程内，
+     * 日志只打印长度，绝不打印 token/refresh_token 内容。
+     */
+    private final Map<String, String> panTokens = new ConcurrentHashMap<>();
     /** P13：最近一次进入 playerContent 的真实 Guard 类加载器，用于核对本地代理归属。 */
     /**
      * P13：真实 Guard playerContent 最近返回的回环媒体地址。Guard 的播放器返回
@@ -111,6 +117,125 @@ public final class CatVodEngine {
                 + " uid=" + next.contains("__uid"));
     }
 
+    /**
+     * P13-R3：同步需要 OAuth token 的网盘会话（provider → token JSON）。
+     *
+     * 这和 Cookie 会话分开保存：UC 电视端的 access_token / refresh_token
+     * 与网页 Cookie 不是一套凭据，不能用 Cookie 冒充。空串表示清除。
+     */
+    public void setPanToken(String provider, String token) {
+        String key = provider == null ? "" : provider.trim().toLowerCase();
+        String next = token == null ? "" : token.trim();
+        if (key.isEmpty()) return;
+        String previous = panTokens.getOrDefault(key, "");
+        if (next.equals(previous)) return;
+        if (next.isEmpty()) {
+            panTokens.remove(key);
+            Log.i(TAG, "pan token cleared provider=" + key);
+            return;
+        }
+        panTokens.put(key, next);
+        Log.i(TAG, "pan token ready provider=" + key + " len=" + next.length());
+    }
+
+    /**
+     * P13-R3：读取真实 Guard 已注册的网盘线路表（provider → 线路名前缀）。
+     *
+     * 该表由 Guard 自己的 Cloud_quark / Cloud_uc / Cloud_ali / Cloud_baidu
+     * 初始化代码写入，是「实际解析器类型」证据；Dart 不依赖中文家族别名判断。
+     */
+    public String guardPanLineMap(String key) {
+        JSONObject out = new JSONObject();
+        try {
+            if (key == null || key.trim().isEmpty()) {
+                out.put("guard", false);
+                return out.toString();
+            }
+            Spider current = spider(key);
+            if (current == null) {
+                out.put("guard", false);
+                return out.toString();
+            }
+            Spider real = guardRealSpider(current);
+            boolean guard = isGuardSpider(current) || isGuardSpider(real);
+            out.put("guard", guard);
+            if (!guard) return out.toString();
+            ClassLoader loader = real.getClass().getClassLoader();
+            if (loader == null) loader = current.getClass().getClassLoader();
+            if (loader == null) loader = Thread.currentThread().getContextClassLoader();
+            if (loader == null) {
+                out.put("lines", new JSONObject());
+                return out.toString();
+            }
+            JSONObject lines = new JSONObject();
+            readGuardPanLines(lines, "quark", loader,
+                    "com.github.catvod.spider.merge.J", "g1", "q");
+            readGuardPanLines(lines, "uc", loader,
+                    "com.github.catvod.spider.merge.lF", "Zm", "dT");
+            readGuardPanLines(lines, "aliyun", loader,
+                    "com.github.catvod.spider.merge.i3", "v", "KJ");
+            readGuardPanLines(lines, "baidu", loader,
+                    "com.github.catvod.spider.merge.N0", "Nl", "t0");
+            out.put("lines", lines);
+            return out.toString();
+        } catch (Throwable error) {
+            Log.i(TAG, "guard pan line map failed site=" + (key == null ? "" : key)
+                    + " :: " + error.getClass().getSimpleName());
+            try {
+                out.put("lines", new JSONObject());
+            } catch (Throwable ignored) {
+            }
+            return out.toString();
+        }
+    }
+
+    private static boolean isGuardSpider(Spider spider) {
+        return spider != null && spider.getClass().getSimpleName().endsWith("Guard");
+    }
+
+    private static Spider guardRealSpider(Spider spider) {
+        if (spider == null) return null;
+        try {
+            for (Class<?> c = spider.getClass(); c != null && c != Spider.class && c != Object.class;
+                 c = c.getSuperclass()) {
+                for (Field field : c.getDeclaredFields()) {
+                    if (Modifier.isStatic(field.getModifiers())) continue;
+                    if (!Spider.class.isAssignableFrom(field.getType())) continue;
+                    field.setAccessible(true);
+                    Object value = field.get(spider);
+                    if (value instanceof Spider && value != spider) {
+                        return (Spider) value;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return spider;
+    }
+
+    private static void readGuardPanLines(JSONObject out, String provider, ClassLoader loader,
+                                          String className, String factory, String fieldName) {
+        try {
+            Class<?> type = Class.forName(className, true, loader);
+            Object instance = type.getMethod(factory).invoke(null);
+            if (instance == null) return;
+            Field field = type.getDeclaredField(fieldName);
+            field.setAccessible(true);
+            Object raw = field.get(instance);
+            if (!(raw instanceof List)) return;
+            JSONArray lines = new JSONArray();
+            for (Object item : (List<?>) raw) {
+                if (item == null) continue;
+                String line = item.toString().trim();
+                if (!line.isEmpty() && lines.length() < 64) lines.put(line);
+            }
+            if (lines.length() > 0) out.put(provider, lines);
+        } catch (Throwable error) {
+            Log.i(TAG, "guard pan line map skip provider=" + provider + " :: "
+                    + error.getClass().getSimpleName());
+        }
+    }
+
     /** 给 spider 调用做硬超时用的线程池。 */
     private final java.util.concurrent.ExecutorService io =
             java.util.concurrent.Executors.newCachedThreadPool();
@@ -140,6 +265,12 @@ public final class CatVodEngine {
      * UI 只能看到超时。搜索保持 10 s 预算以配合单源 9 s 的聚合搜索。
      */
     private static final int PAGE_BUDGET_SECONDS = 20;
+
+    /**
+     * P13-R3-E：播放过程中出现 host.dialog / host.openWeb 交互时，普通 20s 页面预算暂停，
+     * 直到交互结束并继续累计剩余预算；总等待硬上限与 Dart 交互超时保持同一量级。
+     */
+    private static final int INTERACTION_BUDGET_SECONDS = 150;
 
     /**
      * spider 专用线程，**必须带 Looper**。
@@ -1019,6 +1150,15 @@ public final class CatVodEngine {
         return scheduler.call(taskId, key, foreground, task, seconds);
     }
 
+    /** P13-R3-E：交互期间暂停普通预算的调用等待（供 playerContent 的 dialog/openWeb 使用）。 */
+    private String withInteractionTimeout(String key,
+            java.util.concurrent.Callable<String> task, int seconds, int maxSeconds) throws Exception {
+        return scheduler.call(key, true, task, seconds, () -> {
+            Object value = SpiderHostService.get().status().get("interaction");
+            return Boolean.TRUE.equals(value);
+        }, maxSeconds);
+    }
+
     /** 取消一个正在排队/正在执行的 spider 任务（不提前释放槽位）。 */
     public void cancelTask(String taskId, String reason) {
         scheduler.cancel(taskId, reason);
@@ -1272,7 +1412,7 @@ public final class CatVodEngine {
      * P13：真实 Guard 壳把网盘登录态保存在自身加载器里的单例中；把 MAZHA 的
      * 各网盘 web 会话同步进去，避免 playerContent 再触发壳内原生扫码弹窗。
      */
-    private void injectGuardPanCookie(Spider spider) {
+    private void injectGuardPanCookie(Spider spider, String flag) {
         if (spider == null) return;
         if (!spider.getClass().getSimpleName().endsWith("Guard")) return;
         String quarkCookie = panCookies.getOrDefault("quark", "");
@@ -1344,10 +1484,64 @@ public final class CatVodEngine {
                             gc.set(lf, ucCookie);
                         }
                         Field ow = lfClass.getField("OW");
+                        // Cloud_uc.playerContent 会拿静态 N（上一次播放线路）和 str 去掉
+                        // “智/无限/存”后的值比较；不一致就调用 lF.xa()，其内部会弹 Guard
+                        // 自己的 UC 扫码登录。注入的会话已由 Dart 侧校验并读回，这里把
+                        // 本次真实播放 flag 同步给它，避免把正常播放误判成线路切换。
+                        String lineState = "";
+                        try {
+                            Class<?> uc = Class.forName("com.github.catvod.spider.Cloud_uc", true, loader);
+                            Field n = uc.getDeclaredField("N");
+                            n.setAccessible(true);
+                            n.set(null, flag == null ? "" : flag);
+                            Field tf = uc.getDeclaredField("tF");
+                            tf.setAccessible(true);
+                            tf.setBoolean(null, true);
+                            lineState = " N=" + (flag == null ? "" : flag);
+                        } catch (Throwable error) {
+                            Log.i(TAG, "guard uc line state failed: " + error.getClass().getSimpleName());
+                        }
+                        String tokenState = "";
+                        String ucTvToken = panTokens.getOrDefault("uctv", "");
+                        if (!ucTvToken.isEmpty()) {
+                            // P13-R3：Guard 的 UC 电视端会话是 SC(access_token / refresh_token /
+                            // device_id)，与网页 Cookie 分开。之前只注入 Cookie，Cloud_uc 在
+                            // F5.SN() 为空时直接走 lF.cp() 返回“需再扫码”，因此必须把
+                            // Dart 校验/刷新后的电视端会话写入 lF.F5；日志只打印长度。
+                            Class<?> scClass = Class.forName(
+                                    "com.github.catvod.spider.merge.SC", true, loader);
+                            Object sc = scClass.getMethod("Gc", String.class).invoke(null, ucTvToken);
+                            if (sc == null) {
+                                throw new IllegalStateException("uc tv token discarded");
+                            }
+                            String access = String.valueOf(scClass.getMethod("SN").invoke(sc));
+                            String refresh = String.valueOf(scClass.getMethod("tF").invoke(sc));
+                            if (access.isEmpty() || refresh.isEmpty()) {
+                                throw new IllegalStateException("uc tv token fields empty");
+                            }
+                            String deviceId = "";
+                            try {
+                                deviceId = new JSONObject(ucTvToken).optString("device_id", "").trim();
+                            } catch (Throwable ignored) {
+                            }
+                            if (deviceId.isEmpty()) {
+                                throw new IllegalStateException("uc tv device id missing");
+                            }
+                            scClass.getMethod("q", String.class).invoke(sc, deviceId);
+                            lfClass.getField("F5").set(lf, sc);
+                            // Guard 的登录回调把 refresh_token 同时写入 lF.OW；Cloud_uc
+                            // 只有在 Gc 与 OW 都非空时才走已授权的 token 分支。
+                            ow.set(lf, refresh);
+                            tokenState = " F5.access=" + access.length()
+                                    + " F5.refresh=" + refresh.length()
+                                    + " F5.device=" + deviceId.length();
+                        }
                         Log.i(TAG, "guard uc cookie injected site=" + spider.getClass().getSimpleName()
                                 + " real=" + real.getClass().getSimpleName()
                                 + " Gc.len=" + String.valueOf(gc.get(lf)).length()
-                                + " OW.len=" + String.valueOf(ow.get(lf)).length());
+                                + " Gc.keys=" + cookieKeys(String.valueOf(gc.get(lf)))
+                                + " OW.len=" + String.valueOf(ow.get(lf)).length() + lineState
+                                + tokenState);
                     }
                 } catch (Throwable error) {
                     Log.i(TAG, "guard uc cookie inject failed site=" + spider.getClass().getSimpleName()
@@ -1361,9 +1555,9 @@ public final class CatVodEngine {
                     zh.setAccessible(true);
                     zh.set(null, baiduCookie);
                     try {
-                        Field flag = baidu.getDeclaredField("i");
-                        flag.setAccessible(true);
-                        flag.setBoolean(null, true);
+                        Field loggedIn = baidu.getDeclaredField("i");
+                        loggedIn.setAccessible(true);
+                        loggedIn.setBoolean(null, true);
                     } catch (Throwable ignored) {
                     }
                     Class<?> stateClass = Class.forName("com.github.catvod.spider.merge.N0", true, loader);
@@ -1407,6 +1601,48 @@ public final class CatVodEngine {
             }
         }
         return "";
+    }
+
+    /** P13-R3：仅输出 cookie 的键名，便于核对 Guard 内部 Cookie 归一化结果。 */
+    private static String cookieKeys(String cookie) {
+        if (cookie == null || cookie.isEmpty()) return "-";
+        StringBuilder out = new StringBuilder();
+        for (String part : cookie.split(";")) {
+            int split = part.indexOf('=');
+            if (split <= 0) continue;
+            String key = part.substring(0, split).trim();
+            if (key.isEmpty() || key.length() > 40) continue;
+            boolean safe = true;
+            for (int i = 0; i < key.length(); i++) {
+                char c = key.charAt(i);
+                if (!(Character.isLetterOrDigit(c) || c == '_' || c == '-' || c == '.')) {
+                    safe = false;
+                    break;
+                }
+            }
+            if (!safe) continue;
+            if (out.length() > 0) out.append(',');
+            out.append(key);
+            if (out.length() > 120) break;
+        }
+        return out.length() == 0 ? "-" : out.toString();
+    }
+
+    /** P13-R3：Guard 错误提示脱敏后才进日志（去 URL、长 token，限长）。 */
+    private static String guardMessage(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        try {
+            JSONObject root = new JSONObject(raw);
+            String msg = root.optString("msg", "").trim();
+            if (msg.isEmpty()) msg = root.optString("message", "").trim();
+            if (msg.isEmpty()) return "";
+            msg = msg.replaceAll("(?i)https?://\\S+", "<url>");
+            msg = msg.replaceAll("[A-Za-z0-9_+/=.-]{16,}", "<redacted>");
+            msg = msg.replaceAll("[\\r\\n\\t]+", " ").trim();
+            return msg.length() > 160 ? msg.substring(0, 160) : msg;
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     private static void setPrivateField(Class<?> type, Object target, String name, String value)
@@ -1460,14 +1696,18 @@ public final class CatVodEngine {
         Log.i(TAG, LogSafe.playerRequest(key, flag, id, vipFlags));
         try {
             Spider current = spider(key);
-            String raw = withTimeout(key, true, () -> {
-                injectGuardPanCookie(current);
+            String raw = withInteractionTimeout(key, () -> {
+                injectGuardPanCookie(current, flag);
                 return current.playerContent(flag, id,
                         vipFlags == null ? new ArrayList<>() : vipFlags);
-            }, PAGE_BUDGET_SECONDS);
+            }, PAGE_BUDGET_SECONDS, INTERACTION_BUDGET_SECONDS);
             rememberGuardPlayerUrl(raw, current);
             // P2-08A：不再打印 playerContent 原文（内含 url），只留长度与结构。
             Log.i(TAG, LogSafe.playerResult(key, raw));
+            if (current != null && current.getClass().getSimpleName().endsWith("Guard")) {
+                String msg = guardMessage(raw);
+                if (!msg.isEmpty()) Log.i(TAG, "player[" + LogSafe.token(key) + "] guardMsg=" + msg);
+            }
             return raw;
         } catch (Throwable t) {
             Throwable cause = t;
