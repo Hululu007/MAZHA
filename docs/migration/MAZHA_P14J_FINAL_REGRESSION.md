@@ -77,9 +77,9 @@ P14-J 无代码变更，因此不产生源码提交；构建产物与完整 logc
 ## 7. 证据、保护与同步
 
 - **基线**：`110b37b0f3f0de2be5bafcc227208c828ceaef23`（P14-I 同步提交）；工作区仅余既有 25 项 P9/P10 WIP。
-- **P9 保护**：提交前复核 27 个保护文件为 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14j_precommit.txt`）；文档/证据推送后再复核并记录 `after_push` 文件。
-- **证据**：`docs/evidence/p14/` 下 P14-J 相关文件包括 28 个截图/XML、完整设备状态与日志摘要、回归/全量测试/analyze/构建日志与状态、APK 哈希、P9 校验、`p14j_evidence_manifest.txt`；完整 logcat 与 APK 不入库。初始 manifest 为 43 个文件（41 个 `p14j_*` + 1 个 P9 校验 + manifest 自身）；同步提交再纳入 `p14j_sync.txt` 与 `p9_protected_sha256_check_p14j_after_push.txt` 后为 45 个。
-- **提交与推送**：P14-J 无源码提交；文档/证据提交为 `docs(p14-j): add final regression report and evidence`（提交号待同步回填），随后推送 `origin/main`，再以 `docs(p14-j): record sync verification` 记录三方核对与 P9 结果。最终核对字段见 `p14j_sync.txt` 与主报告 §10。
+- **P9 保护**：提交前复核 27 个保护文件为 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14j_precommit.txt`）；文档/证据推送后再次复核为 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14j_after_push.txt`）。
+- **证据**：`docs/evidence/p14/` 下 P14-J 相关文件包括 28 个截图/XML、完整设备状态与日志摘要、回归/全量测试/analyze/构建日志与状态、APK 哈希、P9 校验、`p14j_evidence_manifest.txt`；完整 logcat 与 APK 不入库。初始 manifest 为 43 个文件（41 个 `p14j_*` + 1 个 P9 校验 + manifest 自身）；同步提交再纳入 `p14j_sync.txt` 与 `p9_protected_sha256_check_p14j_after_push.txt` 后为 45 个（43 个 `p14j_*` + 2 个 P9 校验）。
+- **提交与推送**：P14-J 无源码提交；文档/证据提交 `3a212772db96f8fb66ea700d9dbf93311556687e`（`docs(p14-j): add final regression report and evidence`，46 个文件：3 个文档 + 43 个证据），已推送 `origin/main`（`110b37b..3a21277`）；推送后三方核对 HEAD=origin/main=git ls-remote=`3a212772db96f8fb66ea700d9dbf93311556687e`。随后以 `docs(p14-j): record sync verification` 记录同步、P9 复核与 manifest 更新，最终核对字段见 `p14j_sync.txt` 与主报告 §10。
 
 ## 8. MAZHA-P14 交付收尾
 

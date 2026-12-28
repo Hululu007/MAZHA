@@ -1,0 +1,40 @@
+MAZHA P14-J sync verification
+
+Date: 2026-12-29
+Repo: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+
+Baseline (P14-I final sync): 110b37b0f3f0de2be5bafcc227208c828ceaef23
+Source commit: none (P14-J made no source or test changes)
+Docs/evidence commit: 3a212772db96f8fb66ea700d9dbf93311556687e
+Docs/evidence title: docs(p14-j): add final regression report and evidence
+
+Push:
+  git push origin main (110b37b..3a21277, success)
+
+Three-way check after docs push:
+  HEAD        = 3a212772db96f8fb66ea700d9dbf93311556687e
+  origin/main = 3a212772db96f8fb66ea700d9dbf93311556687e
+  ls-remote   = 3a212772db96f8fb66ea700d9dbf93311556687e (refs/heads/main)
+  MATCH       = true
+
+P9 protection:
+  Before commit:      27 MATCH / 0 DIFF (p9_protected_sha256_check_p14j_precommit.txt)
+  After docs push:    27 MATCH / 0 DIFF (p9_protected_sha256_check_p14j_after_push.txt)
+  P9/P10 worktree changes were not staged or committed.
+
+Build and verification:
+  Build 2577, versionCode 4577, arm64-v8a release, 19,786,427 bytes, BUILD_EXIT=0, Gradle 278.5s, SHA-256 3530f304e2b564756ce3f2711f8ecff6df69083399de3b733ea91b7f774f329c
+  Focused regression (58 files, P14 11 + P13 8 + P9 18 + normal-source/aggregate 15 + guard/Expressive 6): 636/636 passed, REG_EXIT=0 (p14j_regression_core_final.log, .status.txt)
+  Full test: +3140 ~9 -34, FULLTEST_EXIT=1; all 34 failures are 5 JS runtime test files failing to load quickjs_c_bridge.dll (error code 126) on this Windows host; 9 pre-existing skips (p14j_fulltest.log, .status.txt, p14j_fulltest_summary.txt)
+  Analyze lib: 367 issues (80 warnings, 287 info, 0 errors), exit 1 due to existing warnings/info (p14j_analyze_lib.log, .status.txt, p14j_analyze_lib_summary.txt)
+  Device: Fold6 RFCX61NMQQM, Android 15, inner OPENED 1856x2160 @420dpi (707.0x822.9dp, ROTATION_0 port), outer state 0 968x2376 @420dpi (368.8x905.1dp, ROTATION_0 port); sample time 2026-12-29 02:13-02:17 device local
+  Smoke: home, search, results, source-chip single-node semantics with selected=true, detail, Woyu direct-source playback with controls 00:20 -> 00:39, Discover loaded, Mine subscription 100%, outer Discover bottom-dock layout, final home restored
+  Known sample: Bilibili source item showed the existing safety-validation error page "invalid url" (recorded, not a crash); Woyu source playback was verified instead
+  Logcat summary: 65,204 lines; E/flutter 0, FATAL 0, overflow 0 (full logcat ~9.8MB local-only in _p13)
+  Final device state: cmd device_state state 3 OPENED, wm 1856x2160 @420dpi, font_scale=1.0, accelerometer_rotation=1, user_rotation=0, IME hidden, main build 2577 installed
+
+Evidence: docs/evidence/p14/ (45 P14-J-related files: 43 p14j_* including sync + manifest, 2 p9_protected_sha256_check_p14j_* checks). The docs/evidence commit staged 46 files: 3 docs + 43 evidence.
+Report: docs/migration/MAZHA_P14J_FINAL_REGRESSION.md
+Sync record commit: added in the subsequent docs(p14-j): record sync verification commit; final HEAD is reported in the delivery response.
+Worktree after delivery: only the 25 pre-existing P9/P10 worktree files remain; none are staged or committed.

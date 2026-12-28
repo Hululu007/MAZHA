@@ -187,7 +187,8 @@
 | `p14j_fulltest.log` / `.status.txt`、`p14j_fulltest_summary.txt` | 全量测试 `+3140 ~9 -34`；34 个失败全为 Windows 缺 `quickjs_c_bridge.dll` 的 5 个 JS 运行时测试文件；9 个既有跳过 |
 | `p14j_analyze_lib.log` / `.status.txt`、`p14j_analyze_lib_summary.txt` | 全量 `flutter analyze lib --no-pub`：367 issues（80 warnings、287 info、0 errors） |
 | `p14j_build_2577.log` / `.status.txt`、`p14j_apk_sha256.txt` | build 2577 arm64 release：Gradle 278.5s、19,786,427 bytes、versionCode 4577、SHA-256 `3530f304…74f329c` |
-| `p9_protected_sha256_check_p14j_precommit.txt` | P14-J 提交前 P9 27 文件 `27 MATCH / 0 DIFF` |
-| `p14j_evidence_manifest.txt` | P14-J 初始证据文件大小清单（43 个文件：41 个 `p14j_*` + 1 个 P9 校验 + manifest 自身） |
+| `p9_protected_sha256_check_p14j_precommit.txt`、`p9_protected_sha256_check_p14j_after_push.txt` | P14-J 提交前与文档/证据推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p14j_evidence_manifest.txt` | P14-J 证据文件大小清单（45 个文件：43 个 `p14j_*` 含 sync/manifest + 2 个 P9 校验） |
+| `p14j_sync.txt` | 文档/证据提交 `3a21277`、推送 `110b37b..3a21277`、推送后三方核对与 P9 27 文件复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`，P14-I 迁移见 `../../migration/MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`，P14-J 报告见 `../../migration/MAZHA_P14J_FINAL_REGRESSION.md`。

@@ -7,8 +7,10 @@
 124 p14j_analyze_lib_summary.txt
 375 p14j_fulltest_summary.txt
 1019 p14j_2577_device_state.txt
-1427 p14j_evidence_manifest.txt
+1497 p14j_evidence_manifest.txt
+3077 p9_protected_sha256_check_p14j_after_push.txt
 3077 p9_protected_sha256_check_p14j_precommit.txt
+3125 p14j_sync.txt
 3978 p14j_build_2577.log
 59279 p14j_2577_player.png
 62594 p14j_2577_player_woyu.xml
