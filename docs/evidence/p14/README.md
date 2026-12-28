@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G / P14-H）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28–2026-12-29（设备本地时间）。
@@ -135,4 +135,25 @@
 | `p9_protected_sha256_check_p14g_after_push.txt` | P14-G 文档推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p14g_sync.txt` | P14-G 源码 `6135253` 与文档 `ce2b9c7` 提交、推送、三方核对与 P9 复核记录 |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`。
+| `p14h_final2_inner_vivid_standard.png` / `p14h_final2_inner.xml` | P14-H final2 原型：内屏竖屏 707.0×822.9dp、高饱和/标准/播放；5 个操作同排、48–56dp 命中区与语义 |
+| `p14h_final2_bright_standard_player.png`、`p14h_final2_bright_ultra_player.png`、`p14h_final2_bright_solid_player.png` | 亮场播放：标准/高质量 tinted 顶底玻璃；实色回退为不透明 `SurfaceLevel.block` |
+| `p14h_final2_bright_standard_list.png` / `p14h_final2_list.xml` | 亮场列表模式：24 条可滚动内容，仅顶/底 2 块玻璃，列表项不叠玻璃 |
+| `p14h_final2_review_sheet.png` | 评审面板：玻璃档位、场景、内容形态、减少动效与关闭 |
+| `p14h_final2_inner_landscape.png` | 内屏横屏 822.9×707.0dp |
+| `p14h_final2_outer_portrait.png` / `.xml` | 外屏竖屏 368.8×905.1dp |
+| `p14h_final2_outer_landscape.png` / `.xml` | 外屏横屏 905.1×368.8dp：顶/底栏不重叠、5 控件同排；修复前双行底栏约 210dp 的对照 |
+| `p14h_final_bright_reduced_motion_player.png` / `p14h_final_reduced_motion.xml` | 候选 tinted 构建（final2 单行控件修复前）：面板减少动效开启、顶栏副标题出现「· 减少动效」；final2 逻辑由 widget 测试覆盖 |
+| `p14h_frames_standard.txt` / `.csv`、`p14h_frames_ultra.txt` / `.csv`、`p14h_frames_solid.txt` / `.csv` | 内屏 120Hz 合成场景 SurfaceFlinger 帧间隔采样（standard/ultra/solid，每档约 5.9s） |
+| `p14h_measure.ps1` | 帧间隔采样脚本（去重 actualPresentTime、过滤待呈现哨兵并输出 CSV/摘要） |
+| `p14h_test6.log` | P14-H 原型测试 10/10 |
+| `p14h_regression_final.log` / `p14h_regression_final.status.txt` | P14-H + P14-G + 玻璃捕获 + p5 搜索/发现回归 61/61、exit 0（最终最小测试 diff 后重跑） |
+| `p14h_analyze3.log`、`p14h_analyze_full_final.log` / `.status.txt` | 定向 4 文件 No issues；全量 367 条既有 warning/info、0 error |
+| `p14h_build_proto_final2.log` / `p14h_build_proto_final2.status.txt` | 独立入口 build 2575 final2：Gradle 81.5s、16,234,819 bytes、BUILD_EXIT=0 |
+| `p14h_proto_apk_sha256.txt` | 原型 APK SHA-256（`000acb73…d78db3f`，APK 本体留本地 `_p13`） |
+| `p14h_logcat_summary.txt` | 原型运行日志摘要：43,625 行、Flutter error/FATAL/overflow/exception 均 0（完整日志留本地） |
+| `p14h_device_state.txt`、`p14h_device_state_final.txt` | 原型验收后/主应用恢复后的 OPENED、1856×2160/420dpi、旋转设置与键盘状态记录 |
+| `p14h_prod_restore_build_2575.log` / `.status.txt`、`p14h_restored_main_home.png` | 恢复普通主入口：2574 因 versionCode 降级被拒，2575 构建并安装成功、首页截图确认 |
+| `p9_protected_sha256_check_p14h_precommit.txt`、`p9_protected_sha256_check_p14h_after_source_push.txt` | P14-H 提交前/源码推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p14h_evidence_manifest.txt` | P14-H 证据文件大小清单（38 个 `p14h_*` 文件） |
+
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`。

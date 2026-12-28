@@ -1,4 +1,4 @@
-﻿# MAZHA Design Tokens（唯一权威清单）
+# MAZHA Design Tokens（唯一权威清单）
 
 > 规则：**页面里不允许出现未登记的裸值**。所有颜色/形状/字阶/间距/时长/高度必须能在此查到出处。
 > 出处优先级：`lib/ui/color.dart`、`lib/ui/shape.dart`、`lib/ui/typography.dart`、`lib/ui/surface.dart`、`lib/ui/motion.dart`、`lib/ui/metrics.dart`。
@@ -168,3 +168,18 @@ page → card → block → inset   （越来越"靠近用户"）
 | 分组列表间隙 | 2 | dp | 相邻瓦片 |
 
 代码：`lib/ui/expressive/expressive_geometry_profile.dart`；守卫：`test/p3_3_geometry_guard_test.dart`。
+
+## 10. MaterialGlass 原型登记（P14-H，仅原型；未计入生产视觉规范）
+
+> `MaterialGlass` 是 MAZHA 自有命名，不是 Lumora 的公开 API。原型放在 `lib/dev/material_glass/`，生产播放器保持不接入。
+
+| 名称 | 值 | 来源 / 说明 |
+|---|---|---|
+| 玻璃面板 | `LiquidGlassStyle.tinted(scheme, scheme.surfaceContainerHigh)`（82% 表面色、低透明可读表面）+ `SurfaceLevel.block` 回退 | 仅顶栏、底栏两块面板使用玻璃；`LiquidGlassScope` 关闭或 `forceFallback` 时使用实色块层，不新增玻璃风格；不用 `menu` 的 1.8× 提亮，避免亮场下白字被洗淡 |
+| 原型文字对比 | 玻璃上文字只用 `scheme.onSurface`；面板内次级文字用 `onSurfaceVariant` | 亮底遮罩估算：玻璃主文字 8.66:1、玻璃次文字 6.62:1，回退表面 11.31/8.64:1；P14-H 测试断言全部 ≥4.5:1（非真实像素测色） |
+| 边缘遮罩高度 | `top = safeTop + 110 × clamp(textScale, 1, 2)`；`bottom = safeBottom + 210 × clamp(textScale, 1, 2)` | 使用 `scheme.scrim` 的 `ExpressiveTokens.scrim`（0.42）在栏后形成完整遮罩、向画面中央渐隐；属原型实测值，生产采用前须再复核 |
+| 合成场景 | 16 秒循环动画；进度初始 0.28；倍速循环 `1.0×/1.25×/1.5×/2.0×/0.75×` | 仅用于原型演示与性能采样；场景颜色由 `ColorScheme` 角色与 HSL 派生，另有白色高光，不保存为品牌色 token |
+| 评审面板 | 最大高度 `screen.height × 0.82`，`showModalBottomSheet(isScrollControlled: true)` | 列表可滚动，`Flexible + ListView(shrinkWrap: true)`；200% 字号下不溢出 |
+| 减少动效 | 系统 `MediaQuery.disableAnimations` 或面板本地开关任一为真即停常驻动画 | 常驻动画只在播放模式且未减少动效时运行；测试用 `pumpAndSettle` 验证停帧 |
+
+代码：`lib/dev/material_glass/material_glass.dart`、`material_glass_page.dart`、`material_glass_main.dart`（独立 `-t` 入口）；守卫测试：`test/p14_h_material_glass_test.dart`。

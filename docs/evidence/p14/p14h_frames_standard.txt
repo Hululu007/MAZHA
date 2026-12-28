@@ -1,0 +1,7 @@
+﻿P14H_FRAMES label=standard
+layer=SurfaceView[com.m3catvod/com.m3catvod.MainActivity]@0(BLAST)#30769
+refresh_period_ns=8333333 refresh_ms=8.333333 nominal_hz=120
+dumpsys_samples=17 seconds_requested=5
+frames=707 intervals=706 span_s=5.882 produced_fps=120.02
+interval_ms avg=8.332 p50=8.332 p95=8.333 p99=8.333 max=8.582
+intervals_gt_16_7ms=0 intervals_gt_33_4ms=0

@@ -1,0 +1,2 @@
+﻿BUILD_EXIT=0
+APK=D:\Programs\DeepSeek Harness\ANDMD3\M3CatVod\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk SIZE=16234819 TIME=2026-12-29 00:58:24

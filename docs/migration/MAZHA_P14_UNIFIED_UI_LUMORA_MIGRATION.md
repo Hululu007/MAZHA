@@ -7,7 +7,7 @@
 - 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
 - 交互层证据：`docs/evidence/p14/`
 
-> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页**、**P14-E：搜索页**、**P14-F：元数据与发现候选** 与 **P14-G：Fold 内/外屏自适应**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)、[`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)、[`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)）；P14-H–J（MaterialGlass、全局 UI 统一、回归）仍未完成，状态见第 9 节。
+> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页**、**P14-E：搜索页**、**P14-F：元数据与发现候选**、**P14-G：Fold 内/外屏自适应** 与 **P14-H：MaterialGlass 播放器原型**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)、[`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)、[`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)、[`MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`](MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md)）；P14-I–J（全局 UI 统一、回归交付）仍未完成，状态见第 9 节。
 
 ## 1. P14-A 结论
 
@@ -219,7 +219,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - **P14-E**：完成。搜索页的 400ms 防抖与取消、历史持久化、范围/来源筛选恢复、加载/空/错状态与窄/宽窗口验收见 [`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)；源码提交 `20f0cc316b2b83727867c198fc12d1d72a812cb6`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-F**：完成。语言/地区感知的 TMDB 检索与缓存、候选贝叶斯/新近度/热度稳定排序与去重、稳定加载更多与失败重试、我的页地区设置见 [`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)；源码提交 `f54f697a507056753e13aee6a435dc586ef90f46`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-G**：完成。搜索页紧凑窗口与 IME 抬升、ImmersiveHero 短高度收缩、ChoiceMenu 旋转锚点跟随，以及 Fold6 内/外屏横竖与键盘态验收见 [`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)；源码提交 `61352539509e660d486c53e8329844c0c492552c`，证据索引见 `docs/evidence/p14/README.md`。
-- **P14-H**：MaterialGlass 播放器原型与采用边界。
+- **P14-H**：完成。独立、可回退的 MaterialGlass 播放器原型（仅顶/底两块玻璃、tinted 可读表面、实色回退、减少动效与合成场景 120Hz 采样）及采用边界见 [`MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`](MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md)；源码提交 `bd7aa266cc71c0ea62c0a50f8bba21b22d7cd75d`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-I**：全局 UI 组件/动效统一（含本轮发现的无障碍与共享按钮语义问题）。
 - **P14-J**：P9/P13/普通源回归、真机与自动化验证、证据归档、报告与分阶段提交推送。
 
@@ -252,3 +252,5 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - P14-G 自动化与真机：新增测试 12/12，相关回归 194/194；定向 2 条既有 info、全量 367 条存量 info/warning、均 0 error；build 2574 arm64 release 19,784,079 bytes（versionCode 4574）；Fold6 内/外屏横竖与键盘态完成紧凑 Search、Hero 与 ChoiceMenu 验证；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14G_ADAPTIVE_MIGRATION.md` 与 `docs/evidence/p14/`。
 - P14-G 文档/证据提交：`ce2b9c7f19d8e97be79a65753bcae3510b1e737c` — `docs(p14-g): add adaptive migration report and device evidence`，显式暂存 37 个文档/证据文件（日志以 `git add -f` 加入），推送 `origin/main`（`6135253..ce2b9c7`）。
 - P14-G 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `ce2b9c7f19d8e97be79a65753bcae3510b1e737c`；P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14g_after_push.txt`）；记录见 `docs/evidence/p14/p14g_sync.txt`。
+- P14-H 源码提交：`bd7aa266cc71c0ea62c0a50f8bba21b22d7cd75d` — `feat(p14-h): add opt-in MaterialGlass player prototype`，显式暂存 5 个源/测试文件（新增 `lib/dev/material_glass/material_glass.dart`、`material_glass_page.dart`、`material_glass_main.dart`、`test/p14_h_material_glass_test.dart`，修改 `test/p5_vod_explore_r4_3_test.dart` 以匹配 HEAD 已有的来源角标实际命中数）；未包含 P9/P10 文件，未改 `lib/main.dart` 或 `lib/ui/player/**`。
+- P14-H 自动化与真机：新增原型测试 10/10、相关回归 61/61；定向 analyze No issues、全量 367 条存量 info/warning、0 error；原型构建 2575 arm64 release 16,234,819 bytes（独立入口，versionCode 4575）；Fold6 内/外屏横竖、亮/暗/高饱和、列表、档位与实色回退验证；120Hz 合成场景 3 档采样约 120.02fps、无 >16.7ms 间隔（仅原型场景）；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md` 与 `docs/evidence/p14/`。
