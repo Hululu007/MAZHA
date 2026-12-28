@@ -159,6 +159,6 @@
 - 外屏与恢复证据：`p14e_outer_results.png/.xml`、`p14e_outer_all.png/.xml`、`p14e_outer_source.png/.xml`、`p14e_outer_empty.png/.xml`、`p14e_outer_cleared.png`、`p14e_inner_restored.png/.xml`。
 - P9 保护：`p9_protected_sha256_check_p14e.txt`（27 MATCH / 0 DIFF）。
 - 源码提交：`20f0cc316b2b83727867c198fc12d1d72a812cb6`（4 files，显式暂存；新增 `search_filters.dart`、`p14_search_test.dart`，修改 `search_view.dart`、`search_strings.dart`；不含 P9/P10）。
-- 文档/证据提交：待本轮文档与证据提交后回填。
-- 推送与三方核对：待 push 后回填；同步记录将写入 `docs/evidence/p14/p14e_sync.txt`。
+- 文档/证据提交：`a4747d69d41e547df3a0f48499a1b37b220cbf5f` — `docs(p14-e): add search migration report and device evidence`（44 files；含本报告、主报告、索引、40 个 P14-E 证据与 P9 校验记录；日志以 `git add -f` 加入）。
+- 推送与三方核对：`git push origin main` 成功（`855e6ee..a4747d6`）；推送后 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `a4747d69d41e547df3a0f48499a1b37b220cbf5f`；推送后 P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14e_after_push.txt`）。同步记录见 `docs/evidence/p14/p14e_sync.txt`。
 - 本轮只推已验收提交；worktree 中既有 P9/P10 WIP 保持未提交。

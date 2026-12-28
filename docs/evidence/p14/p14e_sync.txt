@@ -1,0 +1,40 @@
+P14-E sync verification (2026-12-28)
+repo: https://github.com/zuopie2024/MAZHA.git
+branch: main
+baseline: 855e6ee04189a11a1cbbb0276ae5a3ce61bdb021 (P14-D final sync)
+
+source_commit: 20f0cc316b2b83727867c198fc12d1d72a812cb6
+message: feat(p14-e): add search filters, state restore and accessible results
+files (4):
+  lib/ui/search/search_filters.dart (new)
+  lib/ui/search/search_view.dart
+  lib/l10n/search_strings.dart
+  test/p14_search_test.dart (new)
+
+docs_commit: a4747d69d41e547df3a0f48499a1b37b220cbf5f
+message: docs(p14-e): add search migration report and device evidence
+files (44):
+  docs/migration/MAZHA_P14E_SEARCH_MIGRATION.md (new)
+  docs/migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md
+  docs/evidence/p14/README.md
+  docs/evidence/p14/p14e_* (40 files: logs, PNG/XML, build status)
+  docs/evidence/p14/p9_protected_sha256_check_p14e.txt
+
+push: git push origin main -> 855e6ee..a4747d6
+three_way_after_push:
+  git rev-parse HEAD = a4747d69d41e547df3a0f48499a1b37b220cbf5f
+  git rev-parse origin/main = a4747d69d41e547df3a0f48499a1b37b220cbf5f
+  git ls-remote origin refs/heads/main = a4747d69d41e547df3a0f48499a1b37b220cbf5f
+
+p9_after_push: 27 MATCH / 0 DIFF
+p9_record: p9_protected_sha256_check_p14e_after_push.txt
+
+build: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number 2571 --no-pub
+apk: 19,772,599 bytes, versionCode 4571, versionName 0.1.0, 18.9MB, BUILD_EXIT=0
+tests: p14_search 7/7; search regression 81/81
+analyze: targeted 1 existing info (0 error); full 366 existing info/warning (0 error)
+format: new search_filters.dart/p14_search_test.dart unchanged; existing files kept minimal diff
+device: Fold6 RFCX61NMQQM; inner 1856x2160 / 420dpi = 707.0x822.9dp;
+        outer 968x2376 / 420dpi = 368.8x905.1dp via cmd device_state state 0 (not physical fold)
+
+worktree_remaining: existing P9/P10 WIP only; no P9 protected files staged or committed

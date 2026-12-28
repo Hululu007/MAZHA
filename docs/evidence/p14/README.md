@@ -85,5 +85,7 @@
 | `p14e_regression1.log` | 搜索与相关回归 81/81 通过 |
 | `p14e_analyze_targeted.log` / `p14e_analyze_full.log` | 定向 1 条既有 info/0 error；全量 366 条存量 info/warning、0 error |
 | `p9_protected_sha256_check_p14e.txt` | P14-E 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p9_protected_sha256_check_p14e_after_push.txt` | P14-E 推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14e_sync.txt` | P14-E 源码 `20f0cc3` 与文档 `a4747d6` 提交、推送、三方核对与 P9 复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`。
