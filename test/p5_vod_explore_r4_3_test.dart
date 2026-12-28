@@ -467,10 +467,11 @@ void main() {
 
       // 1) 胶囊：数量徽章独立挂在按压层之外、右上突出，文字居中。
       // 外层胶囊语义带 selected 属性；徽章自己的语义（同文案）在 ExcludeSemantics 内。
+      // 来源角标显示当前筛选范围内实际命中的条数（1），而不是会话源摘要里的总数 12。
       final Finder chip = find.byWidgetPredicate(
         (Widget w) =>
             w is Semantics &&
-            w.properties.label == '示例源，12 条结果' &&
+            w.properties.label == '示例源，1 条结果' &&
             w.properties.selected == false,
       );
       expect(chip, findsOneWidget);
@@ -480,7 +481,7 @@ void main() {
         matching: find.byType(ExpressiveCountBadge),
       );
       expect(badge, findsOneWidget);
-      expect(find.descendant(of: badge, matching: find.text('12')), findsOneWidget);
+      expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
       final Rect badgeRect = tester.getRect(badge);
       expect(badgeRect.top, lessThan(chipRect.top));
       expect(badgeRect.right, greaterThan(chipRect.right));
@@ -533,12 +534,12 @@ void main() {
         expect(isBlack(m.color), isFalse);
       }
 
-      // 3) 0 / 1 / 2 位数量都按原样显示。
+      // 3) 角标显示当前筛选范围内的实际命中数；无命中来源不进入筛选条，因此没有 0 角标。
       expect(
-        find.descendant(of: find.byType(ExpressiveCountBadge), matching: find.text('0')),
-        findsWidgets,
+        find.descendant(of: find.byType(ExpressiveCountBadge), matching: find.text('1')),
+        findsOneWidget,
       );
-      expect(find.widgetWithText(ExpressiveCountBadge, '12'), findsOneWidget);
+      expect(find.widgetWithText(ExpressiveCountBadge, '0'), findsNothing);
     });
   });
 
