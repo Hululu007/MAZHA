@@ -59,6 +59,7 @@
 | `p14d_analyze.log` / `p14d_analyze_full.log` | 定向 24 条/全量 366 条存量 issue，0 error |
 | `p14d_format_new.log` | 新增文件格式检查（2 files 0 changed；旧文件保持原排版） |
 | `p9_protected_sha256_check_p14d.txt` | P14-D 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
-| `p14d_sync.txt` | P14-D 源码/文档提交、推送、三方核对与 P9 复核记录 |
+| `p9_protected_sha256_check_p14d_after_push.txt` | P14-D 推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14d_sync.txt` | P14-D 源码 `5e782ec` 与文档 `974c6ab` 提交、推送、三方核对与 P9 复核记录 |
 
 P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`。

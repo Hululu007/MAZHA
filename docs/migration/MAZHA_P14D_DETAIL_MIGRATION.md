@@ -133,4 +133,6 @@
 - 真机证据：`p14d_detail_loaded.png/.xml`、`p14d_source_sheet.png/.xml`、`p14d_source_switched.png/.xml`、`p14d_line_switched.png/.xml`、`p14d_outer_detail.png/.xml`、`p14d_single_top.png/.xml`、`p14d_episode_sheet.png/.xml`。
 - P9 保护：`p9_protected_sha256_check_p14d.txt`（27 MATCH / 0 DIFF）。
 - 源码提交：`5e782ec7ae969c52ec3571045df3af165cd3a5c6`（4 files，显式暂存；不含 P9/P10）。
-- 文档/证据提交、推送与三方核对结果见 `docs/evidence/p14/p14d_sync.txt`；阶段提交只推已验收内容，worktree 中既有 P9/P10 WIP 保持未提交。
+- 文档/证据提交：`974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c`（27 files；含本报告、主报告、索引、P14-D 证据与 P9 校验记录）。
+- 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c`；推送后 P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14d_after_push.txt`）。
+- 同步记录见 `docs/evidence/p14/p14d_sync.txt`；阶段提交只推已验收内容，worktree 中既有 P9/P10 WIP 保持未提交。

@@ -1,0 +1,39 @@
+P14-D sync verification (2026-12-28)
+repo: https://github.com/zuopie2024/MAZHA.git
+branch: main
+baseline: 9c06f4cd79e66e6d019968cb5bea1590059f7d04 (P14-C final sync)
+
+source_commit: 5e782ec7ae969c52ec3571045df3af165cd3a5c6
+message: feat(p14-d): separate detail source and line switching from primary actions
+files (4):
+  lib/ui/detail/detail_version_bar.dart (new)
+  lib/ui/detail/unified_detail_view.dart
+  lib/l10n/detail_strings.dart
+  test/p14_detail_test.dart (new)
+
+docs_commit: 974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c
+message: docs(p14-d): add detail migration report and device evidence
+files (27):
+  docs/migration/MAZHA_P14D_DETAIL_MIGRATION.md (new)
+  docs/migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md
+  docs/evidence/p14/README.md
+  docs/evidence/p14/p14d_* (23 files)
+  docs/evidence/p14/p9_protected_sha256_check_p14d.txt
+
+push: git push origin main -> 9c06f4c..974c6ab
+three_way_after_push:
+  git rev-parse HEAD = 974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c
+  git rev-parse origin/main = 974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c
+  git ls-remote origin refs/heads/main = 974c6ab5a057b5aa4cd0800f560c3b67ecd41c8c
+
+p9_after_push: 27 MATCH / 0 DIFF
+p9_record: p9_protected_sha256_check_p14d_after_push.txt
+
+build: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number 2570 --no-pub
+apk: 19,764,207 bytes, versionCode 4570, versionName 0.1.0
+tests: detail 7/7; detail regression 57/57; adjacent 21/21
+analyze: targeted 24 issues (0 error); full 366 issues (0 error)
+device: Fold6 RFCX61NMQQM; inner 1856x2160 / 420dpi = 707.0x822.9dp;
+        outer 968x2376 / 420dpi = 368.8x905.1dp via cmd device_state state 0 (not physical fold)
+
+worktree_remaining: existing P9/P10 WIP only; no P9 protected files staged or committed
