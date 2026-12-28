@@ -1,0 +1,9 @@
+﻿P14-F build 2572 device logcat summary
+Full log kept outside repository: _p13/p14f_logcat.txt
+Lines: 117679
+Bytes: 32481236
+E/flutter: 0
+F/flutter: 0
+FATAL EXCEPTION: 0
+Framework overflow/build error matches: 0
+Scope: 2026-12-28 session with Discover candidate pagination, region/language switches and Fold6 inner/outer verification.

@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28（设备本地时间）。
@@ -87,5 +87,30 @@
 | `p9_protected_sha256_check_p14e.txt` | P14-E 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p9_protected_sha256_check_p14e_after_push.txt` | P14-E 推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p14e_sync.txt` | P14-E 源码 `20f0cc3` 与文档 `a4747d6` 提交、推送、三方核对与 P9 复核记录 |
+| `p14f_home.png` / `.xml` | build 2572 内屏冷启动首页与右侧 dock，当前点播源「玩偶哥哥┃4K弹幕」 |
+| `p14f_discover_footer_back.png` / `.xml` | 发现页「电影」范围、US 地区候选列表页脚：4 列网格与「加载更多」按钮 |
+| `p14f_loadmore_loading.png` | 点击「加载更多」后页脚加载中状态（正在加载更多…） |
+| `p14f_loadmore_loaded.png` / `.xml` | 第 2 页加载完成：新卡片追加、旧卡片保留，无重复 |
+| `p14f_loadmore_footer2_back.png` / `.xml` | 第 2 页之后仍显示「加载更多」，分页状态保持 |
+| `p14f_mine.png` / `.xml` | 我的页语言/地区两行，初始地区「跟随语言」 |
+| `p14f_region_menu.png` / `.xml` | 我的页地区选择菜单（跟随语言与各国家/地区） |
+| `p14f_region_us.png` / `.xml` | 地区切换为「美国 (US)」 |
+| `p14f_language_menu.png` / `.xml` | 语言选择菜单（English 选项） |
+| `p14f_mine_en.png` / `.xml` | English + United States (US) 我的页 |
+| `p14f_discover_en_candidates2.png` / `.xml` | 语言/地区切换后的英文发现候选，显示 Load more / Popular movies 等模块 |
+| `p14f_mine_restored3.png` / `.xml` | 语言/地区恢复为中文（简体）+ 跟随语言 |
+| `p14f_outer_discover.png` / `.xml` | Fold6 外屏 368.8×905.1dp 发现候选 3 列与「加载更多」 |
+| `p14f_outer_loadmore_loaded.png` / `.xml` | 外屏加载更多后追加新卡片，旧卡片保留 |
+| `p14f_outer_mine.png` / `.xml` | 外屏我的页语言/地区行可见，未被底部 dock 遮挡 |
+| `p14f_final_inner.png` | 验收结束恢复内屏（1856×2160）后的页面 |
+| `p14f_test2.log` / `p14f_test3.log` | P14-F metadata/候选测试 18/18、地区设置测试 1/1 |
+| `p14f_test4.log` | 地区文案迁移后的 P14-F + l10n + 发现页组合 62/62 |
+| `p14f_regression1.log` | 相关回归 157 通过 / 5 跳过（缺本机 8899 fixture，无失败） |
+| `p14f_analyze_targeted_final.log` / `p14f_analyze_full.log` | 定向 23 条既有 issue / 全量 366 条存量 issue，均 0 error |
+| `p14f_format_final.log` | 新增 5 个 P14-F 文件格式检查：0 changed |
+| `p14f_build_2572.log` / `p14f_build_2572.status.txt` | 2572 arm64 release 构建：Gradle 287.6s、19,782,611 bytes、BUILD_EXIT=0 |
+| `p14f_logcat_summary.txt` | build 2572 真机日志摘要：117,679 行、E/flutter 0、框架/溢出/FATAL 0（完整日志留在本地 `_p13`） |
+| `p9_protected_sha256_check_p14f.txt` | P14-F 提交前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14f_evidence_manifest.txt` | P14-F 证据文件大小清单 |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`。
