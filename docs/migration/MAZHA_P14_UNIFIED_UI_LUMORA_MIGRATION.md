@@ -7,7 +7,7 @@
 - 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
 - 交互层证据：`docs/evidence/p14/`
 
-> 本文档随 P14-A–J 推进更新。当前已完成的详细验收范围为 **P14-A：Guard / Spider 统一交互展示层**；P14-B–J（Lumora 审计、Discover/Details/Search、元数据、MaterialGlass 等）仍未完成，状态见第 9 节。
+> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层** 与 **P14-B：Lumora 上游源码与许可证审计**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)）；P14-C–J（Discover/Details/Search、元数据、MaterialGlass 等）仍未完成，状态见第 9 节。
 
 ## 1. P14-A 结论
 
@@ -213,7 +213,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 
 ## 9. 后续阶段路线（P14-B–J）
 
-- **P14-B**：Lumora 上游源码与许可证审计、采用边界与依赖清单。
+- **P14-B**：完成。Lumora 上游源码与许可证审计、采用边界与依赖清单见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)；审计证据在 `docs/evidence/p14/p14b_upstream_audit.txt`。
 - **P14-C**：Discover 首页迁移与 Lumora 语义接入。
 - **P14-D**：Details 详情页迁移。
 - **P14-E**：Search 搜索页迁移。
@@ -228,6 +228,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 ## 10. 提交与同步记录
 
 - P14-A 代码提交：`39f1b4e036bc3dd62932a57a1d7eda25ad33becc` — `feat(p14-a): unify Guard QR and Spider dialog presentation`，显式暂存 16 个源/测试文件（含新 `GuardInteractionBridge.kt`、`GuardToastRouter.java` 与 `lib/ui/interaction/*`），未包含任何 P9 文件。
-- 推送：`origin/main` 已更新至 `39f1b4e036bc3dd62932a57a1d7eda25ad33becc`；推送后三方核对 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `39f1b4e036bc3dd62932a57a1d7eda25ad33becc`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）。
+- 推送：源码提交已推送；随后文档/证据提交 `1e23c5dc18bf69583324dd4cb427c00892db3e4d` — `docs(p14-a): add interaction migration report and device evidence`，显式暂存本报告、`docs/evidence/p14/` 下的 31 个文档/证据文件（日志以 `git add -f` 加入），并推送 `origin/main`。
+- 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `1e23c5dc18bf69583324dd4cb427c00892db3e4d`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）。
 - 自动化：P14 两组测试 14/14 通过（`p14_tests_final.log`）；Dart 格式 10 文件 0 改动；全量 analyze 0 error（366 条存量 info/warning）。真机证据与构建日志见 `docs/evidence/p14/`；证据索引 `docs/evidence/p14/README.md`。
-- 文档/证据同步：本报告与 `docs/evidence/p14/` 以显式文件清单随后续文档提交推送；最终本地 HEAD/origin/main 三方一致结果在收尾消息与仓库日志中核对。P9 27 文件在提交前后保持 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check.txt`；提交后再次核对）。
+- 文档/证据同步：P9 27 文件在提交前后及推送后保持 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check.txt`）。

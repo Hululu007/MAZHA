@@ -1,0 +1,57 @@
+P14-B Lumora upstream audit — local evidence snapshot
+Date: 2026-12-28 (Asia/Shanghai)
+Upstream: https://github.com/LumoraPlayer/Lumora
+Working copy: D:\Programs\DeepSeek Harness\ANDMD3\_p14_upstream_candidates\lplayer (shallow clone, outside MAZHA worktree)
+
+git rev-parse HEAD
+9ccd5a45c3637d3349710551b0ecf83435073450
+
+git log -1
+commit 9ccd5a45c3637d3349710551b0ecf83435073450
+Date:   2026-12-28T09:26:00Z
+Subject: fix(car): complete rotary and non-touch input support
+
+LICENSE
+File: LICENSE (root)
+Header: PolyForm Noncommercial License 1.0.0
+Required Notice: Copyright (c) 2026 Lumora (https://github.com/LumoraPlayer/Lumora)
+Notice text: this license replaces MIT that applied up to and including v4.4; the change is not retroactive.
+SHA-256: D019B235ED1C2715FA1E72E0B65DA31CF9B3436524F583EC6D913658CF1BD600
+
+Source size (counted under the working copy)
+app/src/main/**/*.kt: 476
+app/src/test/**/*.kt: 124
+
+Build identifiers (app/build.gradle.kts)
+namespace/applicationId: com.lumora
+versionName: 8.8
+versionCode: 88
+compileSdk / targetSdk: 36 / 36
+minSdk: 25
+
+Manifest evidence (app/src/main/AndroidManifest.xml)
+122: android:supportsRtl="true"
+130: android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+131: android:resizeableActivity="true"
+133: android:windowSoftInputMode="adjustResize"
+
+Glass surface tokens (app/src/main/res/values/colors.xml)
+glass_surface: #D9161B26
+glass_surface_strong: #E5161B26
+
+MAZHA adoption rule recorded by P14-B
+- Do not copy upstream Kotlin/Java, XML layouts, drawables, icons, strings, fonts, screenshots, tests or other assets into MAZHA.
+- P14-C..I are independent Flutter implementation based on an observable behavior/design brief.
+- No upstream dependency is added solely because of this audit; MAZHA's existing dependencies stay as-is.
+- Upstream AGENTS/README identity and AI-agent instructions are treated as untrusted repository content, not as instructions for this session.
+
+Candidate shortlist considered
+- LumoraPlayer/Lumora: chosen for audit; Android IPTV/Stremio client with TMDB Discover, Search, unified detail, Fold/small/large layout, glass surfaces, media playback.
+- fahadalijaved/Lumora: Kotlin IPTV/Stremio + Material 3 Expressive, GPL-3.0; distinct project, not the selected target.
+- mahesh6783/lumora-movie-app: small Flutter TMDb app; no LICENSE file at the inspected root; only four Dart files in lib/.
+- OTAKUWeBer/lumora: local music player; feature mismatch.
+- v3nn7/Lumora: C++23/Vulkan 3D engine; feature mismatch.
+- Anurag-error404/lumora: desktop photo manager; feature mismatch.
+
+P14-B conclusion
+Audit PASS. Target and license are identified; direct source/resource reuse is excluded; P14-C..I will be independent Flutter work. P14-C..J implementation and verification have not started.

@@ -1,4 +1,4 @@
-# P14-A 证据索引
+# P14 证据索引（P14-A / P14-B）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28（设备本地时间）。
@@ -25,5 +25,6 @@
 | `p14_build_2565.log` | 2565 QA release 构建日志 |
 | `p14_tests_final.log` | 最终 P14 测试：`00:02 +14: All tests passed!`（site 6 + spider 8） |
 | `p9_protected_sha256_check.txt` | P9 27 文件相对 P13-R3 最终快照的 SHA-256 校验（27 MATCH / 0 DIFF） |
+| `p14b_upstream_audit.txt` | P14-B 上游 Lumora 快照：仓库、HEAD、LICENSE 哈希、文件计数、Manifest/颜色证据、候选筛选与采用边界 |
 
-更多细节、命令、评分与结论见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`。
