@@ -1,0 +1,11 @@
+﻿12-28 14:27:52.781 I/ExoPlayerImpl(31463): Init 72b4d84 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-28 14:27:55.350 I/DMCodecAdapterFactory(31463): Creating an asynchronous MediaCodec adapter for track type video
+12-28 14:27:55.372 I/MediaCodec(31463): MediaCodec will operate in async mode
+12-28 14:27:55.373 I/MediaCodec(31463): [c2.qti.avc.decoder] setting surface generation to 32218113
+12-28 14:27:55.375 D/MediaCodec(31463): keep callback message for reclaim
+12-28 14:27:55.402 I/DMCodecAdapterFactory(31463): Creating an asynchronous MediaCodec adapter for track type audio
+12-28 14:27:55.403 I/MediaCodec(31463): setCodecState state(0), called in 6, domain 1, 1
+12-28 14:27:55.414 I/MediaCodec(31463): MediaCodec will operate in async mode
+12-28 14:27:55.416 D/MediaCodec(31463): keep callback message for reclaim
+12-28 14:27:55.455 I/MediaCodec(31463): setCodecState state(1), called in 6, domain 1, 1
+12-28 14:27:55.608 V/AS.PlaybackActivityMon( 3030): playerEvent(piid=4591, event=PLAYER_STATE_STARTED, eventValue=0)

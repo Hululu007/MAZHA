@@ -1,0 +1,5 @@
+﻿12-28 11:19:23.438  1609  8080 I M3CatVod: guard quark cookie injected site=UuSsGuard real=UuSs W.len=1263 ee.len=1104 valid=true
+12-28 11:19:24.418  1609  1846 I M3CatVod: player[UC] -> 458B parse=0 jx=0 url=url(scheme=http,host=ip,port=6678,ext=mkv,len=140)
+12-28 11:19:24.420  1609  2410 I M3CatVod: guard proxy check url(scheme=http,host=ip,port=6678,ext=mkv,len=140) base=returned match=true
+12-28 11:19:24.424  1609  1609 I flutter : ROUTECTX stage=PLAY site=UC track=UNKNOWN fp= flag=夸父原2 resolver=NONE url.len=140 parse=0
+12-28 11:19:24.470  1609  1609 I ExoPlayerImpl: Init be8d640 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]

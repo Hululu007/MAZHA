@@ -1,0 +1,6 @@
+﻿12-28 12:46:53.707 I/flutter (11961): PAN QR baidu exchange status=200 bodyLen=4379 jar=len=855 kind=cookie keys=BAIDUID,BDUSS,BDUSS_BFESS,PTOKEN,STOKEN body=len=312 kind=cookie keys=BDUSS,PTOKEN,STOKEN sameBDUSS=true sameSTOKEN=true samePTOKEN=true
+12-28 12:46:55.360 I/flutter (11961): PAN QR baidu enrich host=pan.baidu.com path=/ status=302 len=891 kind=cookie keys=BAIDUID,BDUSS,BDUSS_BFESS,PTOKEN,STOKEN setCookie=len=107 kind=cookie keys=STOKEN body=len=0 keys=none stokenChanged=true
+12-28 12:46:55.928 I/flutter (11961): PAN QR baidu enrich host=pan.baidu.com path=/disk/home status=200 len=1249 kind=cookie keys=BAIDUID,BDUSS,BDUSS_BFESS,PANPSC,PTOKEN,STOKEN setCookie=len=388 kind=cookie keys=PANPSC body=len=39 kind=cookie keys=STOKEN stokenChanged=true
+12-28 12:46:56.186 I/flutter (11961): PAN QR validate provider=baidu valid=true len=1249 kind=cookie keys=BAIDUID,BDUSS,BDUSS_BFESS,PANPSC,PTOKEN,STOKEN
+12-28 12:46:56.195 I/flutter (11961): PAN QR persisted provider=baidu len=1249 kind=cookie keys=BAIDUID,BDUSS,BDUSS_BFESS,PANPSC,PTOKEN,STOKEN
+12-28 12:46:56.195 I/flutter (11961): PAN QR saved provider=baidu

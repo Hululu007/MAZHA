@@ -1,0 +1,16 @@
+﻿12-28 13:33:43.335 I/flutter (30831): ROUTECTX stage=UNIFIED site=玩偶 track=UNKNOWN fp= flag=嘟嘟无限3 resolver=NONE
+12-28 13:33:43.411 I/M3CatVod(30831): pan cookie ready provider=baidu len=1249 pus=false puus=false uid=false
+12-28 13:33:43.412 I/M3CatVod(30831): player[玩偶] flag=嘟嘟无限3 id=id(ext=-,len=412) vip=0
+12-28 13:33:43.483 I/M3CatVod(30831): guard baidu cookie injected site=WoGGGuard real=WoGG zH.len=1249 bduss=true stoken=true
+12-28 13:33:44.260 I/M3CatVod(30831): guard proxy check url(scheme=http,host=ip,port=6678,ext=mp4,len=127) base=returned match=true
+12-28 13:33:44.261 I/flutter (30831): AGG playback sid=玩偶 level=playUrlReturned state=verified
+12-28 13:33:44.266 I/flutter (30831): ROUTECTX stage=PLAY site=玩偶 track=UNKNOWN fp= flag=嘟嘟无限3 resolver=NONE url.len=127 parse=0
+12-28 13:33:44.311 I/ExoPlayerImpl(30831): Init 59a17b0 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-28 13:33:46.586 D/MediaCodecInfo(30831): NoSupport [codec.profileLevel, hvc1.2.4.L150.90, video/hevc] [c2.android.hevc.decoder, video/hevc] [q6q, SM-W9025, samsung, 35]
+12-28 13:33:46.586 I/DMCodecAdapterFactory(30831): Creating an asynchronous MediaCodec adapter for track type video
+12-28 13:33:46.593 D/CCodecConfig(30831): read media type: video/hevc
+12-28 13:33:46.601 D/CCodecConfig(30831):   string input.media-type.value = "video/hevc"
+12-28 13:33:46.603 I/MediaCodec(30831): [c2.qti.hevc.decoder] setting surface generation to 31570947
+12-28 13:33:46.604 D/CCodec  (30831):   string mime = "video/hevc"
+12-28 13:33:47.151 I/MediaCodec(30831): setCodecState state(1), called in 6, domain 1, 1
+12-28 13:33:47.347 V/AS.PlaybackActivityMon( 3030): playerEvent(piid=4559, event=PLAYER_STATE_STARTED, eventValue=0)

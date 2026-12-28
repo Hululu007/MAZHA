@@ -1,0 +1,24 @@
+﻿12-28 14:34:35.519 I/flutter ( 5484): ROUTECTX stage=UNIFIED site=玩偶 track=UNKNOWN fp= flag=嘟嘟无限4 resolver=NONE
+12-28 14:34:35.595 I/M3CatVod( 5484): pan cookie ready provider=baidu len=1249 pus=false puus=false uid=false
+12-28 14:34:35.595 I/M3CatVod( 5484): player[玩偶] flag=嘟嘟无限4 id=id(ext=-,len=557) vip=0
+12-28 14:34:35.595 I/M3CatVod( 5484): SPIDER life task=auto-189 key=玩偶 state=queued prio=fg fg=1 bg=1 active=1 queued=2
+12-28 14:34:35.596 I/M3CatVod( 5484): SPIDER life task=auto-189 key=玩偶 state=running prio=fg wait=1ms active=2 queued=1 thread=spider-玩偶-190
+12-28 14:34:35.596 I/M3CatVod( 5484): guard baidu cookie injected site=WoGGGuard real=WoGG zH.len=1249 bduss=true stoken=true
+12-28 14:34:38.122 I/M3CatVod( 5484): SPIDER life task=auto-189 key=玩偶 state=completed prio=fg run=2526ms slot=190 result=ok active=1 queued=1 abandoned=1
+12-28 14:34:38.123 I/M3CatVod( 5484): player[玩偶] -> 530B parse=0 jx=0 url=url(scheme=http,host=ip,port=6678,ext=mkv,len=140)
+12-28 14:34:38.124 I/M3CatVod( 5484): guard proxy check url(scheme=http,host=ip,port=6678,ext=mkv,len=140) base=returned match=true
+12-28 14:34:38.125 I/flutter ( 5484): AGG playback sid=玩偶 level=playUrlReturned state=candidate
+12-28 14:34:38.127 I/flutter ( 5484): ROUTECTX stage=PLAY site=玩偶 track=UNKNOWN fp= flag=嘟嘟无限4 resolver=NONE url.len=140 parse=0
+12-28 14:34:38.180 I/ExoPlayerImpl( 5484): Init 6263e4 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-28 14:34:39.607 D/MediaCodecInfo( 5484): NoSupport [codec.profileLevel, dvhe.08.06, video/hevc] [c2.android.hevc.decoder, video/hevc] [q6q, SM-W9025, samsung, 35]
+12-28 14:34:39.607 I/DMCodecAdapterFactory( 5484): Creating an asynchronous MediaCodec adapter for track type video
+12-28 14:34:39.655 I/MediaCodec( 5484): MediaCodec will operate in async mode
+12-28 14:34:39.655 I/MediaCodec( 5484): [c2.qti.hevc.decoder] setting surface generation to 5615617
+12-28 14:34:39.657 D/MediaCodec( 5484): keep callback message for reclaim
+12-28 14:34:39.714 I/DMCodecAdapterFactory( 5484): Creating an asynchronous MediaCodec adapter for track type audio
+12-28 14:34:39.715 I/MediaCodec( 5484): setCodecState state(0), called in 6, domain 1, 1
+12-28 14:34:39.727 I/MediaCodec( 5484): MediaCodec will operate in async mode
+12-28 14:34:39.729 D/MediaCodec( 5484): keep callback message for reclaim
+12-28 14:34:39.742 W/LoudnessCodecController( 5484): MediaCodec mime type not supported for loudness annotation
+12-28 14:34:40.341 I/MediaCodec( 5484): setCodecState state(1), called in 6, domain 1, 1
+12-28 14:34:40.357 V/AS.PlaybackActivityMon( 3030): playerEvent(piid=4615, event=PLAYER_STATE_STARTED, eventValue=0)

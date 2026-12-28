@@ -1,0 +1,10 @@
+﻿12-28 11:26:33.902 10774 10774 I M3CatVod: pan token ready provider=uctv len=608
+12-28 11:26:33.904 10774 13580 I M3CatVod: guard uc cookie injected site=UuSsGuard real=UuSs Gc.len=126 Gc.keys=__pus OW.len=239 N=优汐智1 F5.access=239 F5.refresh=239 F5.device=32
+12-28 11:26:36.289 10774 11122 I M3CatVod: player[UC] -> 1022B parse=0 jx=0 url=url(scheme=https,host=yun.cn,ext=-,qk=auth_key|dfi|ork|sp|token|ud,len=444)
+12-28 11:26:36.530 10774 10774 I flutter : ROUTECTX stage=PLAY site=UC track=UNKNOWN fp= flag=优汐智1 resolver=NONE url.len=444 parse=0
+12-28 11:26:36.594 10774 10774 I ExoPlayerImpl: Init faecab7 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-28 11:28:12.024 14077 14077 I M3CatVod: pan token ready provider=uctv len=608
+12-28 11:28:12.026 14077 15888 I M3CatVod: guard uc cookie injected site=UuSsGuard real=UuSs Gc.len=126 Gc.keys=__pus OW.len=239 N=优汐智1 F5.access=239 F5.refresh=239 F5.device=32
+12-28 11:28:13.965 14077 14376 I M3CatVod: player[UC] -> 1022B parse=0 jx=0 url=url(scheme=https,host=yun.cn,ext=-,qk=auth_key|dfi|ork|sp|token|ud,len=444)
+12-28 11:28:14.330 14077 14077 I flutter : ROUTECTX stage=PLAY site=UC track=UNKNOWN fp= flag=优汐智1 resolver=NONE url.len=444 parse=0
+12-28 11:28:14.375 14077 14077 I ExoPlayerImpl: Init 1867a7e [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]

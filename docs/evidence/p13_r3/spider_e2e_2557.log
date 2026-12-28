@@ -1,0 +1,50 @@
+﻿12-28 14:18:04.141 I/M3CatVod(25107): SPIDER life task=auto-93 key=file_e2e_dialog_spider state=queued prio=fg fg=1 bg=0 active=1 queued=1
+12-28 14:18:04.141 I/M3CatVod(25107): SPIDER life task=auto-93 key=file_e2e_dialog_spider state=running prio=fg wait=0ms active=2 queued=0 thread=spider-file_e2e_dialog_spider-94
+12-28 14:18:04.141 I/M3CatVod(25107): SPIDER life task=auto-93 key=file_e2e_dialog_spider state=completed prio=fg run=0ms slot=94 result=ok active=1 queued=0 abandoned=0
+12-28 14:18:06.488 I/M3CatVod(25107): SPIDER life task=auto-95 key=file_e2e_dialog_spider state=queued prio=fg fg=1 bg=0 active=1 queued=1
+12-28 14:18:06.488 I/M3CatVod(25107): SPIDER life task=auto-95 key=file_e2e_dialog_spider state=running prio=fg wait=0ms active=2 queued=0 thread=spider-file_e2e_dialog_spider-96
+12-28 14:18:06.489 I/M3CatVod(25107): SPIDER life task=auto-95 key=file_e2e_dialog_spider state=completed prio=fg run=1ms slot=96 result=ok active=1 queued=0 abandoned=0
+12-28 14:18:08.650 I/flutter (25107): ROUTECTX stage=UNIFIED site=file_e2e_dialog_spider track=UNKNOWN fp= flag=js resolver=NONE
+12-28 14:18:08.673 I/M3CatVod(25107): player[file_e2e_dialog_spider] flag=js id=url(scheme=https,host=apple.com,ext=m3u8,len=93) vip=0
+12-28 14:18:08.673 I/M3CatVod(25107): SPIDER life task=auto-97 key=file_e2e_dialog_spider state=queued prio=fg fg=1 bg=0 active=1 queued=1
+12-28 14:18:08.673 I/M3CatVod(25107): SPIDER life task=auto-97 key=file_e2e_dialog_spider state=running prio=fg wait=0ms active=2 queued=0 thread=spider-file_e2e_dialog_spider-98
+12-28 14:18:08.873 I/M3CatVod(25107): SPIDER wait task=auto-97 key=file_e2e_dialog_spider interaction=1 paused_at_left=19999ms
+12-28 14:18:10.809 I/M3CatVod(25107): SPIDER life task=auto-91 key=吃瓜 state=abandoned prio=bg waited=8001ms budget=8s queued_dropped=0 active=2 queued=0 (调用方放弃等待，任务仍在跑)
+12-28 14:18:10.813 I/M3CatVod(25107): SPIDER life task=auto-100 key=厂长 state=queued prio=bg fg=0 bg=1 active=2 queued=1
+12-28 14:18:18.813 I/M3CatVod(25107): SPIDER life task=auto-100 key=厂长 state=timed-out prio=bg waited=8000ms budget=8s queued_dropped=0 active=2 queued=0 (排队期放弃，未占用执行资源)
+12-28 14:18:18.814 I/M3CatVod(25107): SPIDER life task=auto-101 key=厂长 state=queued prio=bg fg=0 bg=1 active=2 queued=1
+12-28 14:18:38.815 I/M3CatVod(25107): SPIDER life task=auto-101 key=厂长 state=timed-out prio=bg waited=20001ms budget=20s queued_dropped=0 active=2 queued=0 (排队期放弃，未占用执行资源)
+12-28 14:18:38.817 I/M3CatVod(25107): SPIDER life task=auto-102 key=厂长 state=queued prio=bg fg=0 bg=1 active=2 queued=1
+12-28 14:18:42.800 I/M3CatVod(25107): SPIDER life task=auto-97 key=file_e2e_dialog_spider state=completed prio=fg run=34127ms slot=98 result=ok active=1 queued=1 abandoned=1
+12-28 14:18:42.800 I/M3CatVod(25107): player[file_e2e_dialog_spider] -> 125B parse=0 jx=- url=url(scheme=https,host=apple.com,ext=m3u8,len=93)
+12-28 14:18:42.845 I/flutter (25107): AGG playback sid=file_e2e_dialog_spider level=playUrlReturned state=candidate
+12-28 14:18:42.846 I/flutter (25107): ROUTECTX stage=PLAY site=file_e2e_dialog_spider track=UNKNOWN fp= flag=js resolver=NONE url.len=162 parse=0
+12-28 14:18:42.905 I/ExoPlayerImpl(25107): Init 9dcd8eb [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-28 14:18:43.622 V/AS.PlaybackActivityMon( 3030): playerEvent(piid=4583, event=PLAYER_STATE_STARTED, eventValue=0)
+12-28 14:18:44.398 I/M3CatVod(25107): SPIDER life task=auto-91 key=吃瓜 state=failed prio=bg run=41589ms slot=92 result=error:JSONException orphan=1 active=1 queued=0 abandoned=0
+12-28 14:18:44.398 I/M3CatVod(25107): SPIDER life task=auto-91 key=吃瓜 state=released after_abandon=1 run=41589ms
+12-28 14:18:44.398 I/M3CatVod(25107): SPIDER life task=auto-102 key=厂长 state=running prio=bg wait=5581ms active=1 queued=0 thread=spider-厂长-103
+12-28 14:18:44.398 I/M3CatVod(25107): SPIDER life task=auto-102 key=厂长 state=completed prio=bg run=0ms slot=103 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:44.399 I/M3CatVod(25107): SPIDER life task=auto-104 key=厂长 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:44.399 I/M3CatVod(25107): SPIDER life task=auto-104 key=厂长 state=running prio=bg wait=0ms active=1 queued=0 thread=spider-厂长-105
+12-28 14:18:44.399 I/M3CatVod(25107): SPIDER life task=auto-104 key=厂长 state=completed prio=bg run=0ms slot=105 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:44.445 I/M3CatVod(25107): SPIDER life task=auto-106 key=Bili state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:44.445 I/M3CatVod(25107): SPIDER life task=auto-106 key=Bili state=running prio=bg wait=0ms active=1 queued=0 thread=spider-Bili-107
+12-28 14:18:44.446 I/M3CatVod(25107): SPIDER life task=auto-106 key=Bili state=failed prio=bg run=1ms slot=107 result=error:NullPointerException active=0 queued=0 abandoned=0
+12-28 14:18:44.448 I/M3CatVod(25107): SPIDER life task=auto-108 key=光影 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:44.449 I/M3CatVod(25107): SPIDER life task=auto-108 key=光影 state=running prio=bg wait=0ms active=1 queued=0 thread=spider-光影-109
+12-28 14:18:45.894 I/M3CatVod(25107): SPIDER life task=auto-108 key=光影 state=completed prio=bg run=1446ms slot=109 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:45.937 I/M3CatVod(25107): SPIDER life task=auto-110 key=光影 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:45.938 I/M3CatVod(25107): SPIDER life task=auto-110 key=光影 state=running prio=bg wait=1ms active=1 queued=0 thread=spider-光影-111
+12-28 14:18:46.450 I/M3CatVod(25107): SPIDER life task=auto-110 key=光影 state=completed prio=bg run=512ms slot=111 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:46.459 I/M3CatVod(25107): SPIDER life task=auto-112 key=光影 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:46.459 I/M3CatVod(25107): SPIDER life task=auto-112 key=光影 state=running prio=bg wait=0ms active=1 queued=0 thread=spider-光影-113
+12-28 14:18:46.915 I/M3CatVod(25107): SPIDER life task=auto-112 key=光影 state=completed prio=bg run=456ms slot=113 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:46.940 I/M3CatVod(25107): SPIDER life task=auto-114 key=光影 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:46.940 I/M3CatVod(25107): SPIDER life task=auto-114 key=光影 state=running prio=bg wait=0ms active=1 queued=0 thread=spider-光影-115
+12-28 14:18:47.423 I/M3CatVod(25107): SPIDER life task=auto-114 key=光影 state=completed prio=bg run=482ms slot=115 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:51.383 I/M3CatVod(25107): SPIDER life task=auto-116 key=dr_兔小贝 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:51.383 I/M3CatVod(25107): SPIDER life task=auto-116 key=dr_兔小贝 state=running prio=bg wait=0ms active=1 queued=0 thread=spider-dr_兔小贝-117
+12-28 14:18:51.384 I/M3CatVod(25107): SPIDER life task=auto-116 key=dr_兔小贝 state=completed prio=bg run=1ms slot=117 result=ok active=0 queued=0 abandoned=0
+12-28 14:18:51.384 I/M3CatVod(25107): SPIDER life task=auto-118 key=dr_兔小贝 state=queued prio=bg fg=0 bg=1 active=0 queued=1
+12-28 14:18:51.384 I/M3CatVod(25107): SPIDER life task=auto-118 key=dr_兔小贝 state=running prio=bg wait=0ms active=1 queued=0 thread=spider-dr_兔小贝-119

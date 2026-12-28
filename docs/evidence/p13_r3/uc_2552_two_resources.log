@@ -1,0 +1,23 @@
+# UC 优汐搜搜（2552 构建，Fold6 RFCX61NMQQM）两条不同资源的脱敏证据摘录
+# 仅保留长度/主机/状态/线路别名；不包含 Cookie/Token 值。完整原始日志保存在本轮工作目录 _p13/。
+
+# 资源 1：11:26:33–11:26:36（pid 10774）
+12-28 11:26:33.902 10774 10774 I M3CatVod: pan token ready provider=uctv len=608
+12-28 11:26:33.903 10774 11122 I M3CatVod: player[UC] flag=优汐智1 id=id(ext=-,len=391) vip=0
+12-28 11:26:33.904 10774 13580 I M3CatVod: guard uc cookie injected site=UuSsGuard real=UuSs Gc.len=126 Gc.keys=__pus OW.len=239 N=优汐智1 F5.access=239 F5.refresh=239 F5.device=32
+12-28 11:26:36.289 10774 11122 I M3CatVod: player[UC] -> 1022B parse=0 jx=0 url=url(scheme=https,host=yun.cn,ext=-,qk=auth_key|dfi|ork|sp|token|ud,len=444)
+12-28 11:26:36.519 10774 10774 I flutter : PLAY probe video-play-p-zb.cdn.yun.cn status=206 type=video/mkv range=206 len=581781974
+12-28 11:26:36.530 10774 10774 I flutter : ROUTECTX stage=PLAY site=UC track=UNKNOWN fp= flag=优汐智1 resolver=NONE url.len=444 parse=0
+12-28 11:26:36.594 10774 10774 I ExoPlayerImpl: Init faecab7 [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+
+# 资源 2：11:28:12–11:28:14（pid 14077）
+12-28 11:28:12.024 14077 14077 I M3CatVod: pan token ready provider=uctv len=608
+12-28 11:28:12.025 14077 14376 I M3CatVod: player[UC] flag=优汐智1 id=id(ext=-,len=393) vip=0
+12-28 11:28:12.026 14077 15888 I M3CatVod: guard uc cookie injected site=UuSsGuard real=UuSs Gc.len=126 Gc.keys=__pus OW.len=239 N=优汐智1 F5.access=239 F5.refresh=239 F5.device=32
+12-28 11:28:13.965 14077 14376 I M3CatVod: player[UC] -> 1022B parse=0 jx=0 url=url(scheme=https,host=yun.cn,ext=-,qk=auth_key|dfi|ork|sp|token|ud,len=444)
+12-28 11:28:14.318 14077 14077 I flutter : PLAY probe video-play-p-zb.cdn.yun.cn status=206 type=video/mkv range=206 len=504686936
+12-28 11:28:14.330 14077 14077 I flutter : ROUTECTX stage=PLAY site=UC track=UNKNOWN fp= flag=优汐智1 resolver=NONE url.len=444 parse=0
+12-28 11:28:14.375 14077 14077 I ExoPlayerImpl: Init 1867a7e [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+
+# 两个不同的媒体长度 581781974 与 504686936 证明是两条不同资源；同线别名「优汐智1」。
+# 对应画面证据：uc_play_2552.png、uc_second_2552.png。

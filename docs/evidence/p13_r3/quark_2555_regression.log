@@ -1,0 +1,19 @@
+﻿12-28 13:32:52.547 I/flutter (30831): ROUTECTX stage=UNIFIED site=玩偶 track=UNKNOWN fp= flag=夸父原1 resolver=NONE
+12-28 13:32:52.675 I/M3CatVod(30831): pan cookie ready provider=quark len=1104 pus=true puus=true uid=true
+12-28 13:32:52.676 I/M3CatVod(30831): player[玩偶] flag=夸父原1 id=id(ext=-,len=601) vip=0
+12-28 13:32:52.676 I/M3CatVod(30831): SPIDER life task=auto-524 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 13:32:52.676 I/M3CatVod(30831): SPIDER life task=auto-524 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-525
+12-28 13:32:52.957 I/M3CatVod(30831): guard quark cookie injected site=WoGGGuard real=WoGG W.len=1263 ee.len=1104 valid=true
+12-28 13:32:54.130 I/M3CatVod(30831): SPIDER life task=auto-524 key=玩偶 state=completed prio=fg run=1454ms slot=525 result=ok active=0 queued=0 abandoned=0
+12-28 13:32:54.130 I/M3CatVod(30831): player[玩偶] -> 408B parse=0 jx=0 url=url(scheme=http,host=ip,port=6678,ext=mp4,len=107)
+12-28 13:32:54.133 I/M3CatVod(30831): guard proxy check url(scheme=http,host=ip,port=6678,ext=mp4,len=107) base=returned match=true
+12-28 13:32:54.135 I/flutter (30831): AGG playback sid=玩偶 level=playUrlReturned state=verified
+12-28 13:32:54.137 I/flutter (30831): ROUTECTX stage=PLAY site=玩偶 track=UNKNOWN fp= flag=夸父原1 resolver=NONE url.len=107 parse=0
+12-28 13:32:54.199 I/ExoPlayerImpl(30831): Init dd3045c [AndroidXMedia3/1.9.2] [q6q, SM-W9025, samsung, 35]
+12-28 13:32:54.584 E/W3      (30831): 	at com.github.catvod.spider.merge.pq.q(Unknown Source:34)
+12-28 13:32:54.584 E/W3      (30831): 	at com.github.catvod.spider.merge.pq.B(Unknown Source:33)
+12-28 13:32:54.584 E/W3      (30831): 	at com.github.catvod.spider.merge.pq.KJ(Unknown Source:5)
+12-28 13:32:54.584 E/W3      (30831): 	at com.github.catvod.spider.merge.by.i(Unknown Source:266)
+12-28 13:32:54.584 E/W3      (30831): 	at com.github.catvod.spider.merge.dy.run(Unknown Source:2)
+12-28 13:32:56.579 V/AS.PlaybackActivityMon( 3030): playerEvent(piid=4551, event=PLAYER_STATE_STARTED, eventValue=0)
+12-28 13:32:59.734 I/com.m3catvod(30831): Compiler allocated 4252KB to compile void com.github.catvod.spider.merge.iK.N(com.github.catvod.spider.merge.iK)

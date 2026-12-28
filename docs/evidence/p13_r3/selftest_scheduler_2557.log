@@ -1,0 +1,42 @@
+﻿ok  blocker ��ռ��Ψһ��λ
+ok  ǰ̨�����ڶ����SPIDER snapshot fg=1 bg=2 running=1 running_bg=0 bg_limit=1 keys=[blocker] abandoned=[] active=1 queued=3 max_active=1 live=4 bg_cancelled=false
+ok  ������̨�����ڶ����SPIDER snapshot fg=1 bg=2 running=1 running_bg=0 bg_limit=1 keys=[blocker] abandoned=[] active=1 queued=3 max_active=1 live=4 bg_cancelled=false
+ok  ǰ̨���̨��ִ����
+ok  ǰ̨���ں�̨�ɷ���fg=6, bg=8��
+ok  ͬһ key ��󲢷�=1��ʵ�� 1
+ok  1s Ԥ���ڳ�ʱ�׳�
+ok  ��ʱû�аѵ��÷���ס
+ok  ������ռ���ڼ䣬ͬվ���������õ� busy
+ok  busy û���Ŷӵȴ�������
+ok  ���ܾ��ĵ���û��ִ��
+ok  ��ʱ���񱻱�� orphan=1
+ok  ��վ������������ 2��ʵ�� 2
+ok  ȡ����־����λ
+ok  ��̨��������գ�SPIDER snapshot fg=0 bg=0 running=1 running_bg=1 bg_limit=1 keys=[busy] abandoned=[] active=1 queued=0 max_active=1 live=2 bg_cancelled=true
+ok  ��ǰ̨�Ŷ�ʱ̽��Ӧ��·
+ok  hasForegroundWork=true
+ok  ǰ̨���� 1.5s ��̽��ɼ���
+ok  abandoned �ڼ�ͬ key �������� BusyException
+ok  busy �������أ�ʵ�� 2ms
+ok  busy Я��ռ��ʱ����ʵ�� 204ms
+ok  ռ��ʱ������ʵֵ�����Ǻ� 0��204ms
+ok  ��־�ǵ� SPIDER busy
+ok  busy ��־�� since_abandon
+ok  �Ŷ��е�ͬ key �����ھ�����ʱ���� busy ����
+ok  �������������δִ��
+ok  ������ʾ abandoned key
+ok  ����������� abandoned ��գ�SPIDER snapshot fg=0 bg=0 running=0 running_bg=0 bg_limit=1 keys=[] abandoned=[] active=0 queued=0 max_active=1 live=0 bg_cancelled=false
+ok  �ǵ� key �ͷ�
+ok  �ͷź�ͬ key ������ִ��
+ok  ���������ѿ�ʼִ��
+ok  ������Ծ�ڼ���÷��Եȴ���������ͨ 1s Ԥ�㣩
+ok  ����������ȴ�ԭ����������
+ok  ������������÷���β
+ok  ����ԭ����������
+ok  �ܺ�ʱ���Ͻ�����ͣ���壬ʵ��=1874ms
+ok  ��־��¼������ͣ
+ok  ��־��¼���������ָ�Ԥ��
+ok  ������������Ӳ����ʱ���÷���ʱ
+ok  Ӳ����Լ 2s��ʵ��=2006ms
+ok  Ӳ��ʱ��վ�㱣��ռ��
+all 41 assertions passed
