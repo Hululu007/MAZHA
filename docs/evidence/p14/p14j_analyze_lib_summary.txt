@@ -1,0 +1,1 @@
+P14-J analyze lib: 367 issues (80 warnings, 287 info, 0 errors); ANALYZE_EXIT=1 due warning/info; log p14j_analyze_lib.log

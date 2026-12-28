@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G / P14-H / P14-I）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G / P14-H / P14-I / P14-J）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28–2026-12-29（设备本地时间）。
@@ -174,5 +174,20 @@
 | `p9_protected_sha256_check_p14i_precommit.txt`、`p9_protected_sha256_check_p14i_after_source_push.txt`、`p9_protected_sha256_check_p14i_after_push.txt` | P14-I 提交前 / 源码推送后 / 文档证据推送后 P9 27 文件 `27 MATCH / 0 DIFF` |
 | `p14i_evidence_manifest.txt` | P14-I 相关证据文件大小清单（37 个文件：34 个 `p14i_*` 含 sync/manifest + 3 个 P9 校验） |
 | `p14i_sync.txt` | 文档/证据提交 `6a185cd`、两段推送区间、推送后三方核对与 P9 27 文件复核记录 |
+| `p14j_2577_search.png` / `.xml`、`p14j_2577_search_results.png` / `.xml` | P14-J build 2577 搜索历史/结果页：100% 字号、来源筛选单节点语义 |
+| `p14j_2577_search_source_selected.png` / `.xml`、`p14j_2577_search_woyu_selected.png` / `.xml` | 来源筛选选中态：标签/条数与 `selected=true` 位于同一语义节点；玩偶哥哥唯一结果 |
+| `p14j_2577_detail.png` / `.xml`、`p14j_2577_detail_woyu.png` / `.xml` | B站来源条目详情与玩偶哥哥直链源详情（播放/追剧/收藏/播出日历/查看集数） |
+| `p14j_2577_player.png` / `.xml` | B站条目播放：既有安全校验错误页「媒体地址未通过安全校验（invalid url）」如实留存 |
+| `p14j_2577_player_woyu.png` / `.xml`、`p14j_2577_player_woyu_controls.png` / `.xml`、`p14j_2577_player_woyu_progress.png` / `.xml` | 玩偶哥哥直链源播放器帧、控制层（00:20 / -1:28:21）与进度 00:39 / -1:28:01 |
+| `p14j_2577_discover_loaded.png` / `.xml`、`p14j_2577_mine.png` / `.xml` | 发现页 Hero/筛选/继续观看；我的页订阅源 100% 与设置列表 |
+| `p14j_2577_outer.png` / `.xml` | 设备折叠态外屏 968×2376（368.8×905.1dp）发现页底部 dock 布局 |
+| `p14j_2577_final_home.png` / `.xml` | 恢复内屏 OPENED、默认字号与主应用首页（封面已加载） |
+| `p14j_2577_logcat_summary.txt`、`p14j_2577_device_state.txt` | 真机日志摘要（65,204 行，E/flutter 0、FATAL 0、overflow 0）与设备状态/insets/采样时间（完整 logcat 约 9.8MB 仅留本机） |
+| `p14j_regression_core_final.log` / `.status.txt` | 最终聚焦回归 58 文件 636/636、REG_EXIT=0（P14 11 + P13 8 + P9 18 + 普通源 15 + 守卫 6） |
+| `p14j_fulltest.log` / `.status.txt`、`p14j_fulltest_summary.txt` | 全量测试 `+3140 ~9 -34`；34 个失败全为 Windows 缺 `quickjs_c_bridge.dll` 的 5 个 JS 运行时测试文件；9 个既有跳过 |
+| `p14j_analyze_lib.log` / `.status.txt`、`p14j_analyze_lib_summary.txt` | 全量 `flutter analyze lib --no-pub`：367 issues（80 warnings、287 info、0 errors） |
+| `p14j_build_2577.log` / `.status.txt`、`p14j_apk_sha256.txt` | build 2577 arm64 release：Gradle 278.5s、19,786,427 bytes、versionCode 4577、SHA-256 `3530f304…74f329c` |
+| `p9_protected_sha256_check_p14j_precommit.txt` | P14-J 提交前 P9 27 文件 `27 MATCH / 0 DIFF` |
+| `p14j_evidence_manifest.txt` | P14-J 初始证据文件大小清单（43 个文件：41 个 `p14j_*` + 1 个 P9 校验 + manifest 自身） |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`，P14-I 迁移见 `../../migration/MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`，P14-H 迁移见 `../../migration/MAZHA_P14H_MATERIAL_GLASS_PROTOTYPE.md`，P14-I 迁移见 `../../migration/MAZHA_P14I_GLOBAL_UI_UNIFICATION.md`，P14-J 报告见 `../../migration/MAZHA_P14J_FINAL_REGRESSION.md`。

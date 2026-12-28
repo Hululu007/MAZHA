@@ -1,0 +1,8 @@
+P14-J full test: +3140 ~9 -34 (FULLTEST_EXIT=1)
+34 failures, all 34 match quickjs_c_bridge.dll / error code 126 in 5 JS runtime test files:
+  p11_core_p2_transport_test.dart
+  p4_host_dsl_test.dart
+  p4_js_category_filters_test.dart
+  p4_js_http_replay_test.dart
+  p4_js_site_client_test.dart
+9 skipped are pre-existing skips; no P14/P13/P9/source/guard test failed.

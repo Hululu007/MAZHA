@@ -1,0 +1,19 @@
+﻿timestamp=2026-12-29 02:15:51 +08:00
+device=RFCX61NMQQM status=device
+device_state=3
+wm=Physical size: 1856x2160 density=Physical density: 420
+font_scale=1.0
+accelerometer_rotation=1 user_rotation=0
+ime=  mInputShown=false
+package=    versionCode=4577 minSdk=24 targetSdk=37     versionName=0.1.0
+
+--- insets / orientation ---
+
+--- insets / orientation (OPENED, state 3, host-recorded) ---
+InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false
+InsetsSource id=86b70000 type=statusBars frame=[0,0][1856,85] visible=true
+InsetsSource id=ee80001 type=navigationBars frame=[0,2121][1856,2160] visible=true
+InsetsSource id=ee80004 type=systemGestures frame=[0,0][78,2160] visible=true
+InsetsSource id=ee80024 type=systemGestures frame=[1778,0][1856,2160] visible=true
+InsetsSource id=ee80005 type=mandatorySystemGestures frame=[0,2076][1856,2160] visible=true
+Configuration: inner sw707dp w707dp h823dp 420dpi ROTATION_0 port; outer 968x2376 369x905dp 420dpi ROTATION_0 port (device_state state 0)
