@@ -61,6 +61,9 @@ class SpiderHostUi(private val activity: Activity) : SpiderHostPresenter {
     private val main = Handler(Looper.getMainLooper())
     private val rendered = LinkedHashMap<String, Rendered>()
 
+    /** P14：已交给 Flutter 展示层的 session；这些 session 不创建原生 AlertDialog。 */
+    private val hosted = LinkedHashMap<String, SpiderDialogSession>()
+
     override fun isAvailable(): Boolean = !activity.isFinishing && !activity.isDestroyed
 
     override fun present(session: SpiderDialogSession) {
@@ -77,11 +80,15 @@ class SpiderHostUi(private val activity: Activity) : SpiderHostPresenter {
             return
         }
         if (session.isFinished()) return
-        if (rendered.containsKey(session.getId())) return
+        if (rendered.containsKey(session.getId()) || hosted.containsKey(session.getId())) return
         val snapshot = try {
             JSONObject(session.snapshot().toString())
         } catch (error: Throwable) {
             session.fail(SpiderHostException.PRESENTER_FAILED, "Dialog snapshot failed: $error")
+            return
+        }
+        if (CatVodBridge.emitSpiderDialog("shown", session.getId(), snapshot.toString())) {
+            hosted[session.getId()] = session
             return
         }
         val root = LinearLayout(activity).apply {
@@ -118,6 +125,25 @@ class SpiderHostUi(private val activity: Activity) : SpiderHostPresenter {
     override fun refresh(session: SpiderDialogSession) {
         main.post {
             if (session.isFinished()) return@post
+            if (hosted.containsKey(session.getId())) {
+                val snapshot = try {
+                    JSONObject(session.snapshot().toString())
+                } catch (error: Throwable) {
+                    hosted.remove(session.getId())
+                    session.fail(
+                        SpiderHostException.PRESENTER_FAILED,
+                        "Dialog refresh snapshot failed: $error",
+                    )
+                    return@post
+                }
+                if (CatVodBridge.emitSpiderDialog("refreshed", session.getId(), snapshot.toString())) {
+                    return@post
+                }
+                // Flutter 展示层已不可用：退回原生 AlertDialog，不能静默丢失刷新。
+                hosted.remove(session.getId())
+                presentOnMain(session)
+                return@post
+            }
             val entry = rendered[session.getId()] ?: return@post
             try {
                 if (!render(session, entry)) dismissRendered(session, entry)
@@ -130,9 +156,38 @@ class SpiderHostUi(private val activity: Activity) : SpiderHostPresenter {
 
     override fun dismiss(session: SpiderDialogSession) {
         main.post {
+            if (hosted.remove(session.getId()) != null) {
+                CatVodBridge.emitSpiderDialog("dismissed", session.getId(), "{}")
+                return@post
+            }
             val entry = rendered[session.getId()] ?: return@post
             dismissRendered(session, entry)
         }
+    }
+
+    /** P14：Flutter 提交按钮/输入值；只在 session 属于 Flutter 展示时接受。 */
+    fun submitFromFlutter(
+        id: String,
+        buttonId: String,
+        values: Map<String, Any?>,
+    ): Boolean {
+        val session = hosted[id] ?: return false
+        if (session.isFinished() || session.isBusy()) return false
+        return try {
+            session.submit(buttonId, values)
+            true
+        } catch (error: Throwable) {
+            session.fail(SpiderHostException.SUBMIT_INVALID, "Dialog submit failed: $error")
+            true
+        }
+    }
+
+    /** P14：Flutter 的显式取消（关闭按钮/默认 Cancel）走 session 正常完成。 */
+    fun dismissFromFlutter(id: String): Boolean {
+        val session = hosted[id] ?: return false
+        if (session.isFinished()) return false
+        session.dismissByUser()
+        return true
     }
 
     override fun openWeb(options: SpiderWebOptions): OpenWebResult =
@@ -155,6 +210,11 @@ class SpiderHostUi(private val activity: Activity) : SpiderHostPresenter {
     /** Called from MainActivity.onDestroy; the service is detached first so late completions are ignored. */
     fun release() {
         val work = Runnable {
+            val hostedIds = hosted.keys.toList()
+            hosted.clear()
+            for (id in hostedIds) {
+                CatVodBridge.emitSpiderDialog("dismissed", id, "{}")
+            }
             val entries = rendered.values.toList()
             rendered.clear()
             for (entry in entries) {

@@ -44,6 +44,7 @@ class SecretTextFormField extends StatefulWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final FormFieldValidator<String>? validator;
   final bool autofocus;
+  final bool enabled;
 
   const SecretTextFormField({
     super.key,
@@ -57,6 +58,7 @@ class SecretTextFormField extends StatefulWidget {
     this.onFieldSubmitted,
     this.validator,
     this.autofocus = false,
+    this.enabled = true,
   });
 
   @override
@@ -71,6 +73,7 @@ class _SecretTextFormFieldState extends State<SecretTextFormField> {
     final localizations = UiLocalizations.of(context);
     return TextFormField(
       autofocus: widget.autofocus,
+      enabled: widget.enabled,
       focusNode: widget.focusNode,
       controller: widget.controller,
       obscureText: _obscure,
@@ -83,13 +86,17 @@ class _SecretTextFormFieldState extends State<SecretTextFormField> {
       validator: widget.validator,
       decoration: widget.decoration.copyWith(
         suffixIcon: IconButton(
-          tooltip: _obscure ? localizations.showPassword : localizations.hidePassword,
+          tooltip: _obscure
+              ? localizations.showPassword
+              : localizations.hidePassword,
           icon: GlyphIcon(_obscure ? AppGlyphs.eye : AppGlyphs.eyeOff),
-          onPressed: () {
-            setState(() {
-              _obscure = !_obscure;
-            });
-          },
+          onPressed: widget.enabled
+              ? () {
+                  setState(() {
+                    _obscure = !_obscure;
+                  });
+                }
+              : null,
         ),
       ),
     );
@@ -97,7 +104,10 @@ class _SecretTextFormFieldState extends State<SecretTextFormField> {
 }
 
 // A limit holds as iOS and macOS hold one, without a counter under the field.
-List<TextInputFormatter>? _limited(List<TextInputFormatter>? formatters, int? maxLength) {
+List<TextInputFormatter>? _limited(
+  List<TextInputFormatter>? formatters,
+  int? maxLength,
+) {
   if (maxLength == null) {
     return formatters;
   }
@@ -156,7 +166,10 @@ class _InputDialogState extends State<InputDialog> {
     super.initState();
     _textController = TextEditingController(text: value);
     if (widget.selectAll) {
-      _textController.selection = TextSelection(baseOffset: 0, extentOffset: value.length);
+      _textController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: value.length,
+      );
     }
   }
 
@@ -240,7 +253,10 @@ class _InputDialogState extends State<InputDialog> {
             else
               TextFormField(
                 autofocus: widget.selectAll,
-                inputFormatters: _limited(widget.inputFormatters, widget.maxLength),
+                inputFormatters: _limited(
+                  widget.inputFormatters,
+                  widget.maxLength,
+                ),
                 keyboardType: widget.keyboardType ?? TextInputType.url,
                 maxLines: null,
                 minLines: 1,
@@ -284,7 +300,12 @@ class NoInputBorder extends InputBorder {
   }
 
   @override
-  void paintInterior(Canvas canvas, Rect rect, Paint paint, {TextDirection? textDirection}) {
+  void paintInterior(
+    Canvas canvas,
+    Rect rect,
+    Paint paint, {
+    TextDirection? textDirection,
+  }) {
     canvas.drawRect(rect, paint);
   }
 
@@ -335,7 +356,9 @@ class FilledInputTheme extends StatelessWidget {
         enabledBorder: none,
         disabledBorder: none,
         errorBorder: none,
-        focusedBorder: shape.copyWith(borderSide: BorderSide(color: colorScheme.primary, width: 2)),
+        focusedBorder: shape.copyWith(
+          borderSide: BorderSide(color: colorScheme.primary, width: 2),
+        ),
         focusedErrorBorder: shape.copyWith(
           borderSide: BorderSide(color: colorScheme.error, width: 2),
         ),

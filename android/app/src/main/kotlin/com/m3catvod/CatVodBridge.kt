@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.m3catvod.catvod.CatVodEngine
+import com.m3catvod.catvod.spiderhost.SpiderHostService
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +22,32 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
 
     companion object {
         const val CHANNEL = "com.m3catvod/catvod"
+
+        @Volatile
+        private var activeBridge: CatVodBridge? = null
+
+        @Volatile
+        private var presentationReady: Boolean = false
+
+        /** Dart 注册好统一展示层监听后置为 true；未就绪时 SpiderHostUi 走原生兜底。 */
+        fun setPresentationReady(ready: Boolean) {
+            presentationReady = ready
+            Log.i("M3CatVod", "P14 spider presentation ready=$ready")
+        }
+
+        /**
+         * P14：Spider 对话框 → Flutter 统一展示层。返回 false 表示当前没有可用的
+         * Flutter 展示层，调用方必须继续走原生 AlertDialog，不能静默丢弃对话框。
+         */
+        fun emitSpiderDialog(action: String, id: String, snapshot: String): Boolean {
+            if (!presentationReady) return false
+            return activeBridge?.postSpiderDialog(action, id, snapshot) ?: false
+        }
+
+        fun releaseBridge(bridge: CatVodBridge) {
+            if (activeBridge !== bridge) return
+            activeBridge = null
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -34,8 +61,49 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
     private val engine: CatVodEngine
         get() = CatVodEngine.get()
 
+    private var channel: MethodChannel? = null
+    private var guardInteraction: GuardInteractionBridge? = null
+
     fun attach(messenger: BinaryMessenger) {
-        MethodChannel(messenger, CHANNEL).setMethodCallHandler(this)
+        val current = MethodChannel(messenger, CHANNEL)
+        channel = current
+        activeBridge = this
+        current.setMethodCallHandler(this)
+        guardInteraction?.stop()
+        guardInteraction = GuardInteractionBridge(activity, engine) { event ->
+            postEvent(event)
+        }.also { it.start() }
+    }
+
+    /** P14：原生交互（目前是 Guard 自己的二维码）→ Flutter 统一展示层。 */
+    private fun postEvent(event: Map<String, Any?>) {
+        handler.post {
+            try {
+                channel?.invokeMethod("guardInteractionEvent", event)
+            } catch (error: Throwable) {
+                Log.w("M3CatVodBridge", "guard interaction event failed: ${error.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** P14：SpiderHost 对话框快照 → Flutter 统一展示层；没有 channel 时回退原生。 */
+    private fun postSpiderDialog(action: String, id: String, snapshot: String): Boolean {
+        val current = channel ?: return false
+        Log.i("M3CatVod", "P14 spider dialog event action=$action id=$id")
+        handler.post {
+            try {
+                current.invokeMethod(
+                    "spiderDialogEvent",
+                    mapOf("action" to action, "id" to id, "snapshot" to snapshot),
+                )
+            } catch (error: Throwable) {
+                Log.w(
+                    "M3CatVodBridge",
+                    "spider dialog event failed: ${error.javaClass.simpleName}",
+                )
+            }
+        }
+        return true
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -104,6 +172,56 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                     requireArg(call, "flag"),
                     requireArg(call, "id"),
                     call.argument<List<String>>("vipFlags") ?: emptyList(),
+                )
+            }
+
+            // P14-QA（仅 --dart-define=M3_P14_QA=true 的验收构建会调用）：
+            // 清 Guard 内存会话并触发 Guard 自己的取码流程，用于真实设备复现。
+            "qaTriggerGuardQr" -> runAsync(result) {
+                engine.qaTriggerGuardQr(
+                    requireArg(call, "site"),
+                    call.argument<String>("mode") ?: "login",
+                )
+            }
+
+            // P14-QA：通过真实 SpiderHostService 打开测试用 host.dialog 夹具，
+            // 验收原生 session → Flutter 表单 → submit/refresh/dismiss 整条链路。
+            "qaTriggerSpiderDialog" -> runAsync(result) {
+                engine.qaTriggerSpiderDialog()
+            }
+
+            // P14：统一面板的取消按钮走 Guard 原 Dialog.dismiss() 生命周期。
+            // MethodChannel 回调本身在主线程，直接反射关闭即可。
+            "dismissGuardInteraction" -> {
+                val provider = call.argument<String>("provider") ?: ""
+                result.success(engine.dismissGuardQr(provider))
+            }
+
+            // P14：Dart 统一展示层就绪后，SpiderHost 的 dialog 优先交给 Flutter。
+            "setPresentationReady" -> {
+                CatVodBridge.setPresentationReady(call.argument<Boolean>("ready") ?: false)
+                result.success(null)
+            }
+
+            "submitSpiderDialog" -> {
+                val presenter = SpiderHostService.get().getPresenter() as? SpiderHostUi
+                if (presenter == null) {
+                    result.success(false)
+                } else {
+                    result.success(
+                        presenter.submitFromFlutter(
+                            call.argument<String>("id") ?: "",
+                            call.argument<String>("buttonId") ?: "",
+                            call.argument<Map<String, Any?>>("values") ?: emptyMap(),
+                        ),
+                    )
+                }
+            }
+
+            "dismissSpiderDialog" -> {
+                val presenter = SpiderHostService.get().getPresenter() as? SpiderHostUi
+                result.success(
+                    presenter?.dismissFromFlutter(call.argument<String>("id") ?: "") ?: false,
                 )
             }
 
@@ -281,6 +399,8 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
             }
 
             "dispose" -> runAsync(result) {
+                guardInteraction?.stop()
+                CatVodBridge.releaseBridge(this)
                 engine.destroyAll()
                 true
             }

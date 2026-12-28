@@ -12,6 +12,7 @@ import 'package:m3_catvod/theme/dynamic_accent.dart';
 import 'package:m3_catvod/ui/keyboard_inset_hold.dart';
 import 'package:m3_catvod/ui/scroll_behavior.dart';
 import 'package:m3_catvod/ui/pan/quark_web_host.dart';
+import 'package:m3_catvod/ui/interaction/site_interaction_host.dart';
 import 'package:m3_catvod/ui/shell/app_shell.dart';
 import 'package:m3_catvod/ui/theme_cross_fade.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,12 +86,18 @@ class M3CatVodApp extends ConsumerWidget {
               themeAnimationStyle: AnimationStyle.noAnimation,
               builder: (context, child) => ThemeCrossFade(
                 child: AppFrame(
-                  child: Stack(
-                    children: <Widget>[
-                      ?child,
-                      // 常驻的夸克网页内核（1×1 不可见），云盘接口靠它带会话。
-                      const Positioned(left: 0, top: 0, child: QuarkWebHost()),
-                    ],
+                  child: SiteInteractionHost(
+                    child: Stack(
+                      children: <Widget>[
+                        ?child,
+                        // 常驻的夸克网页内核（1×1 不可见），云盘接口靠它带会话。
+                        const Positioned(
+                          left: 0,
+                          top: 0,
+                          child: QuarkWebHost(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

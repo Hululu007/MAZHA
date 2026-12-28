@@ -144,6 +144,131 @@ class CatVodApi {
         '{}';
   }
 
+  /// P14-QA：仅验收构建的 `--dart-define=M3_P14_QA=true` 启动钩子会调用。
+  ///
+  /// 让 Guard 自己执行一次取码流程（清内存会话但不改已保存凭据），用于真机
+  /// 复现站源二维码，不参与任何正式播放路径。
+  Future<bool> qaTriggerGuardQr(String siteKey, {String mode = 'login'}) async {
+    final value = await _channel.invokeMethod<bool>('qaTriggerGuardQr', {
+      'site': siteKey,
+      'mode': mode,
+    });
+    return value ?? false;
+  }
+
+  /// P14-QA：仅验收构建调用，通过真实 SpiderHostService 打开测试表单夹具。
+  Future<bool> qaTriggerSpiderDialog() async {
+    final value = await _channel.invokeMethod<bool>('qaTriggerSpiderDialog');
+    return value ?? false;
+  }
+
+  /// P14：统一展示层的入站事件回调。
+  ///
+  /// Guard 二维码传入 `guardInteractionEvent`，SpiderHost 对话框传入
+  /// `spiderDialogEvent`；事件只在内存中传送，API 层不写入日志。单个通道只有
+  /// 一个 handler，两类事件共用同一个分发入口，注册一类不会覆盖另一类。
+  void setGuardInteractionHandler(
+    void Function(Map<String, Object?> event)? handler,
+  ) {
+    _guardInteractionHandler = handler;
+    _syncNativeMethodHandler();
+  }
+
+  void setSpiderDialogHandler(
+    void Function(Map<String, Object?> event)? handler,
+  ) {
+    _spiderDialogHandler = handler;
+    _syncNativeMethodHandler();
+  }
+
+  void Function(Map<String, Object?> event)? _guardInteractionHandler;
+  void Function(Map<String, Object?> event)? _spiderDialogHandler;
+
+  void _syncNativeMethodHandler() {
+    if (_guardInteractionHandler == null && _spiderDialogHandler == null) {
+      _channel.setMethodCallHandler(null);
+    } else {
+      _channel.setMethodCallHandler(_handleNativeMethodCall);
+    }
+  }
+
+  Future<Object?> _handleNativeMethodCall(MethodCall call) async {
+    final void Function(Map<String, Object?> event)? handler =
+        switch (call.method) {
+          'guardInteractionEvent' => _guardInteractionHandler,
+          'spiderDialogEvent' => _spiderDialogHandler,
+          _ => null,
+        };
+    if (handler == null) return null;
+    final Map<String, Object?>? event = _eventMap(call.arguments);
+    if (event == null) return null;
+    handler(event);
+    return true;
+  }
+
+  Map<String, Object?>? _eventMap(Object? arguments) {
+    if (arguments is! Map) return null;
+    final event = <String, Object?>{};
+    arguments.forEach((Object? key, Object? value) {
+      if (key != null) event[key.toString()] = value;
+    });
+    return event;
+  }
+
+  /// P14：通知原生 Flutter 统一展示层已注册事件监听，可以接管 Spider dialog。
+  Future<bool> setPresentationReady({bool ready = true}) async {
+    try {
+      await _channel.invokeMethod<void>('setPresentationReady', {
+        'ready': ready,
+      });
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// P14：提交 Flutter 表单中的按钮与字段值。
+  Future<bool> submitSpiderDialog(
+    String id,
+    String buttonId,
+    Map<String, Object?> values,
+  ) async {
+    try {
+      return await _channel.invokeMethod<bool>('submitSpiderDialog', {
+            'id': id,
+            'buttonId': buttonId,
+            'values': values,
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// P14：显式取消一个由 Flutter 展示的 Spider dialog。
+  Future<bool> dismissSpiderDialog(String id) async {
+    try {
+      return await _channel.invokeMethod<bool>('dismissSpiderDialog', {
+            'id': id,
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// P14：请原生关闭 Guard 原对话框，走它自己的 OnDismiss 生命周期。
+  Future<bool> dismissGuardInteraction(String provider) async {
+    try {
+      return await _channel.invokeMethod<bool>('dismissGuardInteraction', {
+            'provider': provider,
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
   /// P13：把 MAZHA 指定网盘的会话同步给真实 Guard spider。
   ///
   /// 空串表示清除该 provider；原生侧只保存在进程内，不写回日志或明文存储。

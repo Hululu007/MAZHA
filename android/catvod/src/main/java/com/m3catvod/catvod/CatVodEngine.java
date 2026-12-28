@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
@@ -74,6 +75,14 @@ public final class CatVodEngine {
      * 日志只打印长度，绝不打印 token/refresh_token 内容。
      */
     private final Map<String, String> panTokens = new ConcurrentHashMap<>();
+    /**
+     * P14：最近一次 Guard 播放/扫码上下文。只驻留进程内，供原生交互桥在 Guard
+     * 自己弹出二维码时识别来源并走原对话框的关闭回调；不放 token、不落盘。
+     */
+    private volatile String guardInteractionSiteKey = "";
+    private volatile String guardInteractionSiteName = "";
+    private volatile String guardInteractionRealName = "";
+    private volatile ClassLoader guardInteractionLoader;
     /** P13：最近一次进入 playerContent 的真实 Guard 类加载器，用于核对本地代理归属。 */
     /**
      * P13：真实 Guard playerContent 最近返回的回环媒体地址。Guard 的播放器返回
@@ -88,6 +97,11 @@ public final class CatVodEngine {
      * 避免与逐站真实播放认证竞争调度器。正式包保持默认行为不变。
      */
     private volatile boolean autoProbeEnabled = true;
+    /**
+     * P14-A：后台自检查只做静默探测，不允许把 Spider host.dialog 弹到用户面前。
+     * 探针任务线程在 probeCall 中打标，Runtime.setDialog 见到标记直接失败返回。
+     */
+    private static final ThreadLocal<Boolean> PROBE_HEADLESS = new ThreadLocal<>();
 
     public void setAutoProbeEnabled(boolean enabled) {
         autoProbeEnabled = enabled;
@@ -426,8 +440,14 @@ public final class CatVodEngine {
         Runtime.setToast(message -> Log.i(TAG, "JAR TOAST: " + message));
         // P12 S2: real Spider dialog bridge (options/callback). The presenter is attached by
         // MainActivity; when absent the service fails synchronously with SPIDER_HOST_UNAVAILABLE.
-        Runtime.setDialog((options, callback) ->
-                SpiderHostService.get().dialog(options, callback));
+        Runtime.setDialog((options, callback) -> {
+            if (Boolean.TRUE.equals(PROBE_HEADLESS.get())) {
+                Log.i(TAG, "PROBE dialog suppressed");
+                return CompletableFuture.failedFuture(
+                        new IllegalStateException("background probe: dialog suppressed"));
+            }
+            return SpiderHostService.get().dialog(options, callback);
+        });
         // 应用侧代理（Batch A：生命周期 + 端口绑定 + 能力注册，不做上游转发）。
         // 必须在 loadGuardLibs() 之前起来：guard 运行期会读 Proxy.getUrl()。
         // 失败不阻塞引擎：直连播放与普通搜索继续可用，只是不再生成代理 URL。
@@ -835,7 +855,13 @@ public final class CatVodEngine {
             // 7) playerContent —— 只记录「返回 / 可解析」两级，播放器侧一律 NOT_TESTED
             ProbeRecord player = ProbeRecord.copy(base).stage("player");
             String flag = firstField(detailRaw, "vod_play_from");
-            if (firstId.isEmpty() || flag.isEmpty()) {
+            if (api.toLowerCase(java.util.Locale.ROOT).endsWith("guard")) {
+                // P14-A：Guard 站源 playerContent 会直接弹出扫码登录/加速对话框；
+                // 后台自检不是用户播放，不得触发任何交互窗口。
+                player.status = "NOT_TESTED";
+                player.note = "Guard 站源播放会触发扫码/加速，后台自检跳过 playerContent";
+                emit(player);
+            } else if (firstId.isEmpty() || flag.isEmpty()) {
                 player.status = "NOT_APPLICABLE";
                 player.note = "详情没有可用的播放线路";
                 emit(player);
@@ -928,9 +954,19 @@ public final class CatVodEngine {
     private ProbeCall probeCall(String key, int seconds, boolean allowRetry,
                                 java.util.concurrent.Callable<String> task) {
         ProbeCall out = new ProbeCall();
+        final java.util.concurrent.Callable<String> guarded = () -> {
+            Boolean previous = PROBE_HEADLESS.get();
+            PROBE_HEADLESS.set(Boolean.TRUE);
+            try {
+                return task.call();
+            } finally {
+                if (previous == null) PROBE_HEADLESS.remove();
+                else PROBE_HEADLESS.set(previous);
+            }
+        };
         long started = android.os.SystemClock.elapsedRealtime();
         try {
-            out.raw = withTimeout(key, false, task, seconds);
+            out.raw = withTimeout(key, false, guarded, seconds);
         } catch (Throwable error) {
             out.error = error;
         }
@@ -947,7 +983,7 @@ public final class CatVodEngine {
             out.busyRetries++;
             out.busyWaitMs += PROBE_BUSY_PAUSE_MS;
             try {
-                out.raw = withTimeout(key, false, task, seconds);
+                out.raw = withTimeout(key, false, guarded, seconds);
                 out.error = null;
             } catch (Throwable error) {
                 out.error = error;
@@ -958,7 +994,7 @@ public final class CatVodEngine {
             out.retried = true;
             out.retrySeconds = PROBE_RETRY_TIMEOUT_SEC;
             try {
-                out.raw = withTimeout(key, false, task, PROBE_RETRY_TIMEOUT_SEC);
+                out.raw = withTimeout(key, false, guarded, PROBE_RETRY_TIMEOUT_SEC);
                 out.error = null;
             } catch (Throwable error) {
                 out.error = error;
@@ -1439,6 +1475,11 @@ public final class CatVodEngine {
                 Log.i(TAG, "guard cookie skip: no classloader site=" + spider.getClass().getName());
                 return;
             }
+            // P14：记录 Guard 的真实类与加载器，二维码出现时用于识别来源并走原
+            // AlertDialog 的 dismiss 生命周期；站点 key/名称由 player() 在进入前记录。
+            guardInteractionRealName = real.getClass().getSimpleName();
+            guardInteractionLoader = loader;
+            GuardToastRouter.install(loader);
             if (!quarkCookie.isEmpty()) {
                 try {
                     Class<?> jClass = Class.forName("com.github.catvod.spider.merge.J", true, loader);
@@ -1590,6 +1631,251 @@ public final class CatVodEngine {
         }
     }
 
+    /**
+     * P14-QA：只在显式测试构建中调用，让 Guard 自己走一遍扫码/加速流程。
+     *
+     * <p>只清空 Guard 单例的内存会话字段 W/ee，不动 MAZHA 持久化凭据，也不改
+     * panCookies；下一次真实播放仍会重新注入有效会话。nQ() 是 Guard 自己的
+     * 取码入口（SN → token → OB），因此这里得到的是真实 Guard 二维码，不是
+     * 测试替身。调用方必须只在调试/验收构建中暴露此方法。</p>
+     */
+    public boolean qaTriggerGuardQr(String key) throws Exception {
+        return qaTriggerGuardQr(key, "login");
+    }
+
+    /**
+     * P14-QA：按提示模式触发 Guard 自己的二维码。
+     *
+     * <p>login 清空 Guard 的 W/ee，复现「需扫码登录」；accelerate 保留
+     * Guard W 中的已保存 Quark 会话但清空 ee，复现「再扫一次加速」。两种
+     * 模式都只改 Guard 单例的内存字段，不动持久化凭据与 panCookies。</p>
+     */
+    public boolean qaTriggerGuardQr(String key, String mode) throws Exception {
+        Spider spider = spider(key);
+        if (spider == null) {
+            throw new IllegalStateException("spider not loaded: " + key);
+        }
+        Object real = spider;
+        for (Class<?> c = spider.getClass(); c != null && c != Spider.class && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (!Spider.class.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                Object value = field.get(spider);
+                if (value instanceof Spider && value != spider) {
+                    real = value;
+                    break;
+                }
+            }
+            if (real != spider) break;
+        }
+        ClassLoader loader = real.getClass().getClassLoader();
+        if (loader == null) throw new IllegalStateException("guard classloader missing");
+        rememberGuardSite(key, spider);
+        guardInteractionRealName = real.getClass().getSimpleName();
+        guardInteractionLoader = loader;
+        GuardToastRouter.install(loader);
+        Class<?> jClass = Class.forName("com.github.catvod.spider.merge.J", true, loader);
+        Object j = jClass.getMethod("g1").invoke(null);
+        if (j == null) throw new IllegalStateException("guard singleton missing");
+        boolean accelerate = mode != null && "accelerate".equalsIgnoreCase(mode);
+        String savedCookie = panCookies.getOrDefault("quark", "");
+        jClass.getField("W").set(j, accelerate ? savedCookie : "");
+        jClass.getField("ee").set(j, "");
+        jClass.getMethod("nQ").invoke(j);
+        Log.i(TAG, "P14 QA guard QR trigger site=" + spider.getClass().getSimpleName()
+                + " real=" + real.getClass().getSimpleName()
+                + " mode=" + (accelerate ? "accelerate" : "login"));
+        return true;
+    }
+
+    /**
+     * P14-QA：通过真实的 SpiderHostService 发起一个 FongMi host.dialog 测试夹具。
+     *
+     * <p>只用于验收构建里验证「native dialog → Flutter 表单 → submit/refresh/dismiss」
+     * 整条链路；走的是真实 service/session/presenter，不是另起假 UI。夹具包含文本、
+     * 单选、多选输入与一个非关闭校验按钮，另一个按钮用于关闭请求。正式构建不会由
+     * Dart 的 QA 定时器调用此方法。</p>
+     */
+    public boolean qaTriggerSpiderDialog() {
+        if (SpiderHostService.get().getPresenter() == null) {
+            Log.i(TAG, "P14 QA spider dialog presenter missing");
+            return false;
+        }
+        String options = """
+                {
+                  "title": "站源请求 · QA 测试",
+                  "message": "这是 FongMi host.dialog 的端到端测试夹具。请输入 Token、选择清晰度后点击“校验”。",
+                  "copyable": true,
+                  "cancelable": true,
+                  "qrcode": "mazha://p14/host-dialog-fixture",
+                  "qrcodeSize": 180,
+                  "inputs": [
+                    {
+                      "name": "token",
+                      "type": "text",
+                      "label": "测试 Token",
+                      "helperText": "仅用于验证输入回传，不会发送",
+                      "required": true,
+                      "minLength": 3,
+                      "maxLength": 24
+                    },
+                    {
+                      "name": "quality",
+                      "type": "select",
+                      "label": "清晰度",
+                      "options": [
+                        {"value": "hd", "label": "高清"},
+                        {"value": "sd", "label": "标清"}
+                      ],
+                      "value": "hd",
+                      "required": true
+                    },
+                    {
+                      "name": "tags",
+                      "type": "multiselect",
+                      "label": "标签",
+                      "options": [
+                        {"value": "a", "label": "A"},
+                        {"value": "b", "label": "B"},
+                        {"value": "c", "label": "C"}
+                      ],
+                      "value": ["a"],
+                      "required": true
+                    },
+                    {
+                      "name": "note",
+                      "type": "textarea",
+                      "label": "备注（可选）",
+                      "maxLength": 80
+                    }
+                  ],
+                  "buttons": [
+                    {"id": "verify", "label": "校验", "close": false, "validate": ["token", "quality", "tags"]},
+                    {"id": "finish", "label": "完成", "close": true}
+                  ]
+                }
+                """;
+        SpiderHostService.get().dialog(options, event -> {
+            String button = "";
+            try {
+                button = new JSONObject(event).optString("button");
+            } catch (Throwable ignored) {
+                // 事件格式异常交给 session 的原生协议处理，不影响展示链路。
+            }
+            if ("verify".equals(button)) {
+                return CompletableFuture.completedFuture(
+                        "{\"message\":\"校验通过：Token 与选项已回传。现在点击“完成”结束测试。\",\"close\":false}");
+            }
+            return CompletableFuture.completedFuture("{}");
+        }).whenComplete((value, error) -> Log.i(TAG,
+                "P14 QA spider dialog done ok=" + (error == null)
+                        + (error == null ? "" : " error=" + error.getClass().getSimpleName())));
+        Log.i(TAG, "P14 QA spider dialog requested");
+        return true;
+    }
+
+    /**
+     * 记录本次真实 Guard 站点上下文；只保存站点标识与加载器，不保存会话内容。
+     * 原生桥据此把 Guard 自己创建的二维码映射到 MAZHA 的站点标签。
+     */
+    private void rememberGuardSite(String key, Spider spider) {
+        if (spider == null || !spider.getClass().getSimpleName().endsWith("Guard")) return;
+        Site site = key == null ? null : sites.get(key);
+        guardInteractionSiteKey = key == null ? "" : key;
+        guardInteractionSiteName = site != null && site.name != null && !site.name.isEmpty()
+                ? site.name : guardInteractionSiteKey;
+        guardInteractionRealName = spider.getClass().getSimpleName();
+        ClassLoader loader = spider.getClass().getClassLoader();
+        if (loader != null) guardInteractionLoader = loader;
+    }
+
+    /** P14：供原生交互桥读取当前 Guard 站点标签（不含任何凭据）。 */
+    public Map<String, Object> guardInteractionInfo() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("siteKey", guardInteractionSiteKey);
+        out.put("siteName", guardInteractionSiteName);
+        out.put("realName", guardInteractionRealName);
+        out.put("loader", guardInteractionLoader != null);
+        return out;
+    }
+
+    /**
+     * 按 Guard 当前内存字段判断这条二维码是“再次加速”还是“扫码登录”。
+     * 仅用于展示层如实标注；无法判断时按更保守的登录文案显示。
+     */
+    public String guardQrHintMode(String provider) {
+        if (!"quark".equalsIgnoreCase(String.valueOf(provider))) return "login";
+        try {
+            ClassLoader loader = guardInteractionLoader;
+            if (loader == null) return "login";
+            Class<?> jClass = Class.forName(
+                    "com.github.catvod.spider.merge.J", true, loader);
+            Object j = jClass.getMethod("g1").invoke(null);
+            if (j == null) return "login";
+            Field w = jClass.getDeclaredField("W");
+            w.setAccessible(true);
+            Object value = w.get(j);
+            if (value instanceof String && !((String) value).trim().isEmpty()) {
+                return "accelerate";
+            }
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 guard hint mode fallback: "
+                    + error.getClass().getSimpleName());
+        }
+        return "login";
+    }
+
+    /**
+     * P14：关闭 Guard 自己的二维码。走 Guard 原来的 Dialog.dismiss()，因此其
+     * OnDismissListener（清理 b/Zm/zH 等状态）与扫码成功后的清理是同一条路径。
+     */
+    public boolean dismissGuardQr(String provider) {
+        if (provider != null && !provider.isEmpty()
+                && !"quark".equalsIgnoreCase(provider)) {
+            return false;
+        }
+        try {
+            ClassLoader loader = guardInteractionLoader;
+            if (loader == null) return false;
+            Class<?> jClass = Class.forName(
+                    "com.github.catvod.spider.merge.J", true, loader);
+            Object j = jClass.getMethod("g1").invoke(null);
+            if (j == null) return false;
+            Field sn = jClass.getDeclaredField("SN");
+            sn.setAccessible(true);
+            Object dialog = sn.get(j);
+            if (dialog == null) return false;
+            dialog.getClass().getMethod("dismiss").invoke(dialog);
+            Log.i(TAG, "P14 guard QR dismissed provider=quark");
+            return true;
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 guard QR dismiss failed: "
+                    + error.getClass().getSimpleName() + " " + error.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * P14：停止 Guard 的 7 秒重发 Toast。Guard 初次展示仍会调用一次系统 Toast，
+     * 交互桥会同时把它的原生二维码窗口接管到统一面板；重发循环必须停掉，
+     * 否则统一面板显示期间系统提示会反复出现。
+     */
+    public void stopGuardToastLoop() {
+        try {
+            ClassLoader loader = guardInteractionLoader;
+            if (loader == null) return;
+            Class<?> init = Class.forName(
+                    "com.github.catvod.spider.InitOrigin", true, loader);
+            Method stop = init.getMethod("stopShowingToast");
+            stop.invoke(null);
+            Log.i(TAG, "P14 guard toast loop stopped");
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 guard toast loop stop failed: "
+                    + error.getClass().getSimpleName());
+        }
+    }
+
     private static String cookieValue(String cookie, String... names) {
         if (cookie == null || cookie.isEmpty()) return "";
         for (String part : cookie.split(";")) {
@@ -1696,6 +1982,7 @@ public final class CatVodEngine {
         Log.i(TAG, LogSafe.playerRequest(key, flag, id, vipFlags));
         try {
             Spider current = spider(key);
+            rememberGuardSite(key, current);
             String raw = withInteractionTimeout(key, () -> {
                 injectGuardPanCookie(current, flag);
                 return current.playerContent(flag, id,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3_catvod/app.dart';
 import 'package:m3_catvod/common/poster_palette.dart';
 import 'package:m3_catvod/catvod/catvod_api.dart';
+import 'package:m3_catvod/catvod/pan_account_store.dart';
 import 'package:m3_catvod/catvod/quark_pan.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/config/app_config.dart';
@@ -32,6 +33,8 @@ import 'package:m3_catvod/data/tombstones.dart';
 import 'package:m3_catvod/data/watchlist.dart';
 import 'package:m3_catvod/tvbox/config_source_manager.dart';
 import 'package:m3_catvod/tvbox/trusted_proxy_policy.dart';
+import 'package:m3_catvod/ui/interaction/site_interaction_controller.dart';
+import 'package:m3_catvod/ui/interaction/spider_interaction_controller.dart';
 
 /// 进程入口。
 ///
@@ -118,7 +121,7 @@ void main(List<String> args) {
     // CatVodSpider 内核：只有 Android 有 native 侧，其它平台走纯 UI 预览
     if (defaultTargetPlatform == TargetPlatform.android) {
       await CatVodApi.instance.init(cacheDir: (await catVodCacheDir()).path);
-      if (kCompatSweep) {
+      if (kCompatSweep || const bool.fromEnvironment('M3_P14_QA')) {
         try {
           await CatVodApi.instance.setAutoProbeEnabled(false);
         } on Object catch (error) {
@@ -146,12 +149,63 @@ void main(List<String> args) {
         Future<void>.delayed(const Duration(seconds: 8), runLegacyProbe),
       );
     }
+    CatVodApi.instance.setGuardInteractionHandler(
+      SiteInteractionController.instance.handleEvent,
+    );
+    CatVodApi.instance.setSpiderDialogHandler(
+      SpiderInteractionController.instance.handleEvent,
+    );
     runApp(
       UncontrolledProviderScope(
         container: container,
         child: const M3CatVodApp(),
       ),
     );
+    unawaited(CatVodApi.instance.setPresentationReady());
+    // P14-QA 验收构建：延时给首页/详情足够加载时间后，触发 Guard 自己的真实
+    // 取码流程（不是模拟二维码）；正式构建不包含此 dart-define，永远不会走。
+    if (const bool.fromEnvironment('M3_P14_QA') &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 40), () async {
+          try {
+            const String qaScenario = String.fromEnvironment(
+              'M3_P14_QA_SCENARIO',
+              defaultValue: 'guard',
+            );
+            if (qaScenario == 'spider') {
+              final bool ok = await CatVodApi.instance.qaTriggerSpiderDialog();
+              debugPrint('P14 QA spider dialog trigger ok=$ok');
+              return;
+            }
+            const String qaMode = String.fromEnvironment(
+              'M3_P14_QA_MODE',
+              defaultValue: 'login',
+            );
+            if (qaMode == 'accelerate') {
+              // 首页还没有进入 player()，Guard 注入尚未发生。QA 只把已保存的
+              // 夸克凭据进程内交给内核，复现 Guard 自己的“再扫一次加速”分支；
+              // 不改持久化凭据、不把 cookie 写日志。
+              final PanAccountStore accounts = PanAccountStore();
+              String cookie =
+                  await accounts.readActiveCredential('quark') ?? '';
+              if (cookie.isEmpty) cookie = QuarkCredential.cookie.trim();
+              if (cookie.isNotEmpty) {
+                await CatVodApi.instance.setPanCookie('quark', cookie);
+              }
+              debugPrint('P14 QA quark credential ready=${cookie.isNotEmpty}');
+            }
+            final ok = await CatVodApi.instance.qaTriggerGuardQr(
+              '玩偶',
+              mode: qaMode,
+            );
+            debugPrint('P14 QA guard QR trigger ok=$ok');
+          } on Object catch (error) {
+            debugPrint('P14 QA guard QR trigger failed: $error');
+          }
+        }),
+      );
+    }
     if (kCompatSweep) {
       unawaited(
         Future<void>.delayed(

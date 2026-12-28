@@ -52,6 +52,9 @@ object AppWindowGuard {
         ownedWindows.updateAndGet { value -> if (value > 0) value - 1 else 0 }
     }
 
+    /** P14：供 Guard 二维码交互桥判断当前是否已有宿主自有窗口，避免抢占其他对话。 */
+    fun ownedWindowCount(): Int = ownedWindows.get()
+
     private val tick = object : Runnable {
         override fun run() {
             try {
