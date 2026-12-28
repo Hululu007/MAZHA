@@ -1,4 +1,4 @@
-# P14 证据索引（P14-A / P14-B / P14-C）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
 采集日期：2026-12-28（设备本地时间）。
@@ -44,5 +44,21 @@
 | `p14c_final_analyze_full.log` | 全量 analyze 输出（366 条存量 info/warning，0 error） |
 | `p9_protected_sha256_check_p14c.txt` | P14-C 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p14c_sync.txt` | P14-C 源码 `9eeb252` 与文档 `847a95c` 提交、推送、三方核对与 P9 27 文件复核记录 |
+| `p14d_detail_loaded.png` / `.xml` | build 2570 内屏《沙丘》详情：4 个主操作、换源（166）与「片源与线路」区 |
+| `p14d_source_sheet.png` / `.xml` | 点「换源（166）」来源选择面板 |
+| `p14d_source_switched.png` / `.xml` | 切源后主按钮变「播放」、选集 1、线路 chips 出现 B站/相关 |
+| `p14d_line_switched.png` / `.xml` | 切换「相关」线路后选中态与选集 40 |
+| `p14d_outer_detail.png` / `.xml` | Fold6 外屏 368.8dp 详情布局完整显示 |
+| `p14d_single_top.png` / `.xml` | 单站源多线路《寒夜怪谈》：仅线路 chips，不显示换源按钮 |
+| `p14d_episode_sheet.png` / `.xml` | 「查看集数」打开的「全部集数」sheet（站源/线路标签与剧集） |
+| `p14d_logcat.txt` | build 2570 真机日志：2221 行、Flutter error 0、fatal/unhandled 0 |
+| `p14d_build_2570.log` / `p14d_build_2570.status.txt` | 2570 arm64 release 构建日志（Gradle 313.3s、18.8MB、BUILD_EXIT=0） |
+| `p14d_detail_tests.log` | P14-D 详情测试 7/7（`00:02 +7: All tests passed!`） |
+| `p14d_regression.log` | 详情相关回归 57/57 通过 |
+| `p14d_adjacent_tests.log` | Expressive / SourceLineSummary 相邻测试 21/21 通过 |
+| `p14d_analyze.log` / `p14d_analyze_full.log` | 定向 24 条/全量 366 条存量 issue，0 error |
+| `p14d_format_new.log` | 新增文件格式检查（2 files 0 changed；旧文件保持原排版） |
+| `p9_protected_sha256_check_p14d.txt` | P14-D 交付前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14d_sync.txt` | P14-D 源码/文档提交、推送、三方核对与 P9 复核记录 |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`。

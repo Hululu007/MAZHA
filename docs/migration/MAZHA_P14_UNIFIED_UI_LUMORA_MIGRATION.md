@@ -7,7 +7,7 @@
 - 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
 - 交互层证据：`docs/evidence/p14/`
 
-> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层** 与 **P14-B：Lumora 上游源码与许可证审计**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)）；P14-C–J（Discover/Details/Search、元数据、MaterialGlass 等）仍未完成，状态见第 9 节。
+> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页** 与 **P14-D：统一详情页**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)）；P14-E–J（Search、元数据、MaterialGlass 等）仍未完成，状态见第 9 节。
 
 ## 1. P14-A 结论
 
@@ -215,7 +215,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 
 - **P14-B**：完成。Lumora 上游源码与许可证审计、采用边界与依赖清单见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)；审计证据在 `docs/evidence/p14/p14b_upstream_audit.txt`。
 - **P14-C**：完成。Discover 范围筛选、就地 TMDB 搜索、候选网格与状态反馈见 [`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)；源码提交 `9eeb25203c156d305a8a876d4662d21f47af4ebd`，证据索引见 `docs/evidence/p14/README.md`。
-- **P14-D**：Details 详情页迁移。
+- **P14-D**：完成。统一详情页的片源/线路独立切换区、首屏动作层级、单源/多源与线路状态、内外屏验收见 [`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)；源码提交 `5e782ec7ae969c52ec3571045df3af165cd3a5c6`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-E**：Search 搜索页迁移。
 - **P14-F**：全球/中国大陆元数据体系重建。
 - **P14-G**：Fold 内/外屏自适应全量巡检。
@@ -236,3 +236,5 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - P14-C 文档/证据提交 `847a95c4359801df3afdb9bdccc3da4a3f584222` — `docs(p14-c): add Discover migration report and device evidence`，显式暂存 25 个文档/证据文件（25 files，日志用 `git add -f`），随后推送 `origin/main`（`4855666..847a95c`）。
 - P14-C 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `847a95c4359801df3afdb9bdccc3da4a3f584222`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）；P9 27 文件 `27 MATCH / 0 DIFF`。记录见 `docs/evidence/p14/p14c_sync.txt`。
 - P14-C 自动化与真机：发现页测试 16/16、相关回归 43/43；全量 analyze 366 条存量 warning/info、0 error；build 2569 arm64 release 19,761,911 bytes；Fold6 内屏 707.0×822.9dp / 外屏 368.8×905.1dp 验收；证据见 `docs/evidence/p14/README.md`。
+- P14-D 源码提交：`5e782ec7ae969c52ec3571045df3af165cd3a5c6` — `feat(p14-d): separate detail source and line switching from primary actions`，显式暂存 4 个源/测试文件（新增 `detail_version_bar.dart`、`p14_detail_test.dart`，修改 `unified_detail_view.dart`、`detail_strings.dart`），未包含任何 P9 文件。
+- P14-D 自动化与真机：详情测试 7/7、详情相关回归 57/57、相邻测试 21/21；定向 analyze 24 条存量 issue、全量 366 条存量 info/warning、均为 0 error；build 2570 arm64 release 19,764,207 bytes（versionCode 4570）；Fold6 内屏 707.0×822.9dp / 外屏 368.8×905.1dp 完成片源/线路与查看集数真机验收；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14D_DETAIL_MIGRATION.md` 与 `docs/evidence/p14/`。
