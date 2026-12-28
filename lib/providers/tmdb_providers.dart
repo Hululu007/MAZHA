@@ -19,9 +19,7 @@ import 'package:m3_catvod/providers/tmdb_image_providers.dart';
 
 /// 当前保存的 TMDB 凭据（API Key 与 Read Access Token 分开）。
 /// 映匣 Yingxia Worker：无 VPN 时的 TMDB 备用线路。
-final tmdbWorkerGatewayProvider = Provider<TmdbWorkerGateway>((
-  Ref ref,
-) {
+final tmdbWorkerGatewayProvider = Provider<TmdbWorkerGateway>((Ref ref) {
   return TmdbWorkerGateway();
 });
 
@@ -49,8 +47,7 @@ final tmdbClientProvider = Provider<TmdbClient>((ref) {
   // 探针开关在应用启动后的第一次凭据读取时加载（默认关闭）。
   unawaited(TmdbNetProbe.load());
   final TmdbCredentials credentials =
-      ref.watch(tmdbCredentialsProvider).value ??
-      const TmdbCredentials();
+      ref.watch(tmdbCredentialsProvider).value ?? const TmdbCredentials();
   // 语言/地区是 TMDB 请求的一部分：切换后 client 重建，所有依赖它的
   // FutureProvider 会自动重新请求，旧语言的数据不会残留。
   final AppearanceSettings appearance = ref.watch(appearanceProvider);
@@ -103,8 +100,10 @@ final tmdbInfoProvider = FutureProvider.family<TmdbInfo?, TmdbQuery>((
 /// TMDB **资料季**（P1-D1）：键是 `(tvId, seasonNumber)`。
 ///
 /// 只影响资料展示；站源线路与选集**不读**这里的数据，切季不得改变选集。
-final tmdbSeasonProvider =
-    FutureProvider.family<TmdbSeasonInfo?, (int, int)>((ref, (int, int) key) async {
+final tmdbSeasonProvider = FutureProvider.family<TmdbSeasonInfo?, (int, int)>((
+  ref,
+  (int, int) key,
+) async {
   await ensureTmdbImageBase(ref);
   return ref.watch(tmdbClientProvider).tvSeason(key.$1, key.$2);
 });
@@ -127,6 +126,18 @@ final tmdbFeedProvider = FutureProvider.family<TmdbFeed<TmdbCard>, String>((
       .trending(kind: kind);
   return viaWorker.items.isEmpty ? feed : viaWorker;
 });
+
+/// 发现页就地搜索（P14-C）：按当前范围查 TMDB，保持自动释放与失败分类。
+final tmdbSearchFeedProvider = FutureProvider.autoDispose
+    .family<TmdbFeed<TmdbCard>, ({String query, String kind})>((
+      ref,
+      ({String query, String kind}) args,
+    ) async {
+      await ensureTmdbImageBase(ref);
+      return ref
+          .watch(tmdbClientProvider)
+          .searchFeed(query: args.query, kind: args.kind);
+    });
 
 /// 只要列表的旧接口。
 final tmdbTrendingProvider = FutureProvider.family<List<TmdbCard>, String>((
@@ -157,24 +168,24 @@ final tmdbSpotlightProvider = FutureProvider<TmdbCard?>((ref) async {
 /// `/search`；Hero 手里已经有 id，直接取详情更准也更快。
 final tmdbDetailProvider =
     FutureProvider.family<TmdbInfo?, ({String kind, int id})>((ref, arg) async {
-  final TmdbClient client = ref.watch(tmdbClientProvider);
-  if (arg.id <= 0) {
-    return null;
-  }
-  await ensureTmdbImageBase(ref);
-  if (client.configured) {
-    final TmdbInfo? info = await client.info(
-      arg.id,
-      arg.kind == 'tv' ? TmdbKind.tv : TmdbKind.movie,
-    );
-    if (info != null) return info;
-  }
-  // 官方线路拿不到（被墙/凭据失效/条目被限流）时问映匣 Worker：
-  // Worker 手里有服务端 Token，返回的仍是 TMDB 自己的数据。
-  return ref
-      .watch(tmdbWorkerGatewayProvider)
-      .details(kind: arg.kind, id: arg.id);
-});
+      final TmdbClient client = ref.watch(tmdbClientProvider);
+      if (arg.id <= 0) {
+        return null;
+      }
+      await ensureTmdbImageBase(ref);
+      if (client.configured) {
+        final TmdbInfo? info = await client.info(
+          arg.id,
+          arg.kind == 'tv' ? TmdbKind.tv : TmdbKind.movie,
+        );
+        if (info != null) return info;
+      }
+      // 官方线路拿不到（被墙/凭据失效/条目被限流）时问映匣 Worker：
+      // Worker 手里有服务端 Token，返回的仍是 TMDB 自己的数据。
+      return ref
+          .watch(tmdbWorkerGatewayProvider)
+          .details(kind: arg.kind, id: arg.id);
+    });
 
 /// 发现页 Hero 轮播条目：趋势影/剧交替取前若干条，且必须有背景图。
 class TmdbHeroItem {
@@ -186,14 +197,11 @@ class TmdbHeroItem {
   String get id => '${card.kind}:${card.id}';
 }
 
-final tmdbHeroItemsProvider =
-    FutureProvider<List<TmdbHeroItem>>((ref) async {
+final tmdbHeroItemsProvider = FutureProvider<List<TmdbHeroItem>>((ref) async {
   final List<TmdbCard> movies = await ref.watch(
     tmdbTrendingProvider('movie').future,
   );
-  final List<TmdbCard> tv = await ref.watch(
-    tmdbTrendingProvider('tv').future,
-  );
+  final List<TmdbCard> tv = await ref.watch(tmdbTrendingProvider('tv').future);
   final List<TmdbCard> merged = <TmdbCard>[];
   final int longest = movies.length > tv.length ? movies.length : tv.length;
   for (int i = 0; i < longest; i++) {
@@ -282,9 +290,7 @@ List<TmdbFacet> _ranked(Map<String, int> counts) {
     });
   return entries
       .take(12)
-      .map(
-        (MapEntry<String, int> e) => TmdbFacet(name: e.key, sample: e.value),
-      )
+      .map((MapEntry<String, int> e) => TmdbFacet(name: e.key, sample: e.value))
       .toList(growable: false);
 }
 

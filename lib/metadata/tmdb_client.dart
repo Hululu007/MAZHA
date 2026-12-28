@@ -116,10 +116,7 @@ class TmdbClient {
             return;
           }
           lineFailover.reportFailure(line);
-          final List<String> tried = <String>[
-            ..._triedLines(options),
-            line,
-          ];
+          final List<String> tried = <String>[..._triedLines(options), line];
           final List<String> alternates = lineFailover
               .usableExcept(line)
               .where((String candidate) => !tried.contains(candidate))
@@ -130,10 +127,7 @@ class TmdbClient {
           }
           final RequestOptions retry = options.copyWith(
             baseUrl: alternates.first,
-            extra: <String, dynamic>{
-              ...options.extra,
-              'tmdbLineTried': tried,
-            },
+            extra: <String, dynamic>{...options.extra, 'tmdbLineTried': tried},
           );
           try {
             final Response<dynamic> response = await _dio.fetch<dynamic>(retry);
@@ -321,11 +315,7 @@ class TmdbClient {
     } else if (failure == TmdbFailureKind.parse) {
       message = 'TMDB 返回内容无法解析';
     }
-    return TmdbFeed<T>(
-      items: <T>[],
-      failure: failure,
-      message: message,
-    );
+    return TmdbFeed<T>(items: <T>[], failure: failure, message: message);
   }
 
   /// /3/configuration：图片基址与尺寸档，失败返回 null（调用方用缓存/默认值）。
@@ -471,9 +461,11 @@ class TmdbClient {
       return null;
     }
     // 同一部作品会在详情页 + 推荐位 + 历史卡片里反复 resolve；10 分钟内同 key 只打一次网络。
-    final String cacheKey =
-        '${keywords.join('\u0001')}\u0002$language';
-    return _searchCache.memoize(cacheKey, () => _searchUncached(query, keywords));
+    final String cacheKey = '${keywords.join('\u0001')}\u0002$language';
+    return _searchCache.memoize(
+      cacheKey,
+      () => _searchUncached(query, keywords),
+    );
   }
 
   Future<TmdbCandidate?> _searchUncached(
@@ -540,8 +532,8 @@ class TmdbClient {
       }
       return (items: results, auth: auth);
     } on Object catch (error) {
-      final bool auth = error is DioException &&
-          error.response?.statusCode == 401;
+      final bool auth =
+          error is DioException && error.response?.statusCode == 401;
       return (items: results, auth: auth);
     }
   }
@@ -1039,6 +1031,135 @@ class TmdbClient {
     );
   }
 
+  /// 发现页就地搜索：`kind` ∈ {all, movie, tv}。
+  ///
+  /// 返回带失败分类的 feed，和 [discover] / [trendingFeed] 同一套状态语义；
+  /// 空查询不发起网络请求。`all` 走 `/search/multi` 且只保留影视条目，
+  /// 人物结果交给人物页，不混进候选网格。
+  Future<TmdbFeed<TmdbCard>> searchFeed({
+    required String query,
+    String kind = 'all',
+    int page = 1,
+  }) async {
+    final String keyword = query.trim();
+    final String type = kind == 'movie' || kind == 'tv' ? kind : 'all';
+    if (keyword.isEmpty) {
+      return const TmdbFeed<TmdbCard>(
+        items: <TmdbCard>[],
+        failure: TmdbFailureKind.match,
+        message: '请输入搜索关键词',
+      );
+    }
+    if (!configured) {
+      return const TmdbFeed<TmdbCard>(
+        items: <TmdbCard>[],
+        failure: TmdbFailureKind.notConfigured,
+        message: '未配置 TMDB 凭据',
+      );
+    }
+    final String endpoint = type == 'all' ? '/search/multi' : '/search/$type';
+    final Map<String, Object?> params = <String, Object?>{
+      ..._auth,
+      'query': keyword,
+      'language': language,
+      'include_adult': 'false',
+      'page': page,
+    };
+    try {
+      final Response<dynamic> response = await _dio
+          .get<dynamic>(endpoint, queryParameters: params, options: _options)
+          .timeout(timeout);
+      final int status = response.statusCode ?? 0;
+      final TmdbFailureKind result = _classifyStatus(status);
+      if (result == TmdbFailureKind.auth) {
+        final TmdbFeed<TmdbCard>? retry = await _searchFeedWithFallback(
+          query: keyword,
+          kind: type,
+          page: page,
+        );
+        if (retry != null) return retry;
+      }
+      if (result != TmdbFailureKind.ok) {
+        return TmdbFeed<TmdbCard>(
+          items: const <TmdbCard>[],
+          failure: result,
+          message: 'TMDB 返回 $status，请稍后重试',
+        );
+      }
+      final Object? raw = response.data;
+      if (raw is! Map || raw['results'] is! List) {
+        return const TmdbFeed<TmdbCard>(
+          items: <TmdbCard>[],
+          failure: TmdbFailureKind.parse,
+          message: '响应缺少 results 数组',
+        );
+      }
+      final List<TmdbCard> items = <TmdbCard>[];
+      for (final Object? row in raw['results'] as List) {
+        if (row is! Map) continue;
+        final Map<String, Object?> json = row.cast<String, Object?>();
+        final String rowKind = type == 'all'
+            ? '${json['media_type'] ?? ''}'
+            : type;
+        if (rowKind != 'movie' && rowKind != 'tv') continue;
+        final TmdbCard card = TmdbCard.fromJson(json, rowKind);
+        if (card.id > 0 && card.title.trim().isNotEmpty) {
+          items.add(card);
+        }
+      }
+      return TmdbFeed<TmdbCard>(
+        items: items,
+        failure: items.isEmpty ? TmdbFailureKind.match : TmdbFailureKind.ok,
+        message: items.isEmpty ? '没有找到匹配的影视资料' : '',
+      );
+    } on DioException catch (error) {
+      final TmdbFailureKind failureKind = error.response != null
+          ? _classifyStatus(error.response!.statusCode ?? 0)
+          : TmdbFailureKind.network;
+      if (failureKind == TmdbFailureKind.auth) {
+        final TmdbFeed<TmdbCard>? retry = await _searchFeedWithFallback(
+          query: keyword,
+          kind: type,
+          page: page,
+        );
+        if (retry != null) return retry;
+      }
+      final bool timedOut =
+          error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout;
+      return TmdbFeed<TmdbCard>(
+        items: const <TmdbCard>[],
+        failure: failureKind,
+        message: timedOut ? '连接 TMDB 超时，请稍后重试' : '网络不可达，请稍后重试',
+      );
+    } on Object catch (error) {
+      return _failureFeed<TmdbCard>(error);
+    }
+  }
+
+  Future<TmdbFeed<TmdbCard>?> _searchFeedWithFallback({
+    required String query,
+    required String kind,
+    required int page,
+  }) async {
+    final TmdbClient? fallback = _fallback;
+    if (fallback == null) return null;
+    final TmdbFeed<TmdbCard> retry = await fallback.searchFeed(
+      query: query,
+      kind: kind,
+      page: page,
+    );
+    if (retry.failure != TmdbFailureKind.ok) return null;
+    fallbackSignal.value = true;
+    return TmdbFeed<TmdbCard>(
+      items: retry.items,
+      failure: TmdbFailureKind.ok,
+      message: '自定义凭据已失效，本次使用内置凭据',
+      usedFallback: true,
+    );
+  }
+
   /// 当前地区的播出平台（Watch Providers），带官方 Logo 路径。
   Future<TmdbProviderCatalog> watchProviders() async {
     if (!configured) {
@@ -1152,7 +1273,9 @@ class TmdbClient {
         ),
       );
     }
-    episodeList.sort((TmdbEpisodeAir a, TmdbEpisodeAir b) => a.episode.compareTo(b.episode));
+    episodeList.sort(
+      (TmdbEpisodeAir a, TmdbEpisodeAir b) => a.episode.compareTo(b.episode),
+    );
     final String posterPath = '${json['poster_path'] ?? ''}';
     final String posterUrl = posterPath.startsWith('/')
         ? tmdbImage(posterPath, kind: TmdbImageKind.poster)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:m3_catvod/diag/entry_timing.dart';
 import 'package:m3_catvod/ui/navigation/soft_fade_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,13 +23,16 @@ import 'package:m3_catvod/ui/detail/unified_detail_view.dart';
 import 'package:m3_catvod/metadata/tmdb_image_service.dart';
 import 'package:m3_catvod/ui/discover/collection_providers.dart';
 import 'package:m3_catvod/ui/discover/tmdb_fallback_note.dart';
+import 'package:m3_catvod/ui/discover/discover_explorer.dart';
 import 'package:m3_catvod/ui/discover/discover_modules.dart';
 import 'package:m3_catvod/ui/discover/continue_watching_rail.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
 import 'package:m3_catvod/ui/system_overlay.dart';
+import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
 import 'package:m3_catvod/ui/expressive/expressive_feedback.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
+import 'package:m3_catvod/ui/expressive/expressive_state.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/discover/douban_board_page.dart';
@@ -49,7 +54,10 @@ import 'package:m3_catvod/ui/expressive/expressive_refresh.dart';
 
 /// 把 TMDB 的失败分类翻译成一句人话，避免所有情况都显示「暂无数据」。
 String _feedReason(WidgetRef ref, String kind, AppStrings s) {
-  final TmdbFeed<TmdbCard>? feed = ref.watch(tmdbFeedProvider(kind)).value;
+  return _feedReasonOf(ref.watch(tmdbFeedProvider(kind)).value, s);
+}
+
+String _feedReasonOf(TmdbFeed<TmdbCard>? feed, AppStrings s) {
   if (feed == null) return s.id('discover.tmdbNoData');
   final String detail = feed.message.trim();
   final Map<String, String> args = <String, String>{
@@ -91,6 +99,15 @@ class DiscoverView extends ConsumerStatefulWidget {
 }
 
 class _DiscoverViewState extends ConsumerState<DiscoverView> {
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+  Timer? _searchDebounce;
+  DiscoverScope _scope = DiscoverScope.all;
+  bool _searchOpen = false;
+  bool _searchPending = false;
+  String _searchQuery = '';
+
   HeroPalette? _palette;
 
   /// Hero 底部渐变与页面底色共用的落点颜色。
@@ -100,16 +117,115 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
   );
 
   @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _searchFocus.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(tmdbTrendingProvider('movie'));
+    ref.invalidate(tmdbTrendingProvider('tv'));
+    ref.invalidate(tmdbTrendingProvider('person'));
+    ref.invalidate(tmdbFacetsProvider);
+    ref.invalidate(tmdbFeedProvider('movie'));
+    ref.invalidate(tmdbFeedProvider('tv'));
+    if (_searchQuery.isNotEmpty) {
+      ref.invalidate(
+        tmdbSearchFeedProvider((query: _searchQuery, kind: _scope.tmdbKind)),
+      );
+    }
+  }
+
+  void _toggleSearch() {
+    if (_searchOpen) {
+      _closeSearch();
+    } else {
+      _openSearch();
+    }
+  }
+
+  void _openSearch() {
+    setState(() {
+      _searchOpen = true;
+      _searchPending = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _searchOpen = false;
+      _searchPending = false;
+      _searchQuery = '';
+    });
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchPending = false;
+      _searchQuery = '';
+    });
+    _searchFocus.requestFocus();
+  }
+
+  void _onSearchChanged(String raw) {
+    _searchDebounce?.cancel();
+    final String value = raw.trim();
+    if (value.isEmpty) {
+      setState(() {
+        _searchPending = false;
+        _searchQuery = '';
+      });
+      return;
+    }
+    setState(() => _searchPending = true);
+    _searchDebounce = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      setState(() {
+        _searchPending = false;
+        _searchQuery = value;
+      });
+    });
+  }
+
+  void _onSearchSubmitted(String raw) {
+    _searchDebounce?.cancel();
+    final String value = raw.trim();
+    setState(() {
+      _searchPending = false;
+      _searchQuery = value;
+    });
+  }
+
+  void _onScopeChanged(DiscoverScope scope) {
+    if (scope == _scope) return;
+    setState(() => _scope = scope);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = context.colorScheme;
     final AsyncValue<String> key = ref.watch(tmdbApiKeyProvider);
     final bool configured = (key.value ?? '').trim().isNotEmpty;
     final HeroPalette palette = _palette ?? HeroPalette.neutral;
+    final Color topColor = _searchOpen ? colorScheme.surface : _heroBottom;
 
     return MazhaSystemOverlayRegion(
       // 状态栏图标亮暗跟随当前海报（暗海报用白图标），但仍走全局那一套样式定义，
       // 不再在这里另写一份 SystemUiOverlayStyle。
-      surface: palette.primary,
+      surface: _searchOpen ? colorScheme.surface : palette.primary,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 600),
         curve: Curves.easeOutCubic,
@@ -118,22 +234,23 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             stops: const <double>[0, 0.5, 1],
-            colors: <Color>[_heroBottom, _heroBottom, colorScheme.surface],
+            colors: <Color>[topColor, topColor, colorScheme.surface],
           ),
         ),
         child: ExpressiveRefresh(
-          onRefresh: () async {
-            ref.invalidate(tmdbTrendingProvider('movie'));
-            ref.invalidate(tmdbTrendingProvider('tv'));
-            ref.invalidate(tmdbTrendingProvider('person'));
-            ref.invalidate(tmdbFacetsProvider);
-          },
+          onRefresh: _refresh,
           child: CustomScrollView(
+            controller: _scrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: <Widget>[
               ...configured
-                  ? _sections(context, ref)
+                  ? (_searchOpen
+                        ? _searchSections(context, ref)
+                        : _sections(context, ref))
                   : <Widget>[_unconfigured(context)],
-              const SliverToBoxAdapter(child: SizedBox(height: 40)),
+              SliverToBoxAdapter(
+                child: SizedBox(height: shellTailGap(context, contentGap: 24)),
+              ),
             ],
           ),
         ),
@@ -229,6 +346,7 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
   }
 
   List<Widget> _sections(BuildContext context, WidgetRef ref) {
+    final AppStrings strings = AppStrings.of(context);
     return <Widget>[
       SliverToBoxAdapter(
         child: _HeroSection(
@@ -240,31 +358,53 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
           },
         ),
       ),
+      // 范围筛选紧跟 hero：窄屏（外屏/分屏）底部有常驻导航，若把范围条放到
+      // 继续观看之后，它会在首屏被导航栏遮住。继续观看本身仍可自由滚动。
+      SliverToBoxAdapter(
+        child: DiscoverScopeBar(
+          scope: _scope,
+          onScopeChanged: _onScopeChanged,
+          searching: false,
+          onToggleSearch: _toggleSearch,
+        ),
+      ),
       // P2-⑤：继续观看搬到发现页，放在 hero 与主题材栏之间 ——
       // 它是「你正在看的」而不是「推荐给你的」，层级压不过下面的内容模块，
       // 所以卡片更矮、没有副标题堆叠；没有在看记录时整块不渲染。
       const SliverToBoxAdapter(child: ContinueWatchingRail()),
       SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 20, 2),
-          child: Align(
-            // 靠左放，避免和右侧悬浮纵向导航栏重叠。
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {
-                ExpressiveHaptics.press();
-                showDiscoverLayoutSheet(context);
-              },
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: DiscoverNotice(strings.id('discover.metadataOnly')),
+      ),
+      SliverToBoxAdapter(
+        child: _DiscoverCandidateSection(
+          scope: _scope,
+          onOpen: (TmdbCard card) {
+            unawaited(_openWork(context, ref, card));
+          },
+        ),
+      ),
+      if (_scope == DiscoverScope.all)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 20, 2),
+            child: Align(
+              // 靠左放，避免和右侧悬浮纵向导航栏重叠。
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  ExpressiveHaptics.press();
+                  showDiscoverLayoutSheet(context);
+                },
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.tune, size: 18),
+                label: Text(strings.id('discover.customLayout')),
               ),
-              icon: const Icon(Icons.tune, size: 18),
-              label: Text(AppStrings.of(context).id('discover.customLayout')),
             ),
           ),
         ),
-      ),
       // 自定义凭据被拒后客户端会静默改用内置 Token（`TmdbClient._fallback`）；
       // 兜底成功时列表看起来一切正常，必须显式说明这次数据不是用户那把 Key 取到的。
       // 订阅客户端自己的信号：兜底可能发生在 Hero/栏目/详情任何一条请求上。
@@ -275,14 +415,138 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
       ),
       // 用户自定义顺序 + 显隐：只影响展示，不删业务数据。
       for (final String id in _visibleModules(ref))
-        SliverToBoxAdapter(child: _moduleSection(context, ref, id)),
-      SliverToBoxAdapter(child: _FacetSection(ref: ref)),
-      SliverToBoxAdapter(child: _PeopleRail(ref: ref)),
-      // P11：末尾让出底部导航（横栏占满必须让，竖挂浮条按自身高度让）。
-      SliverToBoxAdapter(
-        child: SizedBox(height: shellTailGap(context, contentGap: 24)),
-      ),
+        if (_moduleMatchesScope(TmdbModule.byId(id)!))
+          SliverToBoxAdapter(child: _moduleSection(context, ref, id)),
+      if (_scope == DiscoverScope.all) ...<Widget>[
+        SliverToBoxAdapter(child: _FacetSection(ref: ref)),
+        SliverToBoxAdapter(child: _PeopleRail(ref: ref)),
+      ],
     ];
+  }
+
+  bool _moduleMatchesScope(TmdbModule module) {
+    if (_scope == DiscoverScope.all) return true;
+    if (module.kind == 'mixed') return true;
+    return module.kind == _scope.tmdbKind;
+  }
+
+  List<Widget> _searchSections(BuildContext context, WidgetRef ref) {
+    return <Widget>[
+      SliverToBoxAdapter(
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: DiscoverSearchBar(
+              controller: _searchController,
+              focusNode: _searchFocus,
+              onChanged: _onSearchChanged,
+              onSubmitted: _onSearchSubmitted,
+              onClear: _clearSearch,
+            ),
+          ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: DiscoverScopeBar(
+          scope: _scope,
+          onScopeChanged: _onScopeChanged,
+          searching: true,
+          onToggleSearch: _toggleSearch,
+        ),
+      ),
+      SliverToBoxAdapter(child: _buildSearchBody(context, ref)),
+    ];
+  }
+
+  Widget _buildSearchBody(BuildContext context, WidgetRef ref) {
+    final AppStrings strings = AppStrings.of(context);
+    final bool typing =
+        _searchPending ||
+        (_searchQuery.isEmpty && _searchController.text.trim().isNotEmpty);
+    if (typing) {
+      return _searchLoading(context, strings);
+    }
+    if (_searchQuery.isEmpty) {
+      return DiscoverNotice(strings.id('discover.searchIdle'));
+    }
+    final ({String query, String kind}) searchKey = (
+      query: _searchQuery,
+      kind: _scope.tmdbKind,
+    );
+    return ref
+        .watch(tmdbSearchFeedProvider(searchKey))
+        .when(
+          loading: () => _searchLoading(context, strings),
+          error: (Object error, StackTrace stack) => _SearchFeedback(
+            title: strings.id('discover.searchResultsTitle'),
+            message: strings.idf('discover.tmdbRequestFail', <String, String>{
+              'suffix': '',
+            }),
+            retry: () => ref.invalidate(tmdbSearchFeedProvider(searchKey)),
+          ),
+          data: (TmdbFeed<TmdbCard> feed) {
+            if (feed.items.isNotEmpty) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                    child: Text(
+                      strings.id('discover.searchResultsTitle'),
+                      style: AppTextStyle.title2.of(context, emphasized: true),
+                    ),
+                  ),
+                  if (feed.failure != TmdbFailureKind.ok)
+                    DiscoverNotice(
+                      strings.id('discover.partialUnavailable'),
+                      error: true,
+                    ),
+                  DiscoverCandidateGrid(
+                    cards: feed.items,
+                    onOpen: (TmdbCard card) {
+                      unawaited(_openWork(context, ref, card));
+                    },
+                  ),
+                ],
+              );
+            }
+            final bool isEmpty =
+                feed.failure == TmdbFailureKind.ok ||
+                feed.failure == TmdbFailureKind.match;
+            return _SearchFeedback(
+              title: strings.id('discover.searchResultsTitle'),
+              message: isEmpty
+                  ? strings.id('discover.searchEmpty')
+                  : _feedReasonOf(feed, strings),
+              retry: isEmpty
+                  ? null
+                  : () => ref.invalidate(tmdbSearchFeedProvider(searchKey)),
+            );
+          },
+        );
+  }
+
+  Widget _searchLoading(BuildContext context, AppStrings strings) {
+    return Semantics(
+      label: strings.id('discover.searching'),
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Text(
+              strings.id('discover.searching'),
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          const DiscoverCandidateSkeletonGrid(count: 8),
+        ],
+      ),
+    );
   }
 
   Widget _unconfigured(BuildContext context) {
@@ -858,10 +1122,7 @@ class _FacetWrap extends StatelessWidget {
         runSpacing: 8,
         children: <Widget>[
           for (final TmdbFacet facet in facets)
-            ExpressiveStatusPill(
-              label: facet.name,
-              dense: true,
-            ),
+            ExpressiveStatusPill(label: facet.name, dense: true),
         ],
       ),
     );
@@ -997,6 +1258,168 @@ class _RailSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DiscoverCandidateSection extends ConsumerWidget {
+  const _DiscoverCandidateSection({required this.scope, required this.onOpen});
+
+  final DiscoverScope scope;
+  final ValueChanged<TmdbCard> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppStrings strings = AppStrings.of(context);
+    final List<String> kinds = scope == DiscoverScope.all
+        ? const <String>['movie', 'tv']
+        : <String>[scope.tmdbKind];
+    final Map<String, AsyncValue<TmdbFeed<TmdbCard>>> states =
+        <String, AsyncValue<TmdbFeed<TmdbCard>>>{
+          for (final String kind in kinds)
+            kind: ref.watch(tmdbFeedProvider(kind)),
+        };
+    final bool loading = states.values.any(
+      (AsyncValue<TmdbFeed<TmdbCard>> state) =>
+          state.isLoading && state.value == null,
+    );
+    final List<TmdbFeed<TmdbCard>> feeds = states.values
+        .map((AsyncValue<TmdbFeed<TmdbCard>> state) => state.value)
+        .whereType<TmdbFeed<TmdbCard>>()
+        .toList();
+    final List<TmdbCard> cards = scope == DiscoverScope.all && feeds.length == 2
+        ? _interleaveCandidates(feeds[0].items, feeds[1].items)
+        : (feeds.isEmpty
+              ? const <TmdbCard>[]
+              : List<TmdbCard>.of(feeds.first.items));
+
+    Widget content;
+    if (loading) {
+      content = const DiscoverCandidateSkeletonGrid(count: 8);
+    } else if (cards.isEmpty) {
+      final List<TmdbFeed<TmdbCard>> badFeeds = feeds
+          .where(
+            (TmdbFeed<TmdbCard> feed) => feed.failure != TmdbFailureKind.ok,
+          )
+          .toList();
+      final bool asyncError = states.values.any(
+        (AsyncValue<TmdbFeed<TmdbCard>> state) => state.hasError,
+      );
+      final String reason = badFeeds.isNotEmpty
+          ? _feedReasonOf(badFeeds.first, strings)
+          : asyncError
+          ? strings.idf('discover.tmdbRequestFail', <String, String>{
+              'suffix': '',
+            })
+          : strings.id('discover.tmdbNoData');
+      content = _SearchFeedback(
+        title: strings.id('discover.candidatesTitle'),
+        message: reason,
+        retry: () {
+          for (final String kind in kinds) {
+            ref.invalidate(tmdbFeedProvider(kind));
+          }
+        },
+      );
+    } else {
+      final bool partial = feeds.any(
+        (TmdbFeed<TmdbCard> feed) =>
+            feed.failure != TmdbFailureKind.ok &&
+            feed.failure != TmdbFailureKind.match,
+      );
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (partial)
+            DiscoverNotice(
+              strings.id('discover.partialUnavailable'),
+              error: true,
+            ),
+          DiscoverCandidateGrid(cards: cards, onOpen: onOpen),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                strings.id('discover.candidatesTitle'),
+                style: AppTextStyle.title2.of(context, emphasized: true),
+              ),
+              const SizedBox(height: ExpressiveTokens.space1),
+              Text(
+                strings.id('discover.candidatesSubtitle'),
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        content,
+      ],
+    );
+  }
+}
+
+class _SearchFeedback extends StatelessWidget {
+  const _SearchFeedback({
+    required this.title,
+    required this.message,
+    this.retry,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback? retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings strings = AppStrings.of(context);
+    final ColorScheme colors = context.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: ExpressiveTokens.space2),
+      child: ExpressiveEmptyState(
+        leading: GlyphIcon(
+          retry == null ? AppGlyphs.info : AppGlyphs.warning,
+          size: 26,
+          color: colors.onSurfaceVariant,
+        ),
+        title: title,
+        description: message,
+        action: retry == null
+            ? null
+            : ExpressiveButton(
+                label: strings.id('discover.retry'),
+                onPressed: retry,
+                variant: ExpressiveButtonVariant.tonal,
+                icon: const GlyphIcon(AppGlyphs.refresh, size: 16),
+              ),
+      ),
+    );
+  }
+}
+
+/// 合并电影与剧集候选：交替取出，避免某一类连续刷屏；同一作品只保留一次。
+List<TmdbCard> _interleaveCandidates(List<TmdbCard> movies, List<TmdbCard> tv) {
+  final List<TmdbCard> result = <TmdbCard>[];
+  final Set<String> seen = <String>{};
+  final int longest = movies.length > tv.length ? movies.length : tv.length;
+  for (int i = 0; i < longest && result.length < 12; i++) {
+    if (i < movies.length) {
+      final TmdbCard card = movies[i];
+      if (seen.add('${card.kind}:${card.id}')) result.add(card);
+    }
+    if (i < tv.length && result.length < 12) {
+      final TmdbCard card = tv[i];
+      if (seen.add('${card.kind}:${card.id}')) result.add(card);
+    }
+  }
+  return result;
 }
 
 /// 点作品：先做一次站源聚合搜索，再进入既有统一详情页。
