@@ -1,0 +1,11 @@
+﻿12-28 18:44:46.515 I/M3CatVod(17672): APP WINDOW GUARD started interval=1200ms strayTicks=3
+12-28 18:44:47.715 I/M3CatVod(17672): APP WINDOW GUARD count=1 |#0 DecorView title=com.m3catvod/com.m3catvod.Ma ty=1 act=- 
+12-28 18:45:26.740 I/flutter (17672): P14 QA quark credential ready=true
+12-28 18:45:26.742 I/M3CatVod(17672): P14 guard toast router installed
+12-28 18:45:27.040 I/M3CatVod(17672): P14 guard toast suppressed
+12-28 18:45:27.138 I/M3CatVod(17672): P14 guard toast loop stopped
+12-28 18:45:27.138 I/M3CatVod(17672): P14 guard interaction shown id=guard-103495656 provider=quark mode=accelerate siteKey=玩偶 qrLen=269
+12-28 18:46:02.727 I/M3CatVod(17672): P14 guard QR dismissed provider=quark
+12-28 18:46:02.775 I/M3CatVod(17672): P14 QA guard QR trigger site=WoGGGuard real=WoGG mode=accelerate
+12-28 18:46:02.775 I/flutter (17672): P14 QA guard QR trigger ok=true
+12-28 18:46:02.965 I/M3CatVod(17672): P14 guard interaction closed id=guard-103495656

@@ -1,0 +1,233 @@
+# MAZHA-P14 统一交互展示层与 Lumora 迁移总报告
+
+- 日期：2026-12-28
+- 仓库：<https://github.com/zuopie2024/MAZHA.git>（分支 `main`）
+- P14 开工基线：`60d9eab9fbf461a535b59b32f1a8e66cc0ac2aab`（P13-R3 完成）
+- 真机：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）
+- 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
+- 交互层证据：`docs/evidence/p14/`
+
+> 本文档随 P14-A–J 推进更新。当前已完成的详细验收范围为 **P14-A：Guard / Spider 统一交互展示层**；P14-B–J（Lumora 审计、Discover/Details/Search、元数据、MaterialGlass 等）仍未完成，状态见第 9 节。
+
+## 1. P14-A 结论
+
+**P14-A：PASS（限定在做偶哥哥 Guard 夸克加速/登录二维码 + FongMi `host.dialog` 表单；其它 Guard Provider 解析器与真实 JS `host.dialog` 源尚属未测试/后续扩展）。**
+
+| 验收项 | 结论 | 依据摘要 |
+|---|---|---|
+| 复现 Guard 原生二维码违和 | PASS | QA 触发真实 Guard `nQ()` 取码；真机截到原生 175dp 白框二维码 + 系统 Toast，随后被 `AppWindowGuard` 误判重建；见 P14-A 调查记录与 2560 日志 |
+| Guard 二维码由 MAZHA 统一 Flutter 面板展示 | PASS | 2562/2565：桥解码 269 字节原始夸克二维码 → `站源验证` 卡片；无原生白框、无系统 Toast；语义区分「站源自己的验证」与 MAZHA 官方网盘账号授权 |
+| 保持 Guard 原协议与生命周期 | PASS | 原生 `AlertDialog` 对象保留，仅通过 `updateViewLayout` 隐藏；关闭仍调用 Guard `J.SN.dismiss()`，扫码完成由 Guard 自己关窗并触发 `closed` |
+| 加速 / 登录双模式 | PASS | 2562 修复 QA 凭据前置后真机显示「使用夸克 APP 再扫一次，为当前站源加速。」且日志 `mode=accelerate`；2560/2561 为 `mode=login` |
+| 首次与重复 Guard Toast 抑制 | PASS | `GuardToastRouter` 拦截夸克二维码提示；`stopShowingToast()` 停止 7s 重发；2560/2562 设备日志均见 `P14 guard toast suppressed` / `P14 guard toast loop stopped`，最终截屏无 Toast |
+| 避免 `AppWindowGuard` 重建宿主 | PASS | 接管期间 `enterOwnedWindow()`，窗口消失 `exitOwnedWindow()`；2560–2565 相关时段无 `APP WINDOW GUARD recreate` |
+| FongMi `host.dialog` 迁入统一 Flutter 面板 | PASS | 真实 `SpiderHostService` 会话经 `SpiderHostUi` → `CatVodBridge` → `SpiderInteractionController` → `SpiderInteractionPanel`；2565 真机完成展示、字段输入、单选/多选、校验刷新、完成、头部关闭取消、外屏紧凑布局 |
+| 后台探针不再弹出交互 | PASS（Guard 直接路径；2566 正式构建复核，详见 §6.4） | `probeSites` 跳过 `*Guard` 的 `playerContent`；正式构建 49 站深探中 46 次 Guard player 跳过、0 Guard 弹窗/0 重建。`PROBE_HEADLESS` 对话框拒绝路径本轮未被探针命中 |
+| 草稿保持 | PASS | 站源二维码抢占或 `refreshed` 后保留输入；widget 测试与 2565 真机均验证 `p14tokenA` 未丢失 |
+| 自适应 | PASS | Fold6 展开内屏 1856×2160（707.0×822.9dp）与设备折叠态外屏 968×2376（368.8×905.1dp，`cmd device_state state 0`，非物理合盖）均完整显示；低高度 823×400 widget 用例通过 |
+| P9 保护 | PASS | 相对 P13-R3 最终快照 27/27 SHA-256 一致；未暂存/提交任何 P9 文件 |
+| 自动化 | PASS | P14 定向 `flutter analyze` 无问题；全量 `flutter analyze lib --no-pub` 共 366 条既有 info/warning、0 error；P14 测试 14/14 通过 |
+| 其它 Guard Provider（UC/百度等）二维码接管 | NOT TESTED | `GuardInteractionBridge` 当前仅识别 `https://b.quark.cn/apps/...&ssb=weblogin` 的夸克二维码；其它 Guard Provider 需补充 resolver 与真机样本 |
+| 真实 JS 源触发 `host.dialog` | NOT TESTED（本轮） | P14-A 使用真实 `SpiderHostService.dialog` 夹具；P13-R2 曾用真实 QuickJS 单文件源验证 `/host.dialog`，但本轮 Flutter 展示路径尚未重放该源 |
+
+## 2. 根因与设计
+
+### 2.1 为什么原生 Guard 二维码违和
+
+- Guard `J.OB(String)` 直接用 175dp `ImageView` 构建透明无标题 `AlertDialog`，并用 `InitOrigin.show()` 发系统 Toast；原生窗口没有标题、来源说明、品牌样式或取消动作。
+- 该 Dialog 由 `InitOrigin.getActivity()` 通过 `ActivityThread` 取出真实 Activity 创建，绕过 `Runtime.setActivity(null)`；`WindowManagerGlobal.mViews` 因此出现类型 2 的额外窗口。
+- 宿主 `AppWindowGuard` 在连续 3 tick 检测到额外窗口后调用 `activity.recreate()`（实测约 2.4–3.6s），二维码被误杀。
+- `initOrigin.show()` 先发一次 `Toast`，再启动 7s 重发循环；`stopShowingToast()` 只能停掉循环，不能阻止首次 Toast。
+- P14 排查还发现更严重的触发源：后台 `probeSites` 自动探测线程直接调用站源 `playerContent`，未注入 Guard 会话，也不会被 `Runtime.setActivity(null)` 拦截，因而后台探测会自己弹出 Guard 二维码。P14 已根除该路径。
+
+### 2.2 架构分层
+
+```
+Guard 原生窗口                         FongMi SpiderHost 会话
+WindowManagerGlobal.mViews             SpiderHostService → SpiderHostUi
+        │                                         │
+    GuardInteractionBridge                 CatVodBridge 事件
+    (ZXing 解码 + 隐藏原窗口)               (snapshot JSON)
+        │                                         │
+        └──────────── CatVodBridge ───────────────┘
+                        │  native→Dart MethodChannel
+                CatVodApi 统一入站分发
+                        │
+     SiteInteractionController / SpiderInteractionController
+                        │
+                 SiteInteractionHost（单一 modal 路由）
+                        │
+        SiteInteractionPanel（Guard 二维码服务）
+        SpiderInteractionPanel（host.dialog 表单）
+```
+
+- **统一展示层**只统一外观、可达性与路由；Guard 二维码和 Spider dialog 的会话状态、关闭回调、扫码轮询/超时各自由原实现负责。
+- 站点二维码与 Spider dialog 同时存在时，**站源验证（Guard QR）优先**，关闭后恢复 Spider 表单并保留草稿。
+- Flutter 尚未就绪或事件投递失败时，`SpiderHostUi` 保留原有原生 `AlertDialog` fallback，不丢会话。
+
+### 2.3 Guard 接管细节
+
+- `GuardInteractionBridge`：主线程 250ms 轮询 `WindowManagerGlobal.mViews`，仅接管 `LayoutParams.type == TYPE_APPLICATION` 且能解码出夸克 `ssb=weblogin` 二维码的窗口；ZXing `MultiFormatReader` + `HybridBinarizer` + `TRY_HARDER`。
+- 接管后 `AppWindowGuard.enterOwnedWindow()`，反射 `InitOrigin.stopShowingToast()`，随后把原生窗口改为 1×1、移出屏幕、透明、不可聚焦/不可触摸并去掉 dim；**保留 Dialog 对象**，不 remove/dismiss，Guard 的 `OnDismiss` 和扫码线程继续工作。
+- 事件字段：`type=shown|closed`、`id=guard-...`、`source=guard`、`provider=quark`、`siteKey`、`siteName`、`mode=accelerate|login`、`qrData`。日志只记录 `qrLen`，不打印二维码内容/Cookie。
+- 取消：Flutter 调 `dismissGuardInteraction(provider)` → `CatVodEngine.dismissGuardQr` 反射 `J.SN.dismiss()`，走 Guard 原生 dismiss；扫码成功由 Guard 自己关窗，观察器发 `closed`。
+- Toast：`GuardToastRouter extends Handler` 替换 `InitOrigin.SN`；只吞含「夸克」+「Doh或DNS」+（「再扫一次」或「扫码登录」）的提示，其它 Guard Toast 原样交给 `super.dispatchMessage`。
+
+### 2.4 SpiderHost 托管细节
+
+- `SpiderHostUi` 新增 `hosted` map（id → session）。`CatVodBridge.presentationReady=true` 时 `presentOnMain` 将 `session.snapshot()` 以 `spiderDialogEvent(action=shown)` 发到 Dart 并登记 hosted，不再创建原生 AlertDialog；未就绪/发送失败则走原原生渲染。
+- `refresh` 优先发 `refreshed` 快照；`dismiss`/`release` 发 `dismissed`；120s 超时、`isFinished`、`isBusy`、非法值校验仍由 `SpiderDialogSession` 负责。
+- 回传：`submitSpiderDialog(id, buttonId, values)` → `SpiderHostUi.submitFromFlutter` → `session.submit(buttonId, values)`；`dismissSpiderDialog(id)` → `session.dismissByUser()`。只允许已知字段名；未知键、缺失/非法字段的失败由 session 的 fail/refresh 契约处理。
+- 所有事件在 Flutter 侧统一进入 `SpiderInteractionController`，控制器维护 active/queue、draft、busy 与错误；面板仅负责渲染与本地值，不自行终止协议。
+
+## 3. 文件清单（P14-A）
+
+### Android
+
+- `M3CatVod/android/app/src/main/kotlin/com/m3catvod/GuardInteractionBridge.kt`（新增）
+- `M3CatVod/android/app/src/main/kotlin/com/m3catvod/AppWindowGuard.kt`（`ownedWindowCount()`）
+- `M3CatVod/android/app/src/main/kotlin/com/m3catvod/CatVodBridge.kt`（Guard 事件、Spider 事件/提交/取消、`presentationReady`、QA 方法）
+- `M3CatVod/android/app/src/main/kotlin/com/m3catvod/SpiderHostUi.kt`（hosted Flutter 路径 + 原生 fallback）
+- `M3CatVod/android/catvod/src/main/java/com/m3catvod/catvod/GuardToastRouter.java`（新增）
+- `M3CatVod/android/catvod/src/main/java/com/m3catvod/catvod/CatVodEngine.java`（Guard 交互信息/关闭/Toast 停止、QA 夹具、后台探针 headless 与 Guard 跳过）
+
+### Flutter
+
+- `M3CatVod/lib/ui/interaction/site_interaction_controller.dart`（新增）
+- `M3CatVod/lib/ui/interaction/site_interaction_host.dart`（新增，Guard QR 面板 + 路由宿主）
+- `M3CatVod/lib/ui/interaction/spider_interaction_controller.dart`（新增，Spider dialog 模型/队列/草稿/提交）
+- `M3CatVod/lib/ui/interaction/spider_interaction_panel.dart`（新增，表单/二维码/图片/输入控件/操作栏）
+- `M3CatVod/lib/catvod/catvod_api.dart`（统一原生→Dart 分发与 submit/dismiss/QA 方法）
+- `M3CatVod/lib/app.dart`（全局宿主接线）
+- `M3CatVod/lib/main.dart`（控制器注册、`setPresentationReady`、QA 钩子、QA 关闭 autoProbe）
+- `M3CatVod/lib/ui/input.dart`（`SecretTextFormField` 支持 `enabled`）
+
+### 测试与证据
+
+- `M3CatVod/test/p14_site_interaction_test.dart`（6 项）
+- `M3CatVod/test/p14_spider_interaction_test.dart`（8 项）
+- `M3CatVod/docs/evidence/p14/`（真机截图、UI XML、日志、构建/分析日志）
+
+### 未触碰的 P9 文件
+
+P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `docs/evidence/p14/p9_protected_sha256_check.txt`）。工作区中 P9 WIP（`MainActivity.kt`、`build.gradle.kts`、`lib/ui/player/**` 等）保持原样，未进入本阶段提交。
+
+## 4. QA 夹具（仅验收构建）
+
+`M3_P14_QA=true`、`M3_P14_QA_SCENARIO=spider|guard`、`M3_P14_QA_MODE=login|accelerate` 为编译期 `dart-define`；正式发布构建不含这些 define，不会触发 40s 自动方案。
+
+- Guard 夹具：`CatVodEngine.qaTriggerGuardQr(site, mode)` 反射真实 Guard `J`；`login` 清空内存 `W/ee`，`accelerate` 写入 `panCookies["quark"]`；只清 Guard 内存会话，不改 `PanAccountStore`/持久化凭据。
+- Spider 夹具：`CatVodEngine.qaTriggerSpiderDialog()` 通过真实 `SpiderHostService.dialog` 打开含二维码、文本、必填框、单选、多选、备注、复制/校验/完成的表单。
+  - 校验按钮回调返回 JSON 补丁：更新消息并把 `校验` 保持可见；完成按钮回调返回 `{}` 并关闭（因此 `done ok=true`）。
+  - 首轮 2564 曾因夹具返回 `""` 导致 `SpiderHostException`（`CALLBACK_INVALID`）；2565 改为 `"{}"` 后通过。此问题仅存在于夹具，不属于 Flutter/会话桥。
+- QA 构建同时关闭 `setAutoProbeEnabled(false)`，避免自动探针与测试窗口抢焦点。正式构建保留自动探针，用于验证 §6.4 的 headless 修复。
+
+## 5. 自动化验证
+
+| 项目 | 命令 | 结果 |
+|---|---|---|
+| P14 定向静态分析 | `flutter analyze lib\ui\interaction lib\main.dart lib\catvod\catvod_api.dart lib\ui\input.dart --no-pub` | PASS，`No issues found!` |
+| P14 测试 | `flutter test test\p14_site_interaction_test.dart test\p14_spider_interaction_test.dart --no-pub` | PASS，14/14（Guard 6 + Spider 8） |
+| 全量静态分析 | `flutter analyze lib --no-pub` | PASS（0 error）；366 条 info/warning 为既有代码存量，日志见 `docs/evidence/p14/p14_analyze_full.log` |
+| Release 编译 | `flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number 2565 --dart-define=M3_P14_QA=true --dart-define=M3_P14_QA_SCENARIO=spider --no-pub` | PASS，Gradle 228.1s，arm64-v8a 19,745,339B，versionCode 4565 |
+
+- P14 测试覆盖：控制器 shown/closed/刷新与 busy 生命周期、错误保留、草稿跨 QR 抢占、单/多选与文本回传、Toast/DoH 文案、站源与官方授权区分、读屏不泄露二维码 token、低高度无溢出、窄屏与路由恢复。
+- 静态分析：`grep -i '\berror\b' p14_analyze_full.log` 无命中。
+
+## 6. 真机验收
+
+### 6.1 环境
+
+- Samsung Galaxy Z Fold6（`SM-W9025`），Android 15；USB 序列号 `RFCX61NMQQM`。
+- 内屏 1856×2160 px，420dpi，707.0×822.9dp，展开态；折叠态外屏 968×2376 px，368.8×905.1dp（通过 `cmd device_state state 0` 切换，非物理合盖）。
+- 采集时间：2026-12-28 18:45–19:16（设备本地时间）；采样时未读取刷新率，报告不声称刷新率实测。
+- 截图由设备端 `screencap -p -d <display-handle>` 生成：内屏 `4630946165277524611`，外屏 `4630947194243491972`。`adb exec-out screencap` 的多显示器警告会污染 PNG，未用于证据。
+
+### 6.2 Guard 加速二维码（build 2562）
+
+- 设备日志（`p14_guard_2562_excerpt.log`）：
+  - `18:45:26.740 I/flutter: P14 QA quark credential ready=true`
+  - `18:45:26.742 I/M3CatVod: P14 guard toast router installed`
+  - `18:45:27.040: P14 guard toast suppressed`
+  - `18:45:27.138: P14 guard toast loop stopped`
+  - `18:45:27.138: P14 guard interaction shown id=guard-103495656 provider=quark mode=accelerate siteKey=玩偶 qrLen=269`
+  - 点击关闭后 `18:46:02.727 P14 guard QR dismissed provider=quark`；`18:46:02.965 P14 guard interaction closed id=guard-103495656`
+- 截图 `p14_2562_accel.png`：内屏 1856×2160，暗化首页上显示「站源验证」/「玩偶哥哥 | 4K弹幕 · 夸克网盘」/二维码/「使用夸克 APP 再扫一次，为当前站源加速。」/「这是站源自己的验证，不是 MAZHA 的网盘账号授权。」/「扫码无反应时，可在设置里检查 DoH 或 DNS。」/关闭按钮；无原生白框和 Toast。
+- 点击关闭后 `p14_2562_closed.png` 回到首页；该时段无 `APP WINDOW GUARD recreate`。
+- 二维码载荷长度 269（日志 `qrLen=269`，与 2559 原生阶段独立 ZXing 解码结果一致）；原生阶段解码确认开头为 `https://b.quark.cn/apps/DuJrlezmS/routes/EATJRLSvv?...` 且含 `ssb=weblogin`。Flutter 面板由桥解出的原始 `qrData` 经 `QrCodeView` 重绘，未替换载荷。
+
+### 6.3 Spider dialog（build 2564 首验、2565 终验）
+
+- 2565 运行参数：`M3_P14_QA=true`、`M3_P14_QA_SCENARIO=spider`；pid 31029。
+- 日志（`p14_2565.log`）：
+  - `19:13:51.237 P14 QA spider dialog requested`
+  - `19:13:51.239 P14 spider dialog event action=shown id=5bea344f8f27-510549b`
+  - `19:13:51.240 I/flutter: P14 QA spider dialog trigger ok=true`
+  - 输入 Token=`p14tokenA`、清晰度=标清、标签=A/B/C；点击校验后 `19:14:04.629/630 action=refreshed id=5bea344f8f27-510549b`
+  - 点击完成后 `19:14:13.211 P14 QA spider dialog done ok=true`；`19:14:13.213 action=dismissed id=5bea344f8f27-510549b`
+- 截图序列：`p14_2565_panel.png`（初始表单 + QR）→ `p14_2565_filled.png`（填写后，底部复制/校验/完成可见）→ `p14_2565_verified.png`（刷新后的成功消息，草稿保留）→ `p14_2565_done.png`（回首页）。对应 UI XML `p14_2564_ui*.xml` 证明标签、输入与按钮语义。
+- 取消：头部 X 关闭触发 `19:15:12.525 done ok=true` + `19:15:12.545 dismissed`（`p14_2565_cancel.png`、`p14_2565_cancel.log`）。
+- 首轮 2564 已复现字段输入、单选/多选、刷新和 2 次 `refreshed`，但完成后 `done ok=false error=SpiderHostException`，原因是 QA 夹具回调返回空串；2565 修正为 `"{}"` 后 `done ok=true`（详见 §4）。
+- 过程中未出现 Guard 抢占或 `APP WINDOW GUARD recreate`；输入、校验结果与原生 session 生命周期一致。
+
+### 6.4 后台探针不再弹窗（正式构建 build 2566）
+
+- 普通发布构建（无任何 `M3_P14_QA` define），`versionCode 4566`，`BUILD_EXIT=0`，Gradle 234.9s；安装到 Fold6 展开态并冷启动。
+- 自动探针完整跑完：`PROBE_SUMMARY tested=49 pass=31 partial=9 blocked=1 fail=8 ... records=343 expected=343 elapsed_ms=138568`，`PROBE_CONSISTENCY records=343 expected=343 ok=true`，`probe done, tested=49`（`p14_2566_probe_excerpt.log`）。
+- 46 个 Guard 站源的 player 阶段日志均为 `status:"NOT_TESTED"` + `note:"Guard 站源播放会触发扫码/加速，后台自检跳过 playerContent"`；整个探针窗口内 `P14 guard interaction shown` 计数 0、`APP WINDOW GUARD recreate` 计数 0、`PROBE dialog suppressed` 计数 0（本轮 49 个探针站点没有触发非 Guard 的宿主 dialog，因此 `PROBE_HEADLESS` 防护未被实际走中；已验证的是 Guard 跳过的直接根因修复）。
+- `p14_2566_after.png`（内屏 1856×2160，19:25）显示 MAZHA 首页无任何二维码/对话框/Toast 残留；没有发生宿主重建。
+- 残留：其它普通站源后台 `host.dialog` 的 `PROBE_HEADLESS` 拒绝路径尚无设备日志命中，建议后续构造真实探针 dialog 样本补测。
+
+### 6.5 外屏 / 折叠态（build 2565）
+
+- `cmd device_state state 0` 后 `wm size` 为 968×2376（≈368.8×905.1dp，420dpi）；`screencap -p -d 4630947194243491972` 得 `p14_2565_outer.png`（968×2376）。
+- 面板自动变为紧凑底部面板：标题、说明、二维码、字段、备注、复制/校验/完成全部可见且无溢出；截图见 `p14_2565_outer.png` 与 `p14_2565_outer.xml`。
+- 日志 pid 1417：`19:15:25.708 P14 spider presentation ready=true`；`19:16:05.701 P14 QA spider dialog requested`；`19:16:05.704 shown id=5c098307b711-2dd1d20`；点击关闭 `19:16:25.724 done ok=true`、`19:16:25.728 dismissed`。随后 `cmd device_state state 3` 恢复展开态。
+- 限制：这是系统折叠状态切换驱动的真实外屏面板，不是人工物理合盖；未测外屏软键盘输入与 200% 字号。
+
+## 7. 八维 UI 评分（P14-A）
+
+依据 `MAZHA_UI_REVIEW_CHECKLIST.md`：
+
+| 维度 | 分数 | 说明 |
+|---|---|---|
+| 任务清晰 | 2/2 | 单一「站源验证/站源请求」任务，主说明与关闭动作明确 |
+| 信息层级 | 2/2 | 标题/来源 → 二维码或说明 → 字段/状态 → 操作栏顺序固定 |
+| 组件语义 | 2/2 | QR 用语义图片容器；选择项用 Choice/Filter chip；提交用 ExpressiveButton；关闭为统一 IconButton；非破坏性动作无额外确认 |
+| Token 纪律 | 2/2 | 新文件无字面色、无裸 `Duration`/`BorderRadius`/`fontSize`；使用 `ColorScheme`、`ExpressiveTokens`、`AppShape`、`AppTextStyle` |
+| 自适应 | 2/2 | 内屏 707dp、外屏 368dp 真机与 823×400 低高度 widget 用例；`LayoutBuilder` 依据可用尺寸，不使用 displayId/机型 |
+| 状态与反馈 | 2/2 | shown/refreshed/dismissed、提交 busy、关闭 busy、错误就近显示、复制反馈、草稿保持、禁用按钮 |
+| 无障碍 | 1/2 | 控件 ≥48dp、QR/关闭/按钮语义存在、token 不进入读屏；但 200% 字号、明暗对比度、焦点顺序未实测，共享 `ExpressiveButton` 语义存在标签重复（如「校验\n校验」） |
+| Expressive 克制 | 2/2 | 低饱和表面 + 单一主按钮 + 轻量 Fade 转场；无不必要动效或装饰性循环 |
+| **合计** | **15/16** | 无 0 分项 |
+
+## 8. 已知问题与未测项（P14-A 范围内）
+
+1. **其它 Guard Provider**：只解析夸克二维码（`https://b.quark.cn/apps/...&ssb=weblogin`）；UC/百度等 Guard 原生二维码不会自动被当前桥接管，会继续走各自原生 UI，需后续 resolver 和样本。
+2. **真实 JS `host.dialog` 源**：P14-A 用真实 `SpiderHostService.dialog` 夹具验证全链路；P13-R2 的真实 QuickJS 源本轮未重放，列入回归待办。
+3. **Spider 输入类型**：真机验证了 text、select、multiselect、textarea；phone/number/password、图片 data URI 与 `copyable` 仅由 widget 测试或静态实现覆盖，无真机证据。
+4. **系统返回键与手势返回**：`PopScope(canPop:false)` 已实现并会调用控制器关闭；本轮仅用头部 X/完成按钮触发，未单独做系统返回键真机验证。
+5. **无障碍**：200% 字号、对比度实测、读屏完整朗读流程未覆盖；共享 `ExpressiveButton` 会重复朗读标签的问题属于既有组件层，待统一修复。
+6. **真机刷新率/帧率**：未采集，所有结论不声称动效刷新率实测。
+7. **QA 钩子**：仅编译期 define 生效，但相关 Java/Kotlin/Dart 方法仍编入普通 release APK；后续可在发布收敛时移除或保持为测试接口，不应被运行时远程触发。
+
+## 9. 后续阶段路线（P14-B–J）
+
+- **P14-B**：Lumora 上游源码与许可证审计、采用边界与依赖清单。
+- **P14-C**：Discover 首页迁移与 Lumora 语义接入。
+- **P14-D**：Details 详情页迁移。
+- **P14-E**：Search 搜索页迁移。
+- **P14-F**：全球/中国大陆元数据体系重建。
+- **P14-G**：Fold 内/外屏自适应全量巡检。
+- **P14-H**：MaterialGlass 播放器原型与采用边界。
+- **P14-I**：全局 UI 组件/动效统一（含本轮发现的无障碍与共享按钮语义问题）。
+- **P14-J**：P9/P13/普通源回归、真机与自动化验证、证据归档、报告与分阶段提交推送。
+
+每个阶段完成时按项目要求执行自动化、静态分析、真机验收、报告、显式文件提交、推送与三方核对。
+
+## 10. 提交与同步记录
+
+- P14-A 代码提交：`39f1b4e036bc3dd62932a57a1d7eda25ad33becc` — `feat(p14-a): unify Guard QR and Spider dialog presentation`，显式暂存 16 个源/测试文件（含新 `GuardInteractionBridge.kt`、`GuardToastRouter.java` 与 `lib/ui/interaction/*`），未包含任何 P9 文件。
+- 推送：`origin/main` 已更新至 `39f1b4e036bc3dd62932a57a1d7eda25ad33becc`；推送后三方核对 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `39f1b4e036bc3dd62932a57a1d7eda25ad33becc`（仓库 `https://github.com/zuopie2024/MAZHA.git`，分支 `main`）。
+- 自动化：P14 两组测试 14/14 通过（`p14_tests_final.log`）；Dart 格式 10 文件 0 改动；全量 analyze 0 error（366 条存量 info/warning）。真机证据与构建日志见 `docs/evidence/p14/`；证据索引 `docs/evidence/p14/README.md`。
+- 文档/证据同步：本报告与 `docs/evidence/p14/` 以显式文件清单随后续文档提交推送；最终本地 HEAD/origin/main 三方一致结果在收尾消息与仓库日志中核对。P9 27 文件在提交前后保持 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check.txt`；提交后再次核对）。

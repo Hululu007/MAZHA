@@ -1,0 +1,5 @@
+﻿12-28 19:22:03.425 I/M3CatVod( 7320): APP WINDOW GUARD started interval=1200ms strayTicks=3
+12-28 19:22:04.624 I/M3CatVod( 7320): APP WINDOW GUARD count=1 |#0 DecorView title=com.m3catvod/com.m3catvod.Ma ty=1 act=- 
+12-28 19:24:24.309 I/M3CatVod( 7320): PROBE_SUMMARY tested=49 pass=31 partial=9 blocked=1 fail=8 busy=0 soft_timeout=0 busy_stages=0 records=343 expected=343 elapsed_ms=138568
+12-28 19:24:24.309 I/M3CatVod( 7320): PROBE_CONSISTENCY records=343 expected=343 ok=true
+12-28 19:24:24.309 I/M3CatVod( 7320): probe done, tested=49

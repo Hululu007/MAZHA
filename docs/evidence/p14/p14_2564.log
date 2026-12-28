@@ -1,0 +1,104 @@
+﻿--------- beginning of main
+12-28 19:06:47.406 I/flutter (28413): [IMPORTANT:flutter/shell/platform/android/android_context_vk_impeller.cc(62)] Using the Impeller rendering backend (Vulkan).
+12-28 19:06:47.421 I/M3CatVod(28413): GRIP activity write act=d07de68 cls=MainActivity thread=main t=104775939
+12-28 19:06:47.422 I/M3CatVod(28413): APP WINDOW GUARD started interval=1200ms strayTicks=3
+12-28 19:06:47.432 I/M3CatVod(28413): HOST PROBE factory2 installed previous=none
+12-28 19:06:47.432 I/M3CatVod(28413): HOST PROBE lifecycle registered
+12-28 19:06:47.432 I/M3CatVod(28413): HOST PROBE installed self=MainActivity@d07de68 app=Application@55c1288 thread=main t=104775949
+12-28 19:06:47.432 I/M3CatVod(28413): WINDOW PROBE wmg class=ok addView=false instance=true
+12-28 19:06:47.432 I/M3CatVod(28413): WINDOW PROBE note: 反射可见 != 可拦截；本实验用 Context.getSystemService 代理取调用栈
+12-28 19:06:47.434 I/M3CatVod(28413): ZXING_PROBE host=true dexloader=true qr=256x256 err=none ms=2
+12-28 19:06:47.434 I/M3CatVod(28413): HOST PROBE activity started MainActivity@d07de68
+12-28 19:06:47.435 I/M3CatVod(28413): HOST PROBE activity resumed MainActivity@d07de68
+12-28 19:06:47.435 I/M3CatVod(28413): GRIP activity read act=d07de68 thread=main t=104775953
+12-28 19:06:47.506 I/flutter (28413): AGG health restore assumed_fp=fp2:565814ecd404951959854b052b104824 (cold start)
+12-28 19:06:47.506 I/flutter (28413): AGG health restore ok v=1 schema_ok=true fp_match=true fp=fp2:565814ecd404951959854b052b104824 auto=46 manual=0 dropped=0 pruned=0 records=46
+12-28 19:06:47.506 I/flutter (28413): AGG health boot reason=restored auto=46 manual=0 dropped=0 records=46
+12-28 19:06:47.510 I/M3CatVod(28413): PROXY runtime READY port=9978 preferred=9978 fallback=0 caps=[direct, hls_proxy, dash_proxy, segment_proxy]
+12-28 19:06:47.510 I/M3CatVod(28413): guard so load fail: libftyguard_v8.so :: UnsatisfiedLinkError JNI_ERR returned from JNI_OnLoad in "/data/app/~~m4BI7bKSHqtSZjTmDduC2w==/com.m3catvod-_S1HLdQWUkQHx7y6BcJ88A==/lib/arm64/libftyguard_v8.so"
+12-28 19:06:47.510 I/M3CatVod(28413): guard so load fail: libftyguard_v7.so :: UnsatisfiedLinkError dlopen failed: "/data/app/~~m4BI7bKSHqtSZjTmDduC2w==/com.m3catvod-_S1HLdQWUkQHx7y6BcJ88A==/lib/arm64/libftyguard_v7.so" is 32-bit instead of 64-bit
+12-28 19:06:47.528 I/M3CatVod(28413): spider Init.init(application) ok: android.app.Application
+12-28 19:06:47.529 I/M3CatVod(28413): Init surface: context(0) execute(1) get(0) getActivity(0) init(1) run(1) run(2) show(1) ۣ۟ۦۡۨ(1) ۣ۟ۤۧۧ(1) ۡ۠۟ۦ(0) ۢۥۦۦ(1) ۤ۟ۥۧ(1) ۥۥ۠۠(0) N=N=? SN=SN=? yq=yq=? short=[S@4ea6588 
+12-28 19:06:47.529 I/M3CatVod(28413): fallback spider jar ready (685819 bytes)
+12-28 19:06:47.536 I/M3CatVod(28413): gao Init.init ok
+12-28 19:06:47.536 I/M3CatVod(28413): gao jar ready: 266777 bytes
+12-28 19:06:47.536 I/M3CatVod(28413): engine ready, cache=/data/user/0/com.m3catvod/files/catvod
+12-28 19:06:47.653 I/flutter (28413): QUARKWEB host attached
+12-28 19:06:47.663 I/M3CatVod(28413): P14 spider presentation ready=true
+12-28 19:06:47.860 I/flutter (28413): QUARK session probe http=200 code=0 keep=true
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE windows count=1 self=MainActivity@d07de68 t=104776449
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE win#0 view=com.android.internal.policy.DecorView ty=1 token=315ce2b ctx=DecorContext@3b53b8 ctxClass=com.android.internal.policy.DecorContext owner=- ownerIsSelf=false title=com.m3catvod/com.m3catvo size=1856x2160 vis=0
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE   DecorView#d5e1b0c
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE     LinearLayout#adc0f6c
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE       ViewStub#514e591
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE       FrameLayout#47de01f
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE         x60#74487be
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE           p60#db0c767
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE           zx0#3ca96e5
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE             ay1#6a22675
+12-28 19:06:47.932 I/M3CatVod(28413): HOST PROBE     View#4723f40
+12-28 19:06:48.167 I/flutter (28413): QUARKWEB host attached
+12-28 19:06:48.622 I/M3CatVod(28413): APP WINDOW GUARD count=1 |#0 DecorView title=com.m3catvod/com.m3catvod.Ma ty=1 act=- 
+12-28 19:06:48.938 I/flutter (28413): EXT site=dr_兔小贝 resolved fetched=true bytes=963
+12-28 19:06:49.122 I/flutter (28413): EXT site=虎牙js resolved fetched=true bytes=41338
+12-28 19:06:49.373 I/flutter (28413): EXT site=斗鱼js resolved fetched=true bytes=24406
+12-28 19:06:49.463 I/flutter (28413): EXT site=新6V resolved fetched=true bytes=46730
+12-28 19:06:49.570 I/M3CatVod(28413): spider Init.init(application) ok: android.app.Application
+12-28 19:06:49.570 I/M3CatVod(28413): Init surface: classLoader(0) context(0) deleteFilesWithFeature(2) generateRandomString(1) get(0) getSpider(1) init(1) loader(0) oOoOoOoOoOoOoO0o(1) proxyInvoke(1) oOo0oOo0Oo0oO0Oo=oOo0oOo0Oo0oO0Oo=? oOoOoOo0oOo0o0oO=oOoOoOo0oOo0o0oO=? oOoOoOoOoOoOoO0o=oOoOoOoOoOoOoO0o=? 
+12-28 19:06:49.571 I/M3CatVod(28413): seeded static context fields: 0
+12-28 19:06:49.572 I/M3CatVod(28413): seeded static context fields: 0
+12-28 19:06:49.572 I/M3CatVod(28413): spider jar ready: url=https://xiuxiu-pro-new.meitudata.com/posters/f416b8c754c5fd75b8848d0081b4d821.jpg md5=9d27dfc2e257edd2f1a0f34a115be155 sha256=bd553718f71d84114e821ed0ef1928de62524e726c42a6b8871f8b61465634bc size=1407551 bytes cache=true
+12-28 19:06:49.572 I/M3CatVod(28413): config hosts=3
+12-28 19:06:49.572 I/M3CatVod(28413): config loaded, sites=49
+12-28 19:06:49.572 I/M3CatVod(28413): SPIDER bg resume
+12-28 19:06:49.572 I/M3CatVod(28413): SPIDER snapshot fg=0 bg=0 running=0 running_bg=0 bg_limit=1 keys=[] abandoned=[] active=0 queued=0 max_active=0 live=0 bg_cancelled=false
+12-28 19:06:49.572 I/M3CatVod(28413): config auto probe disabled by compat sweep
+12-28 19:06:49.584 I/flutter (28413): AGG config ver=fp2:565814ecd404951959854b052b104824 content=565814ecd404951959854b052b104824 enabled=565814ecd404951959854b052b104824 sites=49 enabled_sites=49 changed=initial
+12-28 19:06:49.584 I/flutter (28413): AGG isolate ok ver=fp2:565814ecd404951959854b052b104824 known=新6V,AiDj
+12-28 19:06:49.592 I/M3CatVod(28413): SPIDER life task=auto-1 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:06:49.593 I/M3CatVod(28413): SPIDER life task=auto-1 key=玩偶 state=running prio=fg wait=1ms active=1 queued=0 thread=spider-玩偶-2
+12-28 19:06:49.593 I/M3CatVod(28413): GUARD exact com.github.catvod.spider.WoGGGuard (primary)
+12-28 19:06:54.035 I/M3CatVod(28413): SPIDER life task=auto-1 key=玩偶 state=completed prio=fg run=4442ms slot=2 result=ok active=0 queued=0 abandoned=0
+12-28 19:06:54.036 I/M3CatVod(28413): home[玩偶] 39753B class: "class":[{"type_id":"1","type_name":"电影"},{"type_id":"2","type_name":"剧集"},{"type_id":"44","type_name":"臻彩"},{"type_id":"6","type_name":"短漫剧"},{"type_id":"3","type_name":"动漫"},{"type_id":"4","type_name":"综艺"},{"type_id":"46","type_name":"纪录片"},{"type_id":"5"," | list@ "list":[{"vod_id":"138306","vod_name":"我叫白小飞·黑小飞觉醒","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/pub2-media\/upload\/vod\/20261228-1\/138dc0c45f1
+12-28 19:06:54.037 I/flutter (28413): HOME[玩偶] rawLen=39753 keys=[filters, class, list] classType=List<dynamic> classLen=8
+12-28 19:06:54.047 I/M3CatVod(28413): SPIDER life task=auto-3 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:06:54.048 I/M3CatVod(28413): SPIDER life task=auto-3 key=玩偶 state=running prio=fg wait=1ms active=1 queued=0 thread=spider-玩偶-4
+12-28 19:06:55.516 I/M3CatVod(28413): SPIDER life task=auto-3 key=玩偶 state=completed prio=fg run=1468ms slot=4 result=ok active=0 queued=0 abandoned=0
+12-28 19:06:55.516 I/M3CatVod(28413): category[玩偶] tid=1 pg=1 quick=false extend={} -> 17888B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"138306","vod_name":"我叫白小飞·黑小飞觉醒","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/pub2-media\/upload\/vod
+12-28 19:06:55.517 I/M3CatVod(28413): SPIDER life task=auto-5 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:06:55.517 I/M3CatVod(28413): SPIDER life task=auto-5 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-6
+12-28 19:06:57.280 I/M3CatVod(28413): SPIDER life task=auto-5 key=玩偶 state=completed prio=fg run=1763ms slot=6 result=ok active=0 queued=0 abandoned=0
+12-28 19:06:57.280 I/M3CatVod(28413): category[玩偶] tid=2 pg=1 quick=false extend={} -> 17649B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"138315","vod_name":"呼叫助产士：姐妹齐心 - 2026圣诞特别篇","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/pub2-media\/
+12-28 19:06:57.282 I/M3CatVod(28413): SPIDER life task=auto-7 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:06:57.282 I/M3CatVod(28413): SPIDER life task=auto-7 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-8
+12-28 19:06:58.562 I/M3CatVod(28413): SPIDER life task=auto-7 key=玩偶 state=completed prio=fg run=1280ms slot=8 result=ok active=0 queued=0 abandoned=0
+12-28 19:06:58.563 I/M3CatVod(28413): category[玩偶] tid=44 pg=1 quick=false extend={} -> 24041B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"137686","vod_name":"新聊斋（臻彩）","vod_pic":"https:\/\/img3.doubanio.com\/view\/photo\/s_ratio_poster\/public\/p2938311030.jpg@Referer=https:\/\/api.douban.com\/
+12-28 19:06:58.565 I/M3CatVod(28413): SPIDER life task=auto-9 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:06:58.565 I/M3CatVod(28413): SPIDER life task=auto-9 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-10
+12-28 19:07:00.222 I/M3CatVod(28413): SPIDER life task=auto-9 key=玩偶 state=completed prio=fg run=1657ms slot=10 result=ok active=0 queued=0 abandoned=0
+12-28 19:07:00.223 I/M3CatVod(28413): category[玩偶] tid=6 pg=1 quick=false extend={} -> 17796B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"138271","vod_name":"带昭闯仙门:老祖他认亲了","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/pub2-media\/upload\/vo
+12-28 19:07:00.224 I/M3CatVod(28413): SPIDER life task=auto-11 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:07:00.224 I/M3CatVod(28413): SPIDER life task=auto-11 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-12
+12-28 19:07:02.002 I/M3CatVod(28413): category[玩偶] tid=3 pg=1 quick=false extend={} -> 17027B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"78839","vod_name":"逆天至尊","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/vod\/20230424-26\/575a72cc26767
+12-28 19:07:02.002 I/M3CatVod(28413): SPIDER life task=auto-11 key=玩偶 state=completed prio=fg run=1778ms slot=12 result=ok active=0 queued=0 abandoned=0
+12-28 19:07:02.003 I/M3CatVod(28413): SPIDER life task=auto-13 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:07:02.003 I/M3CatVod(28413): SPIDER life task=auto-13 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-14
+12-28 19:07:04.348 I/M3CatVod(28413): SPIDER life task=auto-13 key=玩偶 state=completed prio=fg run=2345ms slot=14 result=ok active=0 queued=0 abandoned=0
+12-28 19:07:04.348 I/M3CatVod(28413): category[玩偶] tid=4 pg=1 quick=false extend={} -> 17463B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"134227","vod_name":"日落时分说爱你2","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/vod\/20261109-1\/7ad19801d
+12-28 19:07:04.350 I/M3CatVod(28413): SPIDER life task=auto-15 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:07:04.350 I/M3CatVod(28413): SPIDER life task=auto-15 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-16
+12-28 19:07:06.349 I/M3CatVod(28413): SPIDER life task=auto-15 key=玩偶 state=completed prio=fg run=1999ms slot=16 result=ok active=0 queued=0 abandoned=0
+12-28 19:07:06.349 I/M3CatVod(28413): category[玩偶] tid=46 pg=1 quick=false extend={} -> 18107B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"138299","vod_name":"动物怪咖","vod_pic":"https:\/\/gimg0.baidu.com\/gimg\/app=2001&n=0&g=0n&fmt=jpeg&src=p.bfp261211.com\/upload\/pub2-media\/upload\/vod\/20261
+12-28 19:07:06.351 I/M3CatVod(28413): SPIDER life task=auto-17 key=玩偶 state=queued prio=fg fg=1 bg=0 active=0 queued=1
+12-28 19:07:06.351 I/M3CatVod(28413): SPIDER life task=auto-17 key=玩偶 state=running prio=fg wait=0ms active=1 queued=0 thread=spider-玩偶-18
+12-28 19:07:08.198 I/M3CatVod(28413): SPIDER life task=auto-17 key=玩偶 state=completed prio=fg run=1847ms slot=18 result=ok active=0 queued=0 abandoned=0
+12-28 19:07:08.198 I/M3CatVod(28413): category[玩偶] tid=5 pg=1 quick=false extend={} -> 20017B: {"page":"1","pagecount":2147483647,"limit":70,"total":2147483647,"list":[{"vod_id":"131387","vod_name":"张国荣 張國榮 ETERNAL","vod_pic":"https:\/\/img1.doubanio.com\/view\/photo\/s_ratio_poster\/public\/p2638008998.jpg@Referer=https:\/\/api.doub
+12-28 19:07:27.655 I/M3CatVod(28413): P14 QA spider dialog requested
+12-28 19:07:27.657 I/M3CatVod(28413): P14 spider dialog event action=shown id=5b90e5073759-c159f77
+12-28 19:07:27.658 I/flutter (28413): P14 QA spider dialog trigger ok=true
+12-28 19:08:14.839 I/M3CatVod(28413): P14 spider dialog event action=refreshed id=5b90e5073759-c159f77
+12-28 19:08:14.840 I/M3CatVod(28413): P14 spider dialog event action=refreshed id=5b90e5073759-c159f77
+12-28 19:08:30.335 I/M3CatVod(28413): P14 QA spider dialog done ok=false error=SpiderHostException
+12-28 19:08:30.337 I/M3CatVod(28413): P14 spider dialog event action=dismissed id=5b90e5073759-c159f77
+12-28 19:08:30.364 E/flutter (28413): [ERROR:flutter/lib/ui/window/platform_configuration.cc(475)] Reported frame time is older than the last one; clamping. 100740597177 < 100740605616 ~= 8439
+12-28 19:08:30.372 E/flutter (28413): [ERROR:flutter/lib/ui/window/platform_configuration.cc(475)] Reported frame time is older than the last one; clamping. 100740605510 < 100740605616 ~= 106

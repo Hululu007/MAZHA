@@ -1,0 +1,47 @@
+P14-A source commit
+===================
+date: 2026-12-28 (Asia/Shanghai)
+repo: https://github.com/zuopie2024/MAZHA.git
+branch: main
+baseline: 60d9eab9fbf461a535b59b32f1a8e66cc0ac2aab
+commit: 39f1b4e036bc3dd62932a57a1d7eda25ad33becc
+title: feat(p14-a): unify Guard QR and Spider dialog presentation
+
+Source files (explicit, 16):
+ M android/app/src/main/kotlin/com/m3catvod/AppWindowGuard.kt
+ M android/app/src/main/kotlin/com/m3catvod/CatVodBridge.kt
+ A android/app/src/main/kotlin/com/m3catvod/GuardInteractionBridge.kt
+ M android/app/src/main/kotlin/com/m3catvod/SpiderHostUi.kt
+ M android/catvod/src/main/java/com/m3catvod/catvod/CatVodEngine.java
+ A android/catvod/src/main/java/com/m3catvod/catvod/GuardToastRouter.java
+ M lib/app.dart
+ M lib/catvod/catvod_api.dart
+ M lib/main.dart
+ M lib/ui/input.dart
+ A lib/ui/interaction/site_interaction_controller.dart
+ A lib/ui/interaction/site_interaction_host.dart
+ A lib/ui/interaction/spider_interaction_controller.dart
+ A lib/ui/interaction/spider_interaction_panel.dart
+ A test/p14_site_interaction_test.dart
+ A test/p14_spider_interaction_test.dart
+
+Post-push triple check:
+  git rev-parse HEAD                 = 39f1b4e036bc3dd62932a57a1d7eda25ad33becc
+  git rev-parse origin/main          = 39f1b4e036bc3dd62932a57a1d7eda25ad33becc
+  git ls-remote origin refs/heads/main = 39f1b4e036bc3dd62932a57a1d7eda25ad33becc
+
+Verification:
+  flutter test test/p14_site_interaction_test.dart test/p14_spider_interaction_test.dart --no-pub
+    00:02 +14: All tests passed! (p14_tests_final.log)
+  dart format --output=none --set-exit-if-changed <10 P14 Dart files>
+    Formatted 10 files (0 changed)
+  flutter analyze lib --no-pub
+    366 existing info/warning, 0 error (p14_analyze_full.log)
+  P9 protected manifest: 27 MATCH / 0 DIFF (p9_protected_sha256_check.txt)
+  Release build 2566 (no M3_P14_QA): BUILD_EXIT=0, Fold6 probe evidence in p14_2566_*.log/png
+
+Documentation/evidence:
+  docs/migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md
+  docs/evidence/p14/README.md
+  Pushed in the follow-up docs commit; final local HEAD == origin/main is recorded
+  in the P14-A closeout and repository log.
