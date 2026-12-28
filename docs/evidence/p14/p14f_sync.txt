@@ -1,0 +1,38 @@
+MAZHA P14-F sync verification
+
+Date: 2026-12-28
+Repo: https://github.com/zuopie2024/MAZHA.git
+Branch: main
+
+Baseline (P14-E final sync): d94cbb5d7a76aa5fc79492e165452e37079a69b6
+Source commit: f54f697a507056753e13aee6a435dc586ef90f46
+Source title: feat(p14-f): add region-aware metadata ranking and candidate pagination
+Docs/evidence commit: e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b
+Docs/evidence title: docs(p14-f): add metadata migration report and device evidence
+
+Push: git push origin main (d94cbb5..e1be3c4, success)
+Three-way check after docs push:
+  HEAD        = e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b
+  origin/main = e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b
+  ls-remote   = e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b (refs/heads/main)
+  MATCH       = true
+
+P9 protection:
+  Before commit: 27 MATCH / 0 DIFF (p9_protected_sha256_check_p14f.txt)
+  After push:    27 MATCH / 0 DIFF (p9_protected_sha256_check_p14f_after_push.txt)
+  P9/P10 worktree changes were not staged or committed.
+
+Build and verification:
+  Build 2572, versionCode 4572, arm64-v8a release, 19,782,611 bytes, BUILD_EXIT=0
+  New P14-F tests: metadata 10, discover candidates 8, region setting 1
+  Final P14-F + l10n + P14-C discover group: 62/62 passed
+  Related regression: 157 passed / 5 skipped (8899 fixture not running), 0 failed
+  Analyze targeted: 23 existing issues, 0 errors
+  Analyze full lib: 366 pre-existing issues, 0 errors
+  Device: Fold6 RFCX61NMQQM, inner 1856x2160 @420dpi (707.0x822.9dp) and outer 968x2376 @420dpi (368.8x905.1dp, device_state 0)
+  Verified: Discover candidate pagination inner/outer, language/region switch and reset, Mine region picker
+  Logcat summary: 117,679 lines / 32,481,236 bytes; E/flutter 0, F/flutter 0, FATAL 0, framework overflow/build error matches 0
+
+Evidence: 41 p14f_* files (33,226,216 bytes) plus P9 check files; report at docs/migration/MAZHA_P14F_METADATA_MIGRATION.md
+Sync record commit: added in the subsequent docs(p14-f): record sync verification commit; final HEAD is reported in the delivery response.
+Worktree after delivery: only pre-existing P9/P10 worktree changes remain; none are staged or committed.

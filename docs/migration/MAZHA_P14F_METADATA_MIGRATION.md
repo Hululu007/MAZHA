@@ -176,4 +176,6 @@
 - 外屏证据：`p14f_outer_discover.png/.xml`、`p14f_outer_loadmore_loaded.png/.xml`、`p14f_outer_mine.png/.xml`。
 - P9 保护：`p9_protected_sha256_check_p14f.txt`（27 MATCH / 0 DIFF）；证据清单 `p14f_evidence_manifest.txt`。
 - 源码提交：`f54f697a507056753e13aee6a435dc586ef90f46`（13 files，显式暂存；新增 `tmdb_ranking.dart`、`discover_candidates.dart`、3 个测试文件，修改 l10n/discover、TMDB 卡片/客户端/诊断、providers、discover_view、mine_view 与既有 discover 测试；未包含任何 P9/P10 文件）。
-- 文档/证据提交、推送三方核对与同步记录：见后续同步提交 `p14f_sync.txt`；本阶段只推已验收提交，worktree 中既有 P9/P10 WIP 保持未提交。
+- 文档/证据提交：`e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b` — `docs(p14-f): add metadata migration report and device evidence`（45 files；含本报告、主报告、索引、41 个 P14-F 证据/清单文件与 P9 校验；日志以 `git add -f` 加入）。
+- 推送与三方核对：`git push origin main` 成功（`d94cbb5..e1be3c4`）；推送后 `git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b`；P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14f_after_push.txt`）。同步记录见 `docs/evidence/p14/p14f_sync.txt`。
+- 本轮只推已验收提交；worktree 中既有 P9/P10 WIP 保持未提交。
