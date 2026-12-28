@@ -1,0 +1,376 @@
+Analyzing lib...
+
+   info - The import of 'package:flutter/services.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/widgets.dart'. Try removing the import directive - lib\app_frame.dart:1:8 - unnecessary_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\app_frame.dart:2:8 - unnecessary_import
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._prefs') to initialize the field - lib\catvod\aliyun_token_store.dart:23:7 - prefer_initializing_formals
+   info - The imported package 'meta' isn't a dependency of the importing package. Try adding a dependency for 'meta' in the 'pubspec.yaml' file - lib\catvod\playback_guard.dart:11:8 - depend_on_referenced_packages
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._startedAt') to initialize the field - lib\catvod\playback_recovery.dart:397:8 - prefer_initializing_formals
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\catvod\quark_web_api.dart:45:9 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\catvod\quark_web_api.dart:46:9 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\catvod\quark_web_api.dart:47:9 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\catvod\quark_web_api.dart:48:9 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\catvod\quark_web_api.dart:53:9 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\catvod\quark_web_api.dart:54:9 - prefer_single_quotes
+warning - Duplicate import. Try removing all but one import of the library - lib\common\poster_palette.dart:3:8 - duplicate_import
+warning - Duplicate import. Try removing all but one import of the library - lib\common\poster_palette.dart:10:8 - duplicate_import
+   info - Local variables should be final. Try making the variable final - lib\config\aes_cbc.dart:69:5 - prefer_final_locals
+   info - Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private - lib\config\subscription_crawl.dart:323:3 - library_private_types_in_public_api
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\expressive_preview\expressive_preview_main.dart:106:15 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\expressive_preview\expressive_preview_main.dart:273:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\expressive_preview\expressive_preview_main.dart:277:15 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\expressive_preview\expressive_preview_main.dart:278:24 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:723:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:727:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:766:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:769:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:771:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:773:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:775:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:777:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:779:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:785:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:788:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:790:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:792:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:794:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:796:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:798:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:804:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:808:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:809:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:828:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:832:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:834:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:839:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:841:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:843:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:845:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:853:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:857:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:859:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:859:36 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:863:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:867:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:869:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:869:36 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:873:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:877:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:879:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:879:36 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:883:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:887:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:889:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:891:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:982:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:986:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:987:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:1000:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:1004:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:1005:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:1018:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:1022:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_hud_v2_preview\player_hud_v2_preview_main.dart:1023:22 - prefer_const_constructors
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\dev\player_proto\proto_entry.dart:1:8 - unnecessary_import
+   info - The private field _duration could be 'final'. Try making the field 'final' - lib\dev\player_proto\proto_model.dart:83:12 - prefer_final_fields
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\dev\player_proto\proto_player_page.dart:7:8 - unnecessary_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\dev\player_proto\proto_sheets.dart:1:8 - unnecessary_import
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\dev\player_proto\proto_sheets.dart:21:31 - unnecessary_underscores
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\dev\player_proto\proto_sheets.dart:125:17 - use_null_aware_elements
+   info - Unnecessary braces in a string interpolation. Try removing the braces - lib\dev\player_proto\proto_sheets.dart:316:43 - unnecessary_brace_in_string_interps
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\dev\player_proto\proto_sheets.dart:417:31 - unnecessary_underscores
+   info - Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check. Guard a 'State.context' use with a 'mounted' check on the State, and other BuildContext use with a 'mounted' check on the BuildContext - lib\dev\player_proto\proto_sheets.dart:442:34 - use_build_context_synchronously
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\dev\player_proto\proto_sheets.dart:553:37 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\dev\player_proto\proto_sheets.dart:654:31 - unnecessary_underscores
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\dev\player_proto\proto_widgets.dart:3:8 - unnecessary_import
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_proto\proto_widgets.dart:157:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_proto\proto_widgets.dart:164:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_proto\proto_widgets.dart:172:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_proto\proto_widgets.dart:487:11 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\a3_main.dart:48:12 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\a4_main.dart:537:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\a5_main.dart:48:12 - prefer_const_constructors
+   info - Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private - lib\dev\player_studio\studio_main.dart:469:14 - library_private_types_in_public_api
+warning - The value of the field '_gold' isn't used. Try removing the field, or using it - lib\dev\player_studio\studio_main.dart:476:22 - unused_field
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\studio_main.dart:555:25 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\studio_main.dart:555:45 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\studio_main.dart:675:16 - prefer_const_constructors
+   info - Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private - lib\dev\player_studio\studio_main.dart:732:14 - library_private_types_in_public_api
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\dev\player_studio\studio_main.dart:798:43 - unnecessary_underscores
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\studio_main.dart:818:22 - prefer_const_constructors
+   info - Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private - lib\dev\player_studio\studio_main.dart:991:14 - library_private_types_in_public_api
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\studio_main.dart:1092:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\viewport_profile.dart:134:12 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\dev\player_studio\viewport_profile.dart:144:10 - prefer_const_constructors
+   info - Use interpolation to compose strings and values. Try using string interpolation to build the composite string - lib\l10n\app_strings.dart:61:30 - prefer_interpolation_to_compose_strings
+warning - Unused import: 'app_language.dart'. Try removing the import directive - lib\l10n\player_option_strings.dart:1:8 - unused_import
+   info - Use interpolation to compose strings and values. Try using string interpolation to build the composite string - lib\l10n\player_option_strings.dart:1208:28 - prefer_interpolation_to_compose_strings
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._fetcher') to initialize the field - lib\metadata\douban_client.dart:342:7 - prefer_initializing_formals
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\metadata\douban_client.dart:424:13 - use_null_aware_elements
+warning - The receiver can't be null, so the null-aware operator '?.' is unnecessary. Try replacing the operator '?.' with '.' - lib\metadata\tmdb_client.dart:101:33 - invalid_null_aware_operator
+warning - Returning a 'Future' without 'await' inside a try block. Try adding an 'await' - lib\metadata\tmdb_client.dart:359:11 - unawaited_return_in_try_block
+   info - Unnecessary 'const' keyword. Try removing the keyword - lib\metadata\tmdb_client.dart:444:16 - unnecessary_const
+warning - Returning a 'Future' without 'await' inside a try block. Try adding an 'await' - lib\metadata\tmdb_client.dart:644:11 - unawaited_return_in_try_block
+warning - Returning a 'Future' without 'await' inside a try block. Try adding an 'await' - lib\metadata\tmdb_client.dart:1373:11 - unawaited_return_in_try_block
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\metadata\tmdb_client.dart:1390:14 - prefer_const_constructors
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\metadata\tmdb_models.dart:62:17 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\metadata\tmdb_models.dart:64:21 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\metadata\tmdb_models.dart:74:32 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\metadata\tmdb_models.dart:76:26 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\metadata\tmdb_models.dart:97:26 - prefer_single_quotes
+   info - Unnecessary braces in a string interpolation. Try removing the braces - lib\metadata\tmdb_models.dart:385:62 - unnecessary_brace_in_string_interps
+warning - A value for optional parameter 'blocked' isn't ever given. Try removing the unused parameter - lib\metadata\tmdb_module.dart:77:10 - unused_element_parameter
+   info - Use the null-aware operator '?.' rather than an explicit 'null' comparison. Try using '?.' - lib\metadata\tmdb_net_probe.dart:182:18 - prefer_null_aware_operators
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\metadata\tmdb_worker_line.dart:124:15 - use_null_aware_elements
+warning - Dead code. Try removing the code, or fixing the code before it so that it can be reached - lib\metadata\tmdb_worker_line.dart:331:48 - dead_code
+warning - The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand - lib\metadata\tmdb_worker_line.dart:331:51 - dead_null_aware_expression
+warning - Dead code. Try removing the code, or fixing the code before it so that it can be reached - lib\metadata\tmdb_worker_line.dart:340:48 - dead_code
+warning - The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand - lib\metadata\tmdb_worker_line.dart:340:51 - dead_null_aware_expression
+warning - Unused import: 'package:m3_catvod/metadata/tmdb_image_base.dart'. Try removing the import directive - lib\providers\tmdb_providers.dart:12:8 - unused_import
+warning - Unused import: 'package:m3_catvod/metadata/tmdb_image_service.dart'. Try removing the import directive - lib\providers\tmdb_providers.dart:13:8 - unused_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\about\about_view.dart:603:23 - unawaited_futures
+   info - Local variables should be final. Try making the variable final - lib\ui\detail\detail_accent.dart:71:5 - prefer_final_locals
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\detail_episode_media.dart:326:27 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\detail_episode_media.dart:686:27 - prefer_const_constructors
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\detail\detail_episode_media.dart:779:58 - unnecessary_underscores
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\detail\detail_shell.dart:1:8 - unnecessary_import
+   info - Type could be non-nullable. Try changing the type to be non-nullable - lib\ui\detail\episode_selection.dart:289:43 - unnecessary_nullable_for_final_variable_declarations
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\detail\episode_selection.dart:419:23 - unawaited_futures
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\episode_selection.dart:516:22 - prefer_const_constructors
+   info - The import of 'package:m3_catvod/catvod/aggregate_models.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/providers/catvod_providers.dart'. Try removing the import directive - lib\ui\detail\unified_detail_view.dart:14:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/ui/detail/detail_favorite_button.dart'. Try removing the import directive - lib\ui\detail\unified_detail_view.dart:45:8 - unused_import
+warning - Unused import: 'package:m3_catvod/ui/detail/detail_air_bar.dart'. Try removing the import directive - lib\ui\detail\unified_detail_view.dart:54:8 - unused_import
+warning - Unused import: 'package:m3_catvod/ui/widgets/glass.dart'. Try removing the import directive - lib\ui\detail\unified_detail_view.dart:69:8 - unused_import
+warning - The declaration '_toggleAuxiliary' isn't referenced. Try removing the declaration of '_toggleAuxiliary' - lib\ui\detail\unified_detail_view.dart:392:8 - unused_element
+warning - The value of the local variable 'titleBlock' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:817:18 - unused_local_variable
+warning - The value of the local variable 'synopsis' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:840:18 - unused_local_variable
+warning - The value of the local variable 'episodes' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:853:18 - unused_local_variable
+warning - The value of the local variable 'resources' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:864:18 - unused_local_variable
+warning - The value of the local variable 'infoBlocks' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:880:24 - unused_local_variable
+warning - The value of the local variable 'visibleEpisodes' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:937:15 - unused_local_variable
+warning - The value of the local variable 'synopsisBlock' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:1033:18 - unused_local_variable
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\unified_detail_view.dart:1565:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\unified_detail_view.dart:1569:17 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\unified_detail_view.dart:1569:56 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\detail\unified_detail_view.dart:1570:17 - prefer_const_constructors
+warning - The value of the local variable 'dyn' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:2150:31 - unused_local_variable
+warning - The value of the local variable 'scheme' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:2327:23 - unused_local_variable
+warning - The declaration '_InfoLine' isn't referenced. Try removing the declaration of '_InfoLine' - lib\ui\detail\unified_detail_view.dart:2380:7 - unused_element
+warning - The value of the local variable 'dyn' isn't used. Try removing the variable or using it - lib\ui\detail\unified_detail_view.dart:2474:31 - unused_local_variable
+warning - The declaration '_qualityLabel' isn't referenced. Try removing the declaration of '_qualityLabel' - lib\ui\detail\unified_detail_view.dart:2569:8 - unused_element
+warning - The declaration '_RoundSlot' isn't referenced. Try removing the declaration of '_RoundSlot' - lib\ui\detail\unified_detail_view.dart:2577:7 - unused_element
+warning - A value for optional parameter 'votes' isn't ever given. Try removing the unused parameter - lib\ui\detail\unified_detail_view.dart:2599:48 - unused_element_parameter
+warning - A value for optional parameter 'year' isn't ever given. Try removing the unused parameter - lib\ui\detail\unified_detail_view.dart:2599:81 - unused_element_parameter
+   info - The import of 'package:m3_catvod/catvod/aggregate_models.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/providers/catvod_providers.dart'. Try removing the import directive - lib\ui\detail\unified_open.dart:5:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/providers/discover_modules.dart'. Try removing the import directive - lib\ui\detail\unified_open.dart:10:8 - unused_import
+warning - The '!' will have no effect because the receiver can't be null. Try removing the '!' operator - lib\ui\detail\unified_open.dart:44:16 - unnecessary_non_null_assertion
+warning - The '!' will have no effect because the receiver can't be null. Try removing the '!' operator - lib\ui\detail\unified_open.dart:61:55 - unnecessary_non_null_assertion
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._textDirection') to initialize the field - lib\ui\dialog.dart:474:7 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._textDirection') to initialize the field - lib\ui\dialog.dart:695:7 - prefer_initializing_formals
+   info - The import of 'package:m3_catvod/catvod/aggregate_models.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/providers/catvod_providers.dart'. Try removing the import directive - lib\ui\discover\collection_view.dart:6:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/metadata/tmdb_models.dart'. Try removing the import directive - lib\ui\discover\collection_view.dart:10:8 - unused_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\discover\collection_view.dart:125:23 - unawaited_futures
+warning - Unused import: 'package:m3_catvod/ui/surface.dart'. Try removing the import directive - lib\ui\discover\continue_watching_rail.dart:10:8 - unused_import
+   info - The import of 'package:flutter/services.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\discover\discover_view.dart:6:8 - unnecessary_import
+   info - The import of 'package:m3_catvod/catvod/aggregate_models.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/providers/catvod_providers.dart'. Try removing the import directive - lib\ui\discover\discover_view.dart:9:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/ui/loading.dart'. Try removing the import directive - lib\ui\discover\discover_view.dart:45:8 - unused_import
+warning - The declaration '_SourceTag' isn't referenced. Try removing the declaration of '_SourceTag' - lib\ui\discover\discover_view.dart:593:7 - unused_element
+warning - The declaration '_MovieRail' isn't referenced. Try removing the declaration of '_MovieRail' - lib\ui\discover\discover_view.dart:675:7 - unused_element
+   info - Unnecessary 'this.' qualifier. Try removing 'this.' - lib\ui\discover\discover_view.dart:682:46 - unnecessary_this
+   info - Unnecessary 'this.' qualifier. Try removing 'this.' - lib\ui\discover\discover_view.dart:696:35 - unnecessary_this
+warning - The declaration '_DoubanPending' isn't referenced. Try removing the declaration of '_DoubanPending' - lib\ui\discover\discover_view.dart:791:7 - unused_element
+   info - Unnecessary 'this.' qualifier. Try removing 'this.' - lib\ui\discover\discover_view.dart:840:46 - unnecessary_this
+   info - Unnecessary 'this.' qualifier. Try removing 'this.' - lib\ui\discover\discover_view.dart:854:35 - unnecessary_this
+   info - Unnecessary 'this.' qualifier. Try removing 'this.' - lib\ui\discover\discover_view.dart:954:55 - unnecessary_this
+   info - Unnecessary 'this.' qualifier. Try removing 'this.' - lib\ui\discover\discover_view.dart:957:49 - unnecessary_this
+warning - The declaration '_FacetWrap' isn't referenced. Try removing the declaration of '_FacetWrap' - lib\ui\discover\discover_view.dart:1111:7 - unused_element
+warning - The value of the local variable 'colorScheme' isn't used. Try removing the variable or using it - lib\ui\discover\discover_view.dart:1118:23 - unused_local_variable
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\discover\discover_view.dart:1309:21 - unawaited_futures
+   info - Use of 'return' in a 'finally' clause. Try restructuring the code - lib\ui\discover\douban_board_page.dart:96:21 - control_flow_in_finally
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\discover\douban_board_page.dart:258:80 - unnecessary_underscores
+warning - Unused import: 'package:m3_catvod/diag/diag_log.dart'. Try removing the import directive - lib\ui\discover\douban_module_section.dart:7:8 - unused_import
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\discover\douban_module_section.dart:153:82 - unnecessary_underscores
+   info - The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive - lib\ui\discover\hero_palette.dart:3:8 - unnecessary_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\discover\hero_palette.dart:197:17 - unawaited_futures
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\ui\discover\immersive_hero.dart:251:25 - use_null_aware_elements
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\discover\immersive_hero.dart:274:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\discover\immersive_hero.dart:275:21 - prefer_const_constructors
+warning - A value for optional parameter 'height' isn't ever given. Try removing the unused parameter - lib\ui\discover\immersive_hero.dart:546:51 - unused_element_parameter
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\ui\entity\entity_header.dart:166:11 - use_null_aware_elements
+   info - The import of 'package:flutter/animation.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/physics.dart'. Try removing the import directive - lib\ui\expressive\expressive_spring_profile.dart:1:8 - unnecessary_import
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._glass') to initialize the field - lib\ui\goo.dart:150:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._color') to initialize the field - lib\ui\goo.dart:151:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._shadows') to initialize the field - lib\ui\goo.dart:152:8 - prefer_initializing_formals
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\history\history_card.dart:83:23 - unawaited_futures
+warning - Unused import: 'package:m3_catvod/providers/history_providers.dart'. Try removing the import directive - lib\ui\history\history_entry.dart:5:8 - unused_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\history\history_view.dart:2:8 - unnecessary_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\history\history_view.dart:143:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\history\history_view.dart:175:14 - unawaited_futures
+   info - 'findChildIndexCallback' is deprecated and shouldn't be used. Use findItemIndexCallback instead. findChildIndexCallback returns child indices (which include separators), while findItemIndexCallback returns item indices (which do not). If you were multiplying results by 2 to account for separators, you can remove that workaround when migrating to findItemIndexCallback. This feature was deprecated after v3.37.0-1.0.pre. Try replacing the use of the deprecated member with the replacement - lib\ui\history\history_view.dart:199:7 - deprecated_member_use
+   info - The import of 'package:flutter/foundation.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/widgets.dart'. Try removing the import directive - lib\ui\home\home_view.dart:3:8 - unnecessary_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\home\home_view.dart:7:8 - unnecessary_import
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._generation') to initialize the field - lib\ui\keyed_animated_list.dart:292:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._controller') to initialize the field - lib\ui\keyed_animated_list.dart:293:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._group') to initialize the field - lib\ui\liquid_glass.dart:803:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._style') to initialize the field - lib\ui\liquid_glass.dart:804:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._borderRadius') to initialize the field - lib\ui\liquid_glass.dart:805:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._clipper') to initialize the field - lib\ui\liquid_glass.dart:806:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._shadows') to initialize the field - lib\ui\liquid_glass.dart:807:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._press') to initialize the field - lib\ui\liquid_glass.dart:808:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._fading') to initialize the field - lib\ui\liquid_glass.dart:809:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._glow') to initialize the field - lib\ui\liquid_glass.dart:810:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._enabled') to initialize the field - lib\ui\liquid_glass_capture.dart:313:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._devicePixelRatio') to initialize the field - lib\ui\liquid_glass_capture.dart:314:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._quality') to initialize the field - lib\ui\liquid_glass_capture.dart:315:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._separated') to initialize the field - lib\ui\list_row_separator.dart:101:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._emphasized') to initialize the field - lib\ui\list_row_separator.dart:102:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._states') to initialize the field - lib\ui\list_row_separator.dart:103:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._remote') to initialize the field - lib\ui\list_row_separator.dart:104:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._endIndent') to initialize the field - lib\ui\list_row_separator.dart:105:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._color') to initialize the field - lib\ui\list_row_separator.dart:106:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._textDirection') to initialize the field - lib\ui\list_row_separator.dart:107:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._devicePixelRatio') to initialize the field - lib\ui\list_row_separator.dart:108:8 - prefer_initializing_formals
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\mine\continue_watching_card.dart:1:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/ui/context.dart'. Try removing the import directive - lib\ui\mine\continue_watching_card.dart:8:8 - unused_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\mine\continue_watching_card.dart:148:23 - unawaited_futures
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._lift') to initialize the field - lib\ui\navigation_dock.dart:1056:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._press') to initialize the field - lib\ui\navigation_dock.dart:1057:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._pull') to initialize the field - lib\ui\navigation_dock.dart:1058:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._part') to initialize the field - lib\ui\navigation_dock.dart:2347:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._lens') to initialize the field - lib\ui\navigation_dock.dart:2348:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._lensWidth') to initialize the field - lib\ui\navigation_dock.dart:2349:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._jelly') to initialize the field - lib\ui\navigation_dock.dart:2350:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._lift') to initialize the field - lib\ui\navigation_dock.dart:2351:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._parallax') to initialize the field - lib\ui\navigation_dock.dart:2352:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._index') to initialize the field - lib\ui\navigation_dock.dart:2353:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._color') to initialize the field - lib\ui\navigation_dock.dart:2354:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._textDirection') to initialize the field - lib\ui\navigation_dock.dart:2355:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._route') to initialize the field - lib\ui\open_container.dart:469:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._closedColor') to initialize the field - lib\ui\open_container.dart:470:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._openColor') to initialize the field - lib\ui\open_container.dart:471:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._settledColor') to initialize the field - lib\ui\open_container.dart:472:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._opacity') to initialize the field - lib\ui\page_transition.dart:282:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._color') to initialize the field - lib\ui\page_transition.dart:283:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._opaque') to initialize the field - lib\ui\page_transition.dart:284:8 - prefer_initializing_formals
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\baidu_login_view.dart:97:27 - unawaited_futures
+warning - Unused import: 'package:m3_catvod/ui/expressive/expressive_progress.dart'. Try removing the import directive - lib\ui\pan\pan_qr_login_shell.dart:9:8 - unused_import
+   info - The 'child' argument should be last in widget constructor invocations. Try moving the argument to the end of the argument list - lib\ui\pan\pan_qr_login_shell.dart:136:11 - sort_child_properties_last
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pan\pan_qr_login_shell.dart:272:30 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pan\pan_qr_login_shell.dart:277:28 - prefer_const_constructors
+   info - Statements in an if should be enclosed in a block. Try wrapping the statement in a block - lib\ui\pan\pan_qr_login_shell.dart:336:31 - curly_braces_in_flow_control_structures
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\ui\pan\pan_web_login_view.dart:89:9 - prefer_single_quotes
+   info - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes - lib\ui\pan\pan_web_login_view.dart:91:9 - prefer_single_quotes
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\pan_web_login_view.dart:113:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\quark_drive_view.dart:52:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\quark_drive_view.dart:140:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\quark_drive_view.dart:150:25 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\quark_drive_view.dart:158:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\quark_drive_view.dart:181:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\quark_drive_view.dart:266:23 - unawaited_futures
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\pan\quark_drive_view.dart:390:43 - unnecessary_underscores
+warning - Unused import: 'dart:async'. Try removing the import directive - lib\ui\pan\quark_web_host.dart:1:8 - unused_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\pan\web_cookie_login_view.dart:123:27 - unawaited_futures
+   info - Use 'isEmpty' instead of 'length' to test whether the collection is empty. Try rewriting the expression to use 'isEmpty' - lib\ui\person\person_detail_view.dart:103:7 - prefer_is_empty
+   info - Local variables should be final. Try making the variable final - lib\ui\player\controller\next_line.dart:106:3 - prefer_final_locals
+warning - Unused import: 'package:m3_catvod/config/tvbox_config.dart'. Try removing the import directive - lib\ui\player\player_view.dart:39:8 - unused_import
+   info - The import of 'package:m3_catvod/catvod/aggregate_models.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/providers/catvod_providers.dart'. Try removing the import directive - lib\ui\player\player_view.dart:80:8 - unnecessary_import
+warning - Duplicate import. Try removing all but one import of the library - lib\ui\player\player_view.dart:83:8 - duplicate_import
+warning - Dead code. Try removing the code, or fixing the code before it so that it can be reached - lib\ui\player\player_view.dart:594:55 - dead_code
+warning - The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand - lib\ui\player\player_view.dart:594:58 - dead_null_aware_expression
+warning - The declaration '_openEpisodeSheet' isn't referenced. Try removing the declaration of '_openEpisodeSheet' - lib\ui\player\player_view.dart:1217:8 - unused_element
+warning - The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation - lib\ui\player\player_view.dart:1217:8 - override_on_non_overriding_member
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\player\player_view.dart:1242:23 - unawaited_futures
+   info - The member 'build' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation - lib\ui\player\player_view.dart:1259:10 - annotate_overrides
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\player\stage_v2\ref_hud_buttons.dart:197:26 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\player\stage_v2\ref_hud_buttons.dart:366:26 - prefer_const_constructors
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\ui\player\stage_v2\ref_player_stage.dart:161:15 - use_null_aware_elements
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\ui\player\stage_v2\ref_player_stage.dart:232:15 - use_null_aware_elements
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\player\stage_v2\ref_player_stage.dart:488:71 - unnecessary_underscores
+   info - The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive - lib\ui\player\stage_v2\scrub_preview.dart:2:8 - unnecessary_import
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._retriever') to initialize the field - lib\ui\player\stage_v2\scrub_preview.dart:179:9 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._runner') to initialize the field - lib\ui\player\stage_v2\scrub_preview.dart:180:9 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._source') to initialize the field - lib\ui\player\stage_v2\scrub_preview.dart:244:9 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._log') to initialize the field - lib\ui\player\stage_v2\scrub_preview.dart:245:9 - prefer_initializing_formals
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\player\widgets\player_media_info.dart:2:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/metadata/tmdb_config.dart'. Try removing the import directive - lib\ui\player\widgets\player_media_info.dart:7:8 - unused_import
+warning - Unused import: 'package:m3_catvod/metadata/tmdb_image_service.dart'. Try removing the import directive - lib\ui\player\widgets\player_media_info.dart:8:8 - unused_import
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\player\widgets\player_stage.dart:490:21 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression. Try adding an 'await' or wrapping the expression with 'unawaited' - lib\ui\player\widgets\player_stage.dart:493:21 - unawaited_futures
+warning - The receiver can't be null, so the null-aware operator '?.' is unnecessary. Try replacing the operator '?.' with '.' - lib\ui\player\widgets\player_stage.dart:1376:32 - invalid_null_aware_operator
+warning - The receiver can't be null, so the null-aware operator '?.' is unnecessary. Try replacing the operator '?.' with '.' - lib\ui\player\widgets\player_stage.dart:1378:25 - invalid_null_aware_operator
+warning - The declaration '_portraitStage' isn't referenced. Try removing the declaration of '_portraitStage' - lib\ui\player\widgets\player_stage.dart:2095:10 - unused_element
+warning - The declaration '_splitStage' isn't referenced. Try removing the declaration of '_splitStage' - lib\ui\player\widgets\player_stage.dart:2173:10 - unused_element
+warning - Dead code. Try removing the code, or fixing the code before it so that it can be reached - lib\ui\player\widgets\subtitle_picker.dart:264:28 - dead_code
+warning - The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand - lib\ui\player\widgets\subtitle_picker.dart:264:31 - dead_null_aware_expression
+warning - The operand can't be 'null', so the condition is always 'true'. Remove the condition - lib\ui\player\widgets\subtitle_picker.dart:265:22 - unnecessary_null_comparison
+warning - The '!' will have no effect because the receiver can't be null. Try removing the '!' operator - lib\ui\player\widgets\subtitle_picker.dart:265:43 - unnecessary_non_null_assertion
+warning - The '!' will have no effect because the receiver can't be null. Try removing the '!' operator - lib\ui\player\widgets\subtitle_picker.dart:265:67 - unnecessary_non_null_assertion
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._anchor') to initialize the field - lib\ui\popup.dart:490:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._animation') to initialize the field - lib\ui\popup.dart:491:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._platter') to initialize the field - lib\ui\popup.dart:492:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._sourceColor') to initialize the field - lib\ui\popup.dart:493:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._sourceImage') to initialize the field - lib\ui\popup.dart:494:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._surfaceColor') to initialize the field - lib\ui\popup.dart:495:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._shadows') to initialize the field - lib\ui\popup.dart:496:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._glass') to initialize the field - lib\ui\popup.dart:497:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._grow') to initialize the field - lib\ui\popup.dart:2793:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._origin') to initialize the field - lib\ui\popup.dart:2794:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._shadows') to initialize the field - lib\ui\popup.dart:2795:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._fill') to initialize the field - lib\ui\popup.dart:2796:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._dim') to initialize the field - lib\ui\popup.dart:2797:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._glass') to initialize the field - lib\ui\popup.dart:2798:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._rim') to initialize the field - lib\ui\popup.dart:2799:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._bare') to initialize the field - lib\ui\popup.dart:2800:8 - prefer_initializing_formals
+warning - Unused import: 'package:m3_catvod/metadata/tmdb_models.dart'. Try removing the import directive - lib\ui\provider\provider_detail_view.dart:9:8 - unused_import
+   info - The import of 'package:m3_catvod/ui/expressive/expressive_haptics.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/ui/expressive/expressive_motion.dart'. Try removing the import directive - lib\ui\search\search_view.dart:4:8 - unnecessary_import
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\ui\search\search_view.dart:772:9 - use_null_aware_elements
+warning - Unused import: 'package:m3_catvod/ui/shape.dart'. Try removing the import directive - lib\ui\settings\diag_section.dart:4:8 - unused_import
+warning - The value of the local variable 'colorScheme' isn't used. Try removing the variable or using it - lib\ui\settings\diag_view.dart:172:23 - unused_local_variable
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\settings\player_settings_view.dart:1:8 - unnecessary_import
+warning - Unused import: 'package:m3_catvod/ui/shape.dart'. Try removing the import directive - lib\ui\settings\tmdb_section.dart:18:8 - unused_import
+   info - Don't use 'BuildContext's across async gaps. Try rewriting the code to not use the 'BuildContext', or guard the use with a 'mounted' check - lib\ui\settings\tmdb_section.dart:48:16 - use_build_context_synchronously
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\settings\tmdb_section.dart:65:81 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores. Try using '_' - lib\ui\settings\tmdb_section.dart:156:81 - unnecessary_underscores
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\settings\tmdb_source_view.dart:36:11 - prefer_const_constructors
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._overhang') to initialize the field - lib\ui\sheet_header.dart:199:7 - prefer_initializing_formals
+warning - The value of the field '_glyphs' isn't used. Try removing the field, or using it - lib\ui\shell\app_shell.dart:520:28 - unused_field
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\shell\source_sheet.dart:1:8 - unnecessary_import
+warning - The value of the local variable 'phase' isn't used. Try removing the variable or using it - lib\ui\shell\source_sheet.dart:90:11 - unused_local_variable
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\shell\source_sheet.dart:180:17 - prefer_const_constructors
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._onChildSizeChanged') to initialize the field - lib\ui\side_sheet.dart:101:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._animationValue') to initialize the field - lib\ui\side_sheet.dart:102:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._width') to initialize the field - lib\ui\side_sheet.dart:103:8 - prefer_initializing_formals
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\site\site_view.dart:3:8 - unnecessary_import
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._velocity') to initialize the field - lib\ui\snap_sheet.dart:241:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._model') to initialize the field - lib\ui\snap_sheet.dart:968:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._keyboard') to initialize the field - lib\ui\snap_sheet.dart:969:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._presentation') to initialize the field - lib\ui\snap_sheet.dart:970:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._cover') to initialize the field - lib\ui\snap_sheet.dart:971:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._covering') to initialize the field - lib\ui\snap_sheet.dart:972:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._animation') to initialize the field - lib\ui\sortable.dart:364:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._sorting') to initialize the field - lib\ui\sortable.dart:365:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._textDirection') to initialize the field - lib\ui\sortable.dart:366:8 - prefer_initializing_formals
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\subscription\subscription_success_sheet.dart:1:8 - unnecessary_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\theme\color_editor_dialog.dart:1:8 - unnecessary_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\theme\discover_preview.dart:1:8 - unnecessary_import
+warning - The '!' will have no effect because the receiver can't be null. Try removing the '!' operator - lib\ui\theme\discover_preview.dart:55:34 - unnecessary_non_null_assertion
+warning - The '!' will have no effect because the receiver can't be null. Try removing the '!' operator - lib\ui\theme\discover_preview.dart:152:52 - unnecessary_non_null_assertion
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\theme\theme_preview.dart:2:8 - unnecessary_import
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._snapshot') to initialize the field - lib\ui\theme_cross_fade.dart:139:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._snapshotSize') to initialize the field - lib\ui\theme_cross_fade.dart:140:8 - prefer_initializing_formals
+   info - Use an initializing formal to assign a parameter to a field. Try using an initialing formal ('this._progress') to initialize the field - lib\ui\theme_cross_fade.dart:141:8 - prefer_initializing_formals
+warning - Unused import: '../motion.dart'. Try removing the import directive - lib\ui\watchlist\watchlist_pane.dart:12:8 - unused_import
+warning - Unused import: '../motion.dart'. Try removing the import directive - lib\ui\watchlist\watchlist_view.dart:12:8 - unused_import
+   info - Local variables should be final. Try making the variable final - lib\ui\watchlist\watchlist_view.dart:76:5 - prefer_final_locals
+   info - The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive - lib\ui\widgets\douban_cover_image.dart:3:8 - unnecessary_import
+   info - The import of 'package:flutter/painting.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\widgets\douban_cover_image.dart:7:8 - unnecessary_import
+warning - Returning a 'Future' without 'await' inside a try block. Try adding an 'await' - lib\ui\widgets\douban_cover_image.dart:71:7 - unawaited_return_in_try_block
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\widgets\glass.dart:1:8 - unnecessary_import
+warning - Duplicate import. Try removing all but one import of the library - lib\ui\widgets\rating_badges.dart:5:8 - duplicate_import
+   info - The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:material_ui/material_ui.dart'. Try removing the import directive - lib\ui\widgets\status_block.dart:1:8 - unnecessary_import
+
+flutter.bat : 367 issues found. (ran in 42.9s)
+所在位置 行:1 字符: 129
++ ... ew($false); & 'D:\dev\flutter\bin\flutter.bat' analyze lib --no-pub * ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (367 issues found. (ran in 42.9s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

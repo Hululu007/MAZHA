@@ -1,7 +1,7 @@
-# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F）
+# P14 证据索引（P14-A / P14-B / P14-C / P14-D / P14-E / P14-F / P14-G）
 
 采集设备：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）。
-采集日期：2026-12-28（设备本地时间）。
+采集日期：2026-12-28–2026-12-29（设备本地时间）。
 内屏：1856×2160 px / 420dpi / 707.0×822.9dp（展开态）；外屏：968×2376 px / 368.8×905.1dp（`cmd device_state state 0` 折叠态，非物理合盖）。
 截图命令：`adb shell screencap -p -d <display-handle> /sdcard/x.png`（内屏 handle `4630946165277524611`，外屏 `4630947194243491972`）。
 
@@ -114,5 +114,23 @@
 | `p14f_evidence_manifest.txt` | P14-F 证据文件大小清单 |
 | `p9_protected_sha256_check_p14f_after_push.txt` | P14-F 推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
 | `p14f_sync.txt` | P14-F 源码 `f54f697` 与文档 `e1be3c4` 提交、推送、三方核对与 P9 复核记录 |
+| `p9_protected_sha256_check_p14g_precommit.txt` | P14-G 提交前 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p9_protected_sha256_check_p14g_after_source_push.txt` | P14-G 源码推送后 P9 27 文件 SHA-256 复核（27 MATCH / 0 DIFF） |
+| `p14g_2574_current.png` | build 2574 内屏展开首页（707.0×822.9dp）与右侧 dock |
+| `p14g_2574_portrait_kb_after_rotate.png` / `.xml` | 内屏竖屏、横屏往返后的紧凑 Search：查询/焦点/键盘保持，内容抬到 IME 上方 |
+| `p14g_2574_landscape_results_kb.png` / `.xml` | 内屏横屏 Search + 键盘 compact 结果加载态（21/32） |
+| `p14g_2574_landscape_movie_empty.png` / `.xml` | 内屏横屏 + 键盘，电影范围空筛选标题位于键盘上方 |
+| `p14g_2574_landscape_movie_empty_scrolled.png` / `.xml` | 拖动收起键盘后完整空态说明与「清除筛选」 |
+| `p14g_2574_landscape_cleared.png` / `.xml` | 清除筛选后恢复搜索结果（紧凑状态保持） |
+| `p14g_2574_menu_portrait.png`、`p14g_2574_menu_landscape.png` / `.xml` | 我的页地区 ChoiceMenu 在竖→横旋转后保持打开并跟随新锚点 |
+| `p14g_2574_outer_land_discover2.png` / `.xml` | 外屏横屏 905.1×368.8dp Discover：短高度 Hero（约 228.7dp）与范围条首屏可见 |
+| `p14g_2574_outer_land_search_idle.png`、`p14g_2574_outer_land_search_kb.png` / `.xml`、`p14g_2574_outer_land_search_after_drag.png` | 外屏横屏 Search：紧凑空闲、键盘弹起与拖动收键盘 |
+| `p14g_2574_outer_portrait_home.png`、`p14g_2574_outer_portrait_discover.png` / `.xml` | 外屏竖屏 368.8×905.1dp 首页与 Discover |
+| `p14g_2574_outer_test.png` | 外屏横屏我的页与底部 dock 关系 |
+| `p14g_test7.log`、`p14g_regression2.log` | P14-G 新增测试 12/12、相关回归 194/194 |
+| `p14g_analyze_targeted3.log`、`p14g_analyze_full_final.log` | 定向 2 条既有 info/0 error；全量 367 条存量 issue（80 warning、287 info）/0 error |
+| `p14g_build_2574.log` / `p14g_build_2574.status.txt` | build 2574 arm64 release：Gradle 215.2s、19,784,079 bytes、versionCode 4574、BUILD_EXIT=0 |
+| `p14g_2574_logcat_summary.txt` | build 2574 真机日志摘要：116,107 行、E/flutter 0、框架/溢出/FATAL 0（完整日志留在本地 `_p13`） |
+| `p14g_evidence_manifest.txt` | P14-G 证据文件大小清单 |
 
-P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`。
+P14-A 细节见 `../../migration/MAZHA_P14_UNIFIED_UI_LUMORA_MIGRATION.md`，P14-B 审计见 `../../migration/MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`，P14-C 迁移见 `../../migration/MAZHA_P14C_DISCOVER_MIGRATION.md`，P14-D 迁移见 `../../migration/MAZHA_P14D_DETAIL_MIGRATION.md`，P14-E 迁移见 `../../migration/MAZHA_P14E_SEARCH_MIGRATION.md`，P14-F 迁移见 `../../migration/MAZHA_P14F_METADATA_MIGRATION.md`，P14-G 迁移见 `../../migration/MAZHA_P14G_ADAPTIVE_MIGRATION.md`。

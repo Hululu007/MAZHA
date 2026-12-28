@@ -1,0 +1,196 @@
+00:00 +0: loading D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart
+00:00 +0: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: SearchScope 按类型桶匹配并安全回退
+00:00 +1: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: SearchScope 按类型桶匹配并安全回退
+00:00 +2: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_metadata_test.dart: TmdbCard 与 TmdbFeed 模型 解析评分票数、热度、日期与原语言
+00:00 +3: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_metadata_test.dart: TmdbCard 与 TmdbFeed 模型 解析评分票数、热度、日期与原语言
+00:01 +4: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: TmdbClient.searchFeed 数据层 未配置凭据时不发请求并返回 notConfigured
+00:01 +5: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: TmdbClient.searchFeed 数据层 未配置凭据时不发请求并返回 notConfigured
+00:02 +6: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +7: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +8: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +9: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +10: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +11: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +12: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +13: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +14: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +15: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +16: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +17: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:02 +18: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:03 +19: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:03 +20: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:03 +21: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:04 +22: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:04 +23: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +24: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +25: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +26: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +27: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +28: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +29: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +30: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +31: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:06 +32: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +33: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +34: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +35: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +36: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +37: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +38: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +39: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 宽矮窗口加键盘时搜索页使用紧凑布局，筛选和结果可滚动
+00:07 +40: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_region_setting_test.dart: 我的页可覆盖地区并恢复跟随语言
+00:07 +41: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_region_setting_test.dart: 我的页可覆盖地区并恢复跟随语言
+00:07 +42: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_region_setting_test.dart: 我的页可覆盖地区并恢复跟随语言
+00:07 +43: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 范围筛选、站源筛选和空筛选可清除
+00:08 +44: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 范围筛选、站源筛选和空筛选可清除
+00:08 +45: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 范围筛选、站源筛选和空筛选可清除
+00:08 +46: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 范围筛选、站源筛选和空筛选可清除
+00:08 +47: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页单站源单线路时不出现空切换条
+00:08 +48: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:08 +49: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:08 +50: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:08 +51: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:08 +52: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:09 +53: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:10 +54: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:10 +55: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:10 +56: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_discover_test.dart: 发现页就地搜索集成 搜索打开后隐藏旧内容，防抖提交、随范围重查并可关闭恢复
+00:10 +57: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页多站源多线路时换源与线路入口集中且可切换
+00:11 +58: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页多站源多线路时换源与线路入口集中且可切换
+00:11 +59: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页多站源多线路时换源与线路入口集中且可切换
+00:11 +60: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页多站源多线路时换源与线路入口集中且可切换
+00:11 +61: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页多站源多线路时换源与线路入口集中且可切换
+00:11 +62: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_detail_test.dart: 统一详情页多站源多线路时换源与线路入口集中且可切换
+00:12 +63: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_2_redesign_widgets_test.dart: ChoiceMenu 锚定菜单：靠近锚点弹出、选中带勾、点击立即关闭并返回
+00:12 +64: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_2_redesign_widgets_test.dart: ChoiceMenu 锚定菜单：靠近锚点弹出、选中带勾、点击立即关闭并返回
+00:12 +65: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_2_redesign_widgets_test.dart: ChoiceMenu 锚定菜单：靠近锚点弹出、选中带勾、点击立即关闭并返回
+00:12 +66: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_2_redesign_widgets_test.dart: ChoiceMenu 锚定菜单：靠近锚点弹出、选中带勾、点击立即关闭并返回
+00:12 +67: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_2_redesign_widgets_test.dart: ChoiceMenu 锚定菜单：靠近锚点弹出、选中带勾、点击立即关闭并返回
+00:13 +68: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_2_redesign_widgets_test.dart: ChoiceMenu 锚定菜单：靠近锚点弹出、选中带勾、点击立即关闭并返回
+00:13 +69: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_g_adaptive_test.dart: 旋转与键盘变化保留搜索草稿、范围和来源筛选
+00:13 +70: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +71: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +72: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +73: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +74: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +75: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +76: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +77: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +78: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +79: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +80: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +81: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +82: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +83: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +84: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:13 +85: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:14 +86: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:14 +87: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 吸附式菜单从 ChoiceMenuValueAnchor（值控件）展开，而不是整行
+00:14 +88: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +89: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +90: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +91: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +92: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +93: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +94: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +95: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +96: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +97: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +98: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +99: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +100: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +101: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +102: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +103: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +104: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +105: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +106: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +107: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +108: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +109: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +110: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p14_search_test.dart: 从搜索打开统一详情并返回后保留输入、范围和站源
+00:14 +111: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 简单变体选择条：9 个 60dp 三色拼块，点按即切换配色方案
+00:14 +112: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: 品牌色标几何：M 与星形同源偏移/比例
+00:14 +113: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +114: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +115: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +116: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +117: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +118: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +119: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_3_interaction_visual_test.dart: LiquidCardFlow：注入倾斜超过死区改变渲染，死区内噪声不驱动流向
+00:16 +120: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_viewport_lab_test.dart: P0-C 模拟视口：契约 preset == null → 原样直通，不插入 MediaQuery 覆盖
+00:16 +121: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_state_retention_test.dart: P0-D 状态保持 折叠 ↔ 展开：滚动位置保留
+00:16 +122: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_state_retention_test.dart: P0-D 状态保持 折叠 ↔ 展开：滚动位置保留
+00:16 +123: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_state_retention_test.dart: P0-D 状态保持 折叠 ↔ 展开：滚动位置保留
+00:16 +124: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_adaptive_icon_test.dart: 旧版 Android 保留彩色 PNG：5 密度方形 + 圆形，尺寸与签名正确
+00:16 +125: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_adaptive_icon_test.dart: 旧版 Android 保留彩色 PNG：5 密度方形 + 圆形，尺寸与签名正确
+00:16 +126: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/r1_adaptive_icon_test.dart: 旧版 Android 保留彩色 PNG：5 密度方形 + 圆形，尺寸与签名正确
+00:16 +127: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_state_retention_test.dart: P0-D 状态保持 媒体会话不受窗口变化影响（不触发不必要的重建）
+00:16 +128: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_viewport_lab_test.dart: P0-C 模拟视口：契约 样本预设只描述窗口，不含设备标识
+00:16 +129: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_state_retention_test.dart: P0-D 状态保持 尺寸连续变化 20 次：State 始终同一实例
+00:16 +130: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/adaptive_state_retention_test.dart: P0-D 状态保持 尺寸连续变化 20 次：State 始终同一实例
+00:17 +131: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p3_shell_keepalive_test.dart: 切 tab 后首页子树不被重建（IndexedStack 保活）
+00:18 +132: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 状态机 打开后停在 expanded，关闭后回到 closed
+00:19 +133: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:19 +134: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:19 +135: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:19 +136: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:20 +137: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:20 +138: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:20 +139: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:20 +140: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:20 +141: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p10_r3_shell_fold_refresh_test.dart: 内/外屏切换后补查 fold_probe snapshot，Dock 形态随之切换
+00:20 +142: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +143: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +144: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +145: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +146: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +147: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +148: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +149: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +150: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +151: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +152: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +153: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +154: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +155: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +156: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +157: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +158: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +159: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +160: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +161: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +162: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +163: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:20 +164: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:21 +165: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:21 +166: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:21 +167: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：标题/状态/刷新按钮来自同一套组件
+00:21 +168: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 手势所有权与滚动协调 抓手拖动仍然有效（内容区不影响容器拖动）
+00:21 +169: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 手势所有权与滚动协调 抓手拖动仍然有效（内容区不影响容器拖动）
+00:21 +170: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 手势所有权与滚动协调 抓手拖动仍然有效（内容区不影响容器拖动）
+00:21 +171: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：自定义码区内容（官方 WebView 视口）能渲染
+00:21 +172: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：自定义码区内容（官方 WebView 视口）能渲染
+00:21 +173: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 手势所有权与滚动协调 dismissible:false 时抓手不接管拖动
+00:21 +174: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 外壳：窄屏（合盖外屏 320dp）不溢出
+00:21 +175: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 触觉 展开只触发一次 expand
+00:21 +176: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 阿里云扫码页仍走官方页面与 Cookie 名判定，没有被改成假二维码
+00:21 +177: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 触觉 拖动松手只触发一次 snap
+00:21 +178: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 夸克与阿里云盘共用同一个抽屉容器
+00:21 +179: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/pan_qr_shell_test.dart: 夸克与阿里云盘共用同一个抽屉容器
+00:21 +180: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 触觉 销毁之后的拖动不再触发触觉
+00:21 +181: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 触觉 销毁之后的拖动不再触发触觉
+00:21 +182: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: Reduced Motion 零过冲且更快完成
+00:21 +183: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: Reduced Motion Reduced Motion 下拖动松手直接定位，不进 settling
+00:21 +184: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: Reduced Motion 关闭时也走临界阻尼，不超调
+00:21 +185: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: Reduced Motion 系统 disableAnimations 时 showExpressiveSheet 走 reduced 路由
+00:22 +186: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: Insets 与键盘 viewInsets 变化时内容让位且状态不跳变
+00:22 +187: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 入口与守卫 showExpressiveSheet 走同一条路由并保留底色
+00:22 +188: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 入口与守卫 源码守卫：单一入口、单一弹簧来源、无 vendored 包
+00:32 +189: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 入口与守卫 源码：弹层只用 P3 Spring Profile，不自己写 motor 令牌
+00:32 +190: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 反向验证（证明守卫抓得住） 重复触觉会被断言发现
+00:32 +191: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 反向验证（证明守卫抓得住） 注释与字符串里的 showModalBottomSheet 不会被误判
+00:32 +192: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 反向验证（证明守卫抓得住） 真实调用会被抓到
+00:32 +193: D:/Programs/DeepSeek Harness/ANDMD3/M3CatVod/test/p4_2_sheet_state_test.dart: 反向验证（证明守卫抓得住） 白名单只放行登记文件
+00:32 +194: All tests passed!

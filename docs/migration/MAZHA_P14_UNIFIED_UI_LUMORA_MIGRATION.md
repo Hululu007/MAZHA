@@ -1,13 +1,13 @@
 # MAZHA-P14 统一交互展示层与 Lumora 迁移总报告
 
-- 日期：2026-12-28
+- 日期：2026-12-29
 - 仓库：<https://github.com/zuopie2024/MAZHA.git>（分支 `main`）
 - P14 开工基线：`60d9eab9fbf461a535b59b32f1a8e66cc0ac2aab`（P13-R3 完成）
 - 真机：Samsung Galaxy Z Fold6（`SM-W9025`，Android 15，序列号 `RFCX61NMQQM`）
 - 交互层最终验收构建：P14 QA `versionCode 4565`（`--build-number 2565`，arm64-v8a release，19,745,339 字节）；普通发布构建 `versionCode 4566`（`--build-number 2566`）用于后台探针路径复核
 - 交互层证据：`docs/evidence/p14/`
 
-> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页**、**P14-E：搜索页** 与 **P14-F：元数据与发现候选**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)、[`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)）；P14-G–J（Fold 巡检、MaterialGlass、全局 UI 统一、回归）仍未完成，状态见第 9 节。
+> 本文档随 P14-A–J 推进更新。当前已完成的阶段为 **P14-A：Guard / Spider 统一交互展示层**、**P14-B：Lumora 上游源码与许可证审计**、**P14-C：Discover 首页**、**P14-D：统一详情页**、**P14-E：搜索页**、**P14-F：元数据与发现候选** 与 **P14-G：Fold 内/外屏自适应**（见 [`MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md`](MAZHA_P14B_LUMORA_SOURCE_LICENSE_AUDIT.md)、[`MAZHA_P14C_DISCOVER_MIGRATION.md`](MAZHA_P14C_DISCOVER_MIGRATION.md)、[`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)、[`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)、[`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)、[`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)）；P14-H–J（MaterialGlass、全局 UI 统一、回归）仍未完成，状态见第 9 节。
 
 ## 1. P14-A 结论
 
@@ -218,7 +218,7 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - **P14-D**：完成。统一详情页的片源/线路独立切换区、首屏动作层级、单源/多源与线路状态、内外屏验收见 [`MAZHA_P14D_DETAIL_MIGRATION.md`](MAZHA_P14D_DETAIL_MIGRATION.md)；源码提交 `5e782ec7ae969c52ec3571045df3af165cd3a5c6`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-E**：完成。搜索页的 400ms 防抖与取消、历史持久化、范围/来源筛选恢复、加载/空/错状态与窄/宽窗口验收见 [`MAZHA_P14E_SEARCH_MIGRATION.md`](MAZHA_P14E_SEARCH_MIGRATION.md)；源码提交 `20f0cc316b2b83727867c198fc12d1d72a812cb6`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-F**：完成。语言/地区感知的 TMDB 检索与缓存、候选贝叶斯/新近度/热度稳定排序与去重、稳定加载更多与失败重试、我的页地区设置见 [`MAZHA_P14F_METADATA_MIGRATION.md`](MAZHA_P14F_METADATA_MIGRATION.md)；源码提交 `f54f697a507056753e13aee6a435dc586ef90f46`，证据索引见 `docs/evidence/p14/README.md`。
-- **P14-G**：Fold 内/外屏自适应全量巡检。
+- **P14-G**：完成。搜索页紧凑窗口与 IME 抬升、ImmersiveHero 短高度收缩、ChoiceMenu 旋转锚点跟随，以及 Fold6 内/外屏横竖与键盘态验收见 [`MAZHA_P14G_ADAPTIVE_MIGRATION.md`](MAZHA_P14G_ADAPTIVE_MIGRATION.md)；源码提交 `61352539509e660d486c53e8329844c0c492552c`，证据索引见 `docs/evidence/p14/README.md`。
 - **P14-H**：MaterialGlass 播放器原型与采用边界。
 - **P14-I**：全局 UI 组件/动效统一（含本轮发现的无障碍与共享按钮语义问题）。
 - **P14-J**：P9/P13/普通源回归、真机与自动化验证、证据归档、报告与分阶段提交推送。
@@ -248,3 +248,5 @@ P9 27 个保护文件相对 P13-R3 最终快照全部一致（校验记录见 `d
 - P14-F 自动化与真机：新增测试 19 条；P14-F + 本地化 + 发现页组合 62/62、相关回归 157 通过/5 跳过；定向 analyze 23 条既有 issue、全量 366 条存量 info/warning、均 0 error；build 2572 arm64 release 19,782,611 bytes（versionCode 4572）；Fold6 内屏 707.0×822.9dp / 外屏 368.8×905.1dp 验证发现候选加载更多、语言/地区切换与我的页地区设置；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14F_METADATA_MIGRATION.md` 与 `docs/evidence/p14/`。
 - P14-F 文档/证据提交：`e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b` — `docs(p14-f): add metadata migration report and device evidence`，显式暂存 45 个文档/证据文件（日志用 `git add -f`），推送 `origin/main`（`d94cbb5..e1be3c4`）。
 - P14-F 推送后三方核对：`git rev-parse HEAD` = `git rev-parse origin/main` = `git ls-remote origin refs/heads/main` = `e1be3c4836570d09bae2e3cd4d8cb8097bb0f57b`；P9 27 文件 `27 MATCH / 0 DIFF`（`p9_protected_sha256_check_p14f_after_push.txt`）；记录见 `docs/evidence/p14/p14f_sync.txt`。
+- P14-G 源码提交：`61352539509e660d486c53e8329844c0c492552c` — `feat(p14-g): adapt search hero and menus to compact windows`，显式暂存 4 个源/测试文件（修改 `search_view.dart`、`immersive_hero.dart`、`choice_menu.dart`，新增 `p14_g_adaptive_test.dart`），未包含任何 P9/P10 文件。
+- P14-G 自动化与真机：新增测试 12/12，相关回归 194/194；定向 2 条既有 info、全量 367 条存量 info/warning、均 0 error；build 2574 arm64 release 19,784,079 bytes（versionCode 4574）；Fold6 内/外屏横竖与键盘态完成紧凑 Search、Hero 与 ChoiceMenu 验证；P9 27 文件 `27 MATCH / 0 DIFF`。详见 `MAZHA_P14G_ADAPTIVE_MIGRATION.md` 与 `docs/evidence/p14/`。

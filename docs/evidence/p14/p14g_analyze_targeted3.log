@@ -1,0 +1,11 @@
+Analyzing 2 items...
+
+   info - The import of 'package:m3_catvod/ui/expressive/expressive_haptics.dart' is unnecessary because all of the used elements are also provided by the import of 'package:m3_catvod/ui/expressive/expressive_motion.dart'. Try removing the import directive - lib\ui\search\search_view.dart:4:8 - unnecessary_import
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\ui\search\search_view.dart:772:9 - use_null_aware_elements
+
+D:\dev\flutter\bin\flutter.bat : 2 issues found. (ran in 9.8s)
+所在位置 行:1 字符: 129
++ ... ew($false); D:\dev\flutter\bin\flutter.bat analyze lib\ui\search\sear ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2 issues found. (ran in 9.8s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

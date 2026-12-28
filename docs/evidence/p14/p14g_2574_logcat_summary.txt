@@ -1,0 +1,7 @@
+MAZHA P14-G logcat summary
+File: p14g_2574_logcat_final.txt
+Lines: 116107
+E/flutter: 0
+F/flutter: 0
+RenderFlex/RenderBox overflow/build error matches: 0
+FATAL EXCEPTION: 0
