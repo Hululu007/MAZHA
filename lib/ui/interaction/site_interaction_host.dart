@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
+import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
@@ -104,7 +105,7 @@ class _SiteInteractionHostState extends State<SiteInteractionHost> {
       _scheduleRetry();
       return;
     }
-    final bool disableAnimations = MediaQuery.disableAnimationsOf(
+    final bool disableAnimations = ExpressiveSpringProfile.reduceMotionOf(
       navigator.context,
     );
     final ColorScheme colors = Theme.of(navigator.context).colorScheme;

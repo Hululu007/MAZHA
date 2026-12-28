@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:m3_catvod/ui/expressive/expressive_geometry_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
+import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,8 +92,8 @@ class ExpressiveButton extends StatelessWidget {
   /// 页面与组件都不再自己写 `height / 2` 或固定 dp。
   ExpressiveSurfaceKind get _surfaceKind => switch (size) {
     ExpressiveButtonSize.large => ExpressiveSurfaceKind.heroButton,
-    ExpressiveButtonSize.small || ExpressiveButtonSize.medium =>
-      ExpressiveSurfaceKind.capsuleButton,
+    ExpressiveButtonSize.small ||
+    ExpressiveButtonSize.medium => ExpressiveSurfaceKind.capsuleButton,
   };
 
   @override
@@ -98,14 +101,18 @@ class ExpressiveButton extends StatelessWidget {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final (Color bg, Color fg, Color? border) = _colors(cs);
     final Color bgColor =
-        containerColor ?? (visualEnabled ? bg : ExpressiveColors.disabledContainer(cs));
+        containerColor ??
+        (visualEnabled ? bg : ExpressiveColors.disabledContainer(cs));
     final Color fgColor =
-        contentColor ?? (visualEnabled ? fg : ExpressiveColors.disabledContent(cs));
+        contentColor ??
+        (visualEnabled ? fg : ExpressiveColors.disabledContent(cs));
     final double height = switch (size) {
       ExpressiveButtonSize.small => ExpressiveTokens.controlHeightSm,
       ExpressiveButtonSize.medium => ExpressiveTokens.controlHeightMd,
       ExpressiveButtonSize.large => ExpressiveTokens.controlHeightLg,
     };
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    final bool largeText = textScale > 1.3;
     final ExpressiveSurfaceKind kind = _surfaceKind;
     final double radius = ExpressiveControlGeometry.restCornerOf(kind, height);
     final double pressedRadius = ExpressivePressGeometry.pressedFrom(
@@ -119,9 +126,15 @@ class ExpressiveButton extends StatelessWidget {
     };
     final TextStyle style =
         (switch (size) {
-                  ExpressiveButtonSize.small => Theme.of(context).textTheme.labelMedium,
-                  ExpressiveButtonSize.medium => Theme.of(context).textTheme.labelLarge,
-                  ExpressiveButtonSize.large => Theme.of(context).textTheme.titleSmall,
+                  ExpressiveButtonSize.small => Theme.of(
+                    context,
+                  ).textTheme.labelMedium,
+                  ExpressiveButtonSize.medium => Theme.of(
+                    context,
+                  ).textTheme.labelLarge,
+                  ExpressiveButtonSize.large => Theme.of(
+                    context,
+                  ).textTheme.titleSmall,
                 } ??
                 const TextStyle())
             .copyWith(color: fgColor, fontWeight: FontWeight.w600);
@@ -137,7 +150,12 @@ class ExpressiveButton extends StatelessWidget {
           ),
         if (icon != null) const SizedBox(width: ExpressiveTokens.space2),
         Flexible(
-          child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(
+            label,
+            style: style,
+            maxLines: largeText ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         if (trailingIcon != null) ...<Widget>[
           const SizedBox(width: ExpressiveTokens.space2),
@@ -166,32 +184,40 @@ class ExpressiveButton extends StatelessWidget {
         : labelRow;
 
     Widget button = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: ExpressiveTokens.minTapTarget),
+      constraints: const BoxConstraints(
+        minHeight: ExpressiveTokens.minTapTarget,
+      ),
       child: Align(
         alignment: Alignment.center,
         widthFactor: 1,
         heightFactor: 1,
         child: MotionPressable(
+          includeSemantics: false,
           onTap: actionEnabled ? onPressed : null,
           enabled: actionEnabled,
           restRadius: radius,
           pressedRadius: pressedRadius,
-          semanticLabel: label,
-          child: AnimatedContainer(
-            duration: ExpressiveTokens.durationFast,
-            height: height,
-            padding: EdgeInsets.symmetric(
-              horizontal: size == ExpressiveButtonSize.small
-                  ? ExpressiveTokens.space3
-                  : ExpressiveTokens.space5,
+          child: ExcludeSemantics(
+            child: AnimatedContainer(
+              duration: ExpressiveTokens.durationFast,
+              constraints: BoxConstraints(minHeight: height),
+              padding: EdgeInsets.symmetric(
+                horizontal: size == ExpressiveButtonSize.small
+                    ? ExpressiveTokens.space3
+                    : ExpressiveTokens.space5,
+                vertical: ExpressiveTokens.space1,
+              ),
+              decoration: BoxDecoration(
+                color: bgColor,
+                border: border == null
+                    ? null
+                    : Border.all(
+                        color: border,
+                        width: ExpressiveTokens.strokeThin,
+                      ),
+              ),
+              child: content,
             ),
-            decoration: BoxDecoration(
-              color: bgColor,
-              border: border == null
-                  ? null
-                  : Border.all(color: border, width: ExpressiveTokens.strokeThin),
-            ),
-            child: content,
           ),
         ),
       ),
@@ -207,9 +233,11 @@ class ExpressiveButton extends StatelessWidget {
     // （= onPressed 存在且不在 loading）；同时把「进行中」并入标签，
     // 避免读屏只念一个动作名而不知道正在执行。
     return Semantics(
+      container: true,
       button: true,
       enabled: semanticsEnabled,
-      label: loading ? '$label，进行中' : null,
+      label: loading ? '$label，进行中' : label,
+      onTap: actionEnabled ? onPressed : null,
       child: button,
     );
   }
@@ -235,7 +263,11 @@ class ExpressiveButton extends StatelessWidget {
       ExpressiveColors.outlinedText(cs),
       ExpressiveColors.outlinedBorder(cs),
     ),
-    ExpressiveButtonVariant.text => (Colors.transparent, ExpressiveColors.textText(cs), null),
+    ExpressiveButtonVariant.text => (
+      Colors.transparent,
+      ExpressiveColors.textText(cs),
+      null,
+    ),
   };
 }
 
@@ -307,6 +339,28 @@ class ExpressiveIconButton extends StatelessWidget {
       ),
     };
 
+    final Widget visual = AnimatedContainer(
+      duration: ExpressiveTokens.durationFast,
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color:
+            backgroundColor ??
+            (enabled ? bg : ExpressiveColors.disabledContainer(cs)),
+        border: border == null
+            ? null
+            : Border.all(color: border, width: ExpressiveTokens.strokeThin),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(
+          size: ExpressiveTokens.iconLg,
+          color:
+              foregroundColor ??
+              (enabled ? fg : ExpressiveColors.disabledContent(cs)),
+        ),
+        child: Center(child: icon),
+      ),
+    );
     Widget button = ConstrainedBox(
       constraints: const BoxConstraints(
         minWidth: ExpressiveTokens.minTapTarget,
@@ -317,32 +371,17 @@ class ExpressiveIconButton extends StatelessWidget {
         widthFactor: 1,
         heightFactor: 1,
         child: MotionPressable(
+          includeSemantics: false,
           onTap: onPressed,
           enabled: enabled,
           haptic: haptic,
           // 可切换的图标按钮是 toggle 语义；其余仍是普通按压。
-          hapticLevel: selected ? ExpressiveHapticLevel.toggle : ExpressiveHapticLevel.press,
+          hapticLevel: selected
+              ? ExpressiveHapticLevel.toggle
+              : ExpressiveHapticLevel.press,
           restRadius: radius,
           pressedRadius: pressedRadius,
-          semanticLabel: tooltip,
-          child: AnimatedContainer(
-            duration: ExpressiveTokens.durationFast,
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: backgroundColor ?? (enabled ? bg : ExpressiveColors.disabledContainer(cs)),
-              border: border == null
-                  ? null
-                  : Border.all(color: border, width: ExpressiveTokens.strokeThin),
-            ),
-            child: IconTheme.merge(
-              data: IconThemeData(
-                size: ExpressiveTokens.iconLg,
-                color: foregroundColor ?? (enabled ? fg : ExpressiveColors.disabledContent(cs)),
-              ),
-              child: Center(child: icon),
-            ),
-          ),
+          child: tooltip == null ? visual : ExcludeSemantics(child: visual),
         ),
       ),
     );
@@ -350,7 +389,15 @@ class ExpressiveIconButton extends StatelessWidget {
     if (tooltip != null) {
       button = Tooltip(message: tooltip!, child: button);
     }
-    return Semantics(button: true, enabled: enabled, selected: selected, child: button);
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      selected: selected,
+      label: tooltip,
+      onTap: enabled ? onPressed : null,
+      child: button,
+    );
   }
 }
 
@@ -376,94 +423,138 @@ class ExpressiveConnectedGroup<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final double height;
 
+  void _select(T value) {
+    if (value == selected) return;
+    ExpressiveHaptics.selection();
+    onChanged(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final int index = values.indexOf(selected).clamp(0, values.length - 1);
     const double separator = ExpressiveTokens.strokeHairline;
+    final bool reduceMotion = ExpressiveSpringProfile.reduceMotionOf(context);
+    final double minimumHeight = math.max(
+      height,
+      ExpressiveTokens.minTapTarget,
+    );
+    final double radius = minimumHeight / 2;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    final bool largeText = textScale > 1.3;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double width = constraints.maxWidth;
-        final double segWidth = (width - separator * (values.length - 1)) / values.length;
+        final double segWidth =
+            (width - separator * (values.length - 1)) / values.length;
 
-        return Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(height / 2),
-          ),
-          child: Stack(
-            children: <Widget>[
-              AnimatedPositioned(
-                duration: ExpressiveTokens.durationMedium,
-                curve: AppMotionCurves.morph,
-                left: index * (segWidth + separator),
-                top: 0,
-                bottom: 0,
-                width: segWidth,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: cs.secondaryContainer,
-                    borderRadius: BorderRadius.circular(height / 2),
+        return ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minimumHeight),
+          child: Container(
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                AnimatedPositioned(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : ExpressiveTokens.durationMedium,
+                  curve: AppMotionCurves.morph,
+                  left: index * (segWidth + separator),
+                  top: 0,
+                  bottom: 0,
+                  width: segWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: cs.secondaryContainer,
+                      borderRadius: BorderRadius.circular(radius),
+                    ),
                   ),
                 ),
-              ),
-              Row(
-                children: <Widget>[
-                  for (int i = 0; i < values.length; i++) ...<Widget>[
-                    if (i > 0) Container(width: separator, color: cs.outlineVariant),
-                    Expanded(
-                      child: Semantics(
-                        selected: i == index,
-                        button: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (values[i] != selected) {
-                              ExpressiveHaptics.selection();
-                              onChanged(values[i]);
-                            }
-                          },
-                          child: Center(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                if (icons != null && i < icons!.length) ...<Widget>[
-                                  IconTheme.merge(
-                                    data: IconThemeData(
-                                      size: ExpressiveTokens.iconSm + 2,
-                                      color: i == index
-                                          ? cs.onSecondaryContainer
-                                          : cs.onSurfaceVariant,
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (int i = 0; i < values.length; i++) ...<Widget>[
+                        if (i > 0)
+                          Container(width: separator, color: cs.outlineVariant),
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: minimumHeight,
+                            ),
+                            child: Semantics(
+                              container: true,
+                              button: true,
+                              selected: i == index,
+                              label: labels[i],
+                              onTap: () => _select(values[i]),
+                              child: ExcludeSemantics(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  excludeFromSemantics: true,
+                                  onTap: () => _select(values[i]),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: ExpressiveTokens.space1,
                                     ),
-                                    child: icons![i],
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    labels[i],
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                      color: i == index
-                                          ? cs.onSecondaryContainer
-                                          : cs.onSurfaceVariant,
-                                      fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
+                                    child: Center(
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          if (icons != null &&
+                                              i < icons!.length) ...<Widget>[
+                                            IconTheme.merge(
+                                              data: IconThemeData(
+                                                size:
+                                                    ExpressiveTokens.iconSm + 2,
+                                                color: i == index
+                                                    ? cs.onSecondaryContainer
+                                                    : cs.onSurfaceVariant,
+                                              ),
+                                              child: icons![i],
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          Flexible(
+                                            child: Text(
+                                              labels[i],
+                                              maxLines: largeText ? 2 : 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelLarge
+                                                  ?.copyWith(
+                                                    color: i == index
+                                                        ? cs.onSecondaryContainer
+                                                        : cs.onSurfaceVariant,
+                                                    fontWeight: i == index
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w500,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

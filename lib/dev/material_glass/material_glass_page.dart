@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:m3_catvod/dev/material_glass/material_glass.dart';
+import 'package:m3_catvod/ui/expressive/expressive_sheets.dart';
+import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/surface.dart';
@@ -81,7 +83,7 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _systemReduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _systemReduceMotion = ExpressiveSpringProfile.reduceMotionOf(context);
     _syncAmbient();
   }
 
@@ -159,12 +161,11 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
 
   Future<void> _openReview() async {
     final ColorScheme pageScheme = Theme.of(context).colorScheme;
-    await showModalBottomSheet<void>(
+    await showExpressiveSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      maxHeightFactor: 0.82,
       backgroundColor: SurfaceLevel.block.colorOf(pageScheme),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.top(AppCorner.xxl)),
       builder: (BuildContext sheetContext) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setSheetState) {

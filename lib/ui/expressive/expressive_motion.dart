@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,7 @@ class MotionPressable extends StatefulWidget {
     this.color,
     this.overlayColor,
     this.semanticLabel,
+    this.includeSemantics = true,
     this.haptic = true,
     this.hapticLevel = ExpressiveHapticLevel.press,
     this.cursor = SystemMouseCursors.click,
@@ -57,6 +59,14 @@ class MotionPressable extends StatefulWidget {
   final Color? color;
   final Color? overlayColor;
   final String? semanticLabel;
+
+  /// 是否由自身提供按钮语义。
+  ///
+  /// 共享组件（按钮、chip 等）需要把 label、selected、enabled 和独立子动作
+  /// 组织到同一棵语义树里，此时把此值设为 false，由调用方提供唯一的
+  /// [Semantics] 节点；手势层仍保留视觉与键盘激活，但不重复注册语义动作。
+  final bool includeSemantics;
+
   final bool haptic;
 
   /// 触觉语义；默认 [ExpressiveHapticLevel.press]。
@@ -80,6 +90,7 @@ class MotionPressable extends StatefulWidget {
 class _MotionPressableState extends State<MotionPressable> {
   bool _down = false;
   bool _hover = false;
+  bool _focused = false;
 
   bool get _interactive =>
       widget.enabled && (widget.onTap != null || widget.onLongPress != null);
@@ -145,6 +156,23 @@ class _MotionPressableState extends State<MotionPressable> {
       );
     }
 
+    if (_focused) {
+      surface = DecoratedBox(
+        key: const ValueKey<String>('motion-pressable-focus-ring'),
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(target),
+            side: BorderSide(
+              color: cs.primary,
+              width: ExpressiveTokens.strokeBold,
+            ),
+          ),
+        ),
+        child: surface,
+      );
+    }
+
     // 命中区下限做在组件内部：视觉尺寸可以小，但手势区域不小于 48dp。
     // Align(widthFactor/heightFactor: 1) 让命中目标「长到至少 48dp、但不再变大」；
     // 用 Center 会让它在有界高度（Column/列表行）里铺满父级，把整行撑高。
@@ -161,25 +189,63 @@ class _MotionPressableState extends State<MotionPressable> {
       ),
     );
 
-    return Semantics(
-      button: true,
-      enabled: widget.enabled,
-      label: widget.semanticLabel,
+    final bool ownSemantics = widget.includeSemantics;
+    final Widget semanticChild = ownSemantics && widget.semanticLabel != null
+        ? ExcludeSemantics(child: hitTarget)
+        : hitTarget;
+
+    final Widget focusable = FocusableActionDetector(
+      enabled: _interactive,
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (ActivateIntent intent) {
+            if (_interactive) {
+              widget.onTap?.call();
+            }
+            return null;
+          },
+        ),
+      },
+      onShowFocusHighlight: (bool value) {
+        if (_focused != value) {
+          setState(() => _focused = value);
+        }
+      },
       child: MouseRegion(
         cursor: _interactive ? widget.cursor : SystemMouseCursors.basic,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTap: _interactive ? widget.onTap : null,
           onLongPress: _interactive ? widget.onLongPress : null,
           onSecondaryTap: _interactive ? widget.onSecondaryTap : null,
           onTapDown: (_) => _setDown(true),
           onTapUp: (_) => _setDown(false),
           onTapCancel: () => _setDown(false),
-          child: hitTarget,
+          child: semanticChild,
         ),
       ),
+    );
+
+    if (!ownSemantics) {
+      return focusable;
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: widget.enabled,
+      label: widget.semanticLabel,
+      onTap: _interactive ? widget.onTap : null,
+      onLongPress: _interactive ? widget.onLongPress : null,
+      child: focusable,
     );
   }
 

@@ -219,9 +219,20 @@ class ExpressiveChip extends StatelessWidget {
 
   bool get _interactive => role.interactive && !_blocked;
 
+  String get _effectiveSemanticLabel {
+    final String base =
+        semanticLabel ?? (count != null ? '$label，$count' : label);
+    return loading ? '$base，进行中' : base;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    final bool largeText = textScale > 1.3;
+    final bool canTap = _interactive && onTap != null;
+    final bool canRemove = role == ExpressiveChipRole.input && onRemove != null;
+    final bool canRemoveNow = canRemove && !_blocked;
     final double height = dense
         ? ExpressiveTokens.chipHeightDense
         : ExpressiveTokens.chipHeight;
@@ -241,59 +252,77 @@ class ExpressiveChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (loading)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ExpressiveLoadingIndicator(size: 14, color: fg),
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ExpressiveLoadingIndicator(size: 14, color: fg),
+            ),
           )
         else if (icon != null) ...<Widget>[
-          IconTheme.merge(
-            data: IconThemeData(size: ExpressiveTokens.iconXs, color: fg),
-            child: icon!,
+          ExcludeSemantics(
+            child: IconTheme.merge(
+              data: IconThemeData(size: ExpressiveTokens.iconXs, color: fg),
+              child: icon!,
+            ),
           ),
           const SizedBox(width: 5),
         ],
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: fg,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              maxLines: largeText ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: fg,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
           ),
         ),
         if (count != null) ...<Widget>[
           const SizedBox(width: 6),
-          Text(
-            '$count',
-            maxLines: 1,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: fg.withValues(alpha: 0.82),
-              fontWeight: FontWeight.w600,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ExcludeSemantics(
+            child: Text(
+              '$count',
+              maxLines: 1,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: fg.withValues(alpha: 0.82),
+                fontWeight: FontWeight.w600,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
-        if (role == ExpressiveChipRole.input && onRemove != null) ...<Widget>[
+        if (canRemove) ...<Widget>[
           const SizedBox(width: 2),
           Semantics(
             button: true,
+            enabled: canRemoveNow,
             label: '移除',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _blocked
-                  ? null
-                  : () {
-                      ExpressiveHaptics.play(ExpressiveHapticLevel.press);
-                      onRemove!();
-                    },
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 13,
-                  color: fg.withValues(alpha: 0.86),
+            onTap: canRemoveNow
+                ? () {
+                    ExpressiveHaptics.play(ExpressiveHapticLevel.press);
+                    onRemove!();
+                  }
+                : null,
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: canRemoveNow
+                    ? () {
+                        ExpressiveHaptics.play(ExpressiveHapticLevel.press);
+                        onRemove!();
+                      }
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 13,
+                    color: fg.withValues(alpha: 0.86),
+                  ),
                 ),
               ),
             ),
@@ -304,9 +333,10 @@ class ExpressiveChip extends StatelessWidget {
 
     final Widget body = AnimatedContainer(
       duration: ExpressiveTokens.durationFast,
-      height: height,
+      constraints: BoxConstraints(minHeight: height),
       padding: EdgeInsets.symmetric(
         horizontal: dense ? ExpressiveTokens.space2 : ExpressiveTokens.space3,
+        vertical: ExpressiveTokens.space1,
       ),
       decoration: BoxDecoration(
         color: bg,
@@ -320,7 +350,8 @@ class ExpressiveChip extends StatelessWidget {
     // 状态展示：没有手势层、没有触觉、没有按压形变——它不是控件。
     if (!role.interactive) {
       return Semantics(
-        label: semanticLabel,
+        container: true,
+        label: _effectiveSemanticLabel,
         readOnly: true,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -330,25 +361,28 @@ class ExpressiveChip extends StatelessWidget {
             alignment: Alignment.center,
             widthFactor: 1,
             heightFactor: 1,
-            child: body,
+            child: ExcludeSemantics(child: body),
           ),
         ),
       );
     }
 
     return Semantics(
-      button: true,
-      enabled: enabled,
+      container: true,
+      button: onTap != null,
+      enabled: onTap != null ? canTap : null,
       selected: role.selectable ? selected : null,
-      label: semanticLabel,
+      label: _effectiveSemanticLabel,
+      onTap: canTap ? onTap : null,
+      explicitChildNodes: canRemove,
       child: MotionPressable(
-        onTap: _interactive ? onTap : null,
-        enabled: _interactive,
+        includeSemantics: false,
+        onTap: canTap ? onTap : null,
+        enabled: canTap,
         restRadius: restRadius,
         pressedRadius: pressedRadius,
         haptic: role.haptic != null,
         hapticLevel: role.haptic ?? ExpressiveHapticLevel.press,
-        semanticLabel: semanticLabel ?? label,
         tier: ExpressiveMotionTier.light,
         child: body,
       ),
@@ -515,6 +549,10 @@ class ExpressiveStatusPill extends StatelessWidget {
       cs,
       tone,
     );
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    final bool largeText = textScale > 1.3;
+    final String effectiveLabel =
+        semanticLabel ?? (count != null ? '$label，$count' : label);
     final double height = dense
         ? ExpressiveTokens.chipHeightDense
         : ExpressiveTokens.chipHeight;
@@ -524,7 +562,8 @@ class ExpressiveStatusPill extends StatelessWidget {
     );
 
     return Semantics(
-      label: semanticLabel,
+      container: true,
+      label: effectiveLabel,
       readOnly: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -534,59 +573,62 @@ class ExpressiveStatusPill extends StatelessWidget {
           alignment: Alignment.center,
           widthFactor: 1,
           heightFactor: 1,
-          child: ExpressiveShape.clip(
-            radius: radius,
-            child: Container(
-              height: height,
-              padding: EdgeInsets.symmetric(
-                horizontal: dense
-                    ? ExpressiveTokens.space2
-                    : ExpressiveTokens.space3,
-              ),
-              decoration: BoxDecoration(
-                color: bg,
-                border: border == null
-                    ? null
-                    : Border.all(
-                        color: border,
-                        width: ExpressiveTokens.strokeHairline,
+          child: ExcludeSemantics(
+            child: ExpressiveShape.clip(
+              radius: radius,
+              child: Container(
+                constraints: BoxConstraints(minHeight: height),
+                padding: EdgeInsets.symmetric(
+                  horizontal: dense
+                      ? ExpressiveTokens.space2
+                      : ExpressiveTokens.space3,
+                  vertical: ExpressiveTokens.space1,
+                ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  border: border == null
+                      ? null
+                      : Border.all(
+                          color: border,
+                          width: ExpressiveTokens.strokeHairline,
+                        ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (icon != null) ...<Widget>[
+                      IconTheme.merge(
+                        data: IconThemeData(
+                          size: ExpressiveTokens.iconXs,
+                          color: fg,
+                        ),
+                        child: icon!,
                       ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (icon != null) ...<Widget>[
-                    IconTheme.merge(
-                      data: IconThemeData(
-                        size: ExpressiveTokens.iconXs,
-                        color: fg,
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: largeText ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: fg),
                       ),
-                      child: icon!,
                     ),
-                    const SizedBox(width: 5),
+                    if (count != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      Text(
+                        '$count',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: fg.withValues(alpha: 0.82),
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(color: fg),
-                    ),
-                  ),
-                  if (count != null) ...<Widget>[
-                    const SizedBox(width: 6),
-                    Text(
-                      '$count',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: fg.withValues(alpha: 0.82),
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
