@@ -1,0 +1,8 @@
+device=SM-W9025 (Fold6)
+android=15
+inner=1856x2160 px (707.0x822.9 dp)
+outer=968x2376 px (368.8x905.1 dp)
+versionCode=4593
+adb_install=versionCode=4593
+font_scale=2.0 tested then restored to 1.0
+player=real Bilibili video (Doraemon), frames visible, watermark visible

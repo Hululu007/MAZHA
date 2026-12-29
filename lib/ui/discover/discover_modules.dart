@@ -16,16 +16,25 @@ import 'package:m3_catvod/ui/expressive/expressive_sheets.dart';
 
 /// 发现页的一个内容模块：标题 + 横排海报，自带加载 / 空态 / 错误重试。
 class DiscoverModuleSection extends ConsumerWidget {
-  const DiscoverModuleSection({super.key, required this.module, required this.onOpen, this.tint});
+  const DiscoverModuleSection({
+    super.key,
+    required this.module,
+    required this.onOpen,
+    this.onLongPress,
+    this.tint,
+  });
 
   final TmdbModule module;
   final ValueChanged<TmdbCard> onOpen;
+  final void Function(BuildContext cardContext, TmdbCard card)? onLongPress;
   final Color? tint;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = context.colorScheme;
-    final AsyncValue<TmdbFeed<TmdbCard>> async = ref.watch(tmdbModuleProvider(module));
+    final AsyncValue<TmdbFeed<TmdbCard>> async = ref.watch(
+      tmdbModuleProvider(module),
+    );
     final TmdbFeed<TmdbCard>? feed = async.value;
     final bool blocked = module.isBlocked;
 
@@ -45,7 +54,11 @@ class DiscoverModuleSection extends ConsumerWidget {
                   ),
                 ),
                 if (async.isLoading)
-                  const SizedBox(width: 14, height: 14, child: ExpressiveLoadingIndicator(size: 28))
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: ExpressiveLoadingIndicator(size: 28),
+                  )
                 else if (!blocked && (feed?.failure != TmdbFailureKind.ok))
                   ExpressiveButton(
                     variant: ExpressiveButtonVariant.text,
@@ -95,7 +108,11 @@ class DiscoverModuleSection extends ConsumerWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (BuildContext context, int index) {
                   final TmdbCard card = feed.items[index];
-                  return _ModuleCard(card: card, onTap: () => onOpen(card));
+                  return _ModuleCard(
+                    card: card,
+                    onTap: () => onOpen(card),
+                    onLongPress: onLongPress,
+                  );
                 },
               ),
             ),
@@ -106,49 +123,65 @@ class DiscoverModuleSection extends ConsumerWidget {
 }
 
 class _ModuleCard extends StatelessWidget {
-  const _ModuleCard({required this.card, required this.onTap});
+  const _ModuleCard({
+    required this.card,
+    required this.onTap,
+    this.onLongPress,
+  });
 
   final TmdbCard card;
   final VoidCallback onTap;
+  final void Function(BuildContext cardContext, TmdbCard card)? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = context.colorScheme;
-    return GestureDetector(
-      onTap: () {
-        ExpressiveHaptics.press();
-        onTap();
+    return Builder(
+      builder: (BuildContext cardContext) {
+        return GestureDetector(
+          onTap: () {
+            ExpressiveHaptics.press();
+            onTap();
+          },
+          onLongPress: onLongPress == null
+              ? null
+              : () {
+                  ExpressiveHaptics.press();
+                  onLongPress!(cardContext, card);
+                },
+          child: SizedBox(
+            width: 108,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: AspectRatio(
+                    aspectRatio: 2 / 3,
+                    child: card.posterUrl.isEmpty
+                        ? ColoredBox(color: scheme.surfaceContainerHighest)
+                        : Image.network(
+                            card.posterUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => ColoredBox(
+                              color: scheme.surfaceContainerHighest,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  card.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(height: 1.25, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        );
       },
-      child: SizedBox(
-        width: 108,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: card.posterUrl.isEmpty
-                    ? ColoredBox(color: scheme.surfaceContainerHighest)
-                    : Image.network(
-                        card.posterUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            ColoredBox(color: scheme.surfaceContainerHighest),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              card.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(height: 1.25, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -190,7 +223,8 @@ class _ModuleNote extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tone, height: 1.45),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: tone, height: 1.45),
       ),
     );
   }
@@ -201,14 +235,18 @@ class _ModuleNote extends StatelessWidget {
 /// 手势沿用导航自定义里验证过的「整行 Listener 原始指针」方案：
 /// 设置页嵌在滚动容器里，Flutter 的手势竞技场拿不到长按/拖动事件。
 Future<void> showDiscoverLayoutSheet(BuildContext context) {
-  return showExpressiveSheet<void>(context: context, builder: (_) => const _DiscoverLayoutSheet());
+  return showExpressiveSheet<void>(
+    context: context,
+    builder: (_) => const _DiscoverLayoutSheet(),
+  );
 }
 
 class _DiscoverLayoutSheet extends ConsumerStatefulWidget {
   const _DiscoverLayoutSheet();
 
   @override
-  ConsumerState<_DiscoverLayoutSheet> createState() => _DiscoverLayoutSheetState();
+  ConsumerState<_DiscoverLayoutSheet> createState() =>
+      _DiscoverLayoutSheetState();
 }
 
 class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
@@ -238,7 +276,10 @@ class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
     if (from == null) {
       return;
     }
-    final int shifted = (from + (dy / _rowHeight).round()).clamp(0, _order.length - 1);
+    final int shifted = (from + (dy / _rowHeight).round()).clamp(
+      0,
+      _order.length - 1,
+    );
     if (shifted != _to) {
       setState(() => _to = shifted);
     }
@@ -263,7 +304,9 @@ class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
 
   void _toggle(String id, bool visible) {
     final AppearanceSettings settings = ref.read(appearanceProvider);
-    final List<String> hidden = settings.discoverHidden.where((String e) => e != id).toList();
+    final List<String> hidden = settings.discoverHidden
+        .where((String e) => e != id)
+        .toList();
     if (!visible) {
       // 至少留一个可见模块。
       if (hidden.length + 1 >= settings.discoverOrder.length) {
@@ -312,7 +355,8 @@ class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
                   final TmdbModule? module = TmdbModule.byId(id);
                   final bool visible = !settings.discoverHidden.contains(id);
                   final bool dragging =
-                      _from == index || (_from != null && _to == index && _from != index);
+                      _from == index ||
+                      (_from != null && _to == index && _from != index);
                   return Listener(
                     behavior: HitTestBehavior.translucent,
                     onPointerDown: (_) => _start(index),
@@ -326,14 +370,22 @@ class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
                       opacity: dragging ? 0.55 : 1,
                       child: Row(
                         children: <Widget>[
-                          const SizedBox(width: 40, child: Icon(Icons.drag_handle, size: 20)),
+                          const SizedBox(
+                            width: 40,
+                            child: Icon(Icons.drag_handle, size: 20),
+                          ),
                           Expanded(
                             child: Text(
-                              module == null ? id : AppStrings.of(context).id(module.labelKey),
+                              module == null
+                                  ? id
+                                  : AppStrings.of(context).id(module.labelKey),
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ),
-                          Switch(value: visible, onChanged: (bool next) => _toggle(id, next)),
+                          Switch(
+                            value: visible,
+                            onChanged: (bool next) => _toggle(id, next),
+                          ),
                         ],
                       ),
                     ),
@@ -350,7 +402,9 @@ class _DiscoverLayoutSheetState extends ConsumerState<_DiscoverLayoutSheet> {
                   onPressed: () {
                     ExpressiveHaptics.press();
                     setState(() => _order = kDefaultDiscoverModules);
-                    final AppearanceNotifier notifier = ref.read(appearanceProvider.notifier);
+                    final AppearanceNotifier notifier = ref.read(
+                      appearanceProvider.notifier,
+                    );
                     notifier.setDiscoverOrder(kDefaultDiscoverModules);
                     notifier.setDiscoverHidden(const <String>[]);
                   },

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:m3_catvod/diag/entry_timing.dart';
 import 'package:m3_catvod/ui/navigation/soft_fade_route.dart';
@@ -28,6 +29,7 @@ import 'package:m3_catvod/ui/discover/discover_explorer.dart';
 import 'package:m3_catvod/ui/discover/discover_modules.dart';
 import 'package:m3_catvod/ui/discover/continue_watching_rail.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
+import 'package:m3_catvod/ui/navigation_dock.dart';
 import 'package:m3_catvod/ui/system_overlay.dart';
 import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
@@ -40,6 +42,7 @@ import 'package:m3_catvod/ui/discover/douban_board_page.dart';
 import 'package:m3_catvod/ui/discover/douban_module_section.dart';
 import 'package:m3_catvod/ui/discover/hero_palette.dart';
 import 'package:m3_catvod/ui/discover/immersive_hero.dart';
+import 'package:m3_catvod/ui/material_glass_components.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/loading.dart';
@@ -220,8 +223,59 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
     final ColorScheme colorScheme = context.colorScheme;
     final AsyncValue<String> key = ref.watch(tmdbApiKeyProvider);
     final bool configured = (key.value ?? '').trim().isNotEmpty;
+    final bool verticalDock = verticalDockFor(
+      innerDisplay: ref.watch(innerDisplayProvider),
+      width: MediaQuery.sizeOf(context).width,
+      navMode: ref.watch(appearanceProvider).navMode,
+    );
+    final double fabRight = verticalDock
+        ? NavigationDock.verticalInsetOf(context) + 24
+        : 16;
     final HeroPalette palette = _palette ?? HeroPalette.neutral;
     final Color topColor = _searchOpen ? colorScheme.surface : _heroBottom;
+    final Widget feed = ExpressiveRefresh(
+      onRefresh: _refresh,
+      child: CustomScrollView(
+        controller: _scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: <Widget>[
+          ...configured
+              ? (_searchOpen
+                    ? _searchSections(context, ref)
+                    : _sections(context, ref))
+              : <Widget>[_unconfigured(context)],
+          SliverToBoxAdapter(
+            child: SizedBox(height: shellTailGap(context, contentGap: 24)),
+          ),
+        ],
+      ),
+    );
+
+    final double resolvedTopInset = math.max(
+      MediaQuery.paddingOf(context).top,
+      MediaQueryData.fromView(View.of(context)).padding.top,
+    );
+    final Widget body = _searchOpen && configured
+        ? Column(
+            children: <Widget>[
+              SafeArea(
+                top: false,
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, resolvedTopInset + 8, 16, 0),
+                  child: DiscoverSearchBar(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    onChanged: _onSearchChanged,
+                    onSubmitted: _onSearchSubmitted,
+                    onClear: _clearSearch,
+                  ),
+                ),
+              ),
+              Expanded(child: feed),
+            ],
+          )
+        : feed;
 
     return MazhaSystemOverlayRegion(
       // 状态栏图标亮暗跟随当前海报（暗海报用白图标），但仍走全局那一套样式定义，
@@ -238,22 +292,44 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
             colors: <Color>[topColor, topColor, colorScheme.surface],
           ),
         ),
-        child: ExpressiveRefresh(
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            controller: _scrollController,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: <Widget>[
-              ...configured
-                  ? (_searchOpen
-                        ? _searchSections(context, ref)
-                        : _sections(context, ref))
-                  : <Widget>[_unconfigured(context)],
-              SliverToBoxAdapter(
-                child: SizedBox(height: shellTailGap(context, contentGap: 24)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            Positioned.fill(child: body),
+            if (configured && !_searchOpen)
+              Positioned(
+                right: fabRight,
+                bottom: shellTailGap(context) + 12,
+                child: MaterialGlassFabMenu(
+                  items: <MaterialGlassFabMenuItem>[
+                    MaterialGlassFabMenuItem(
+                      id: 'search',
+                      icon: Icons.search_rounded,
+                      label: '搜索影视',
+                      onTap: _openSearch,
+                    ),
+                    MaterialGlassFabMenuItem(
+                      id: 'refresh',
+                      icon: Icons.refresh_rounded,
+                      label: '刷新推荐',
+                      onTap: () => unawaited(_refresh()),
+                    ),
+                    MaterialGlassFabMenuItem(
+                      id: 'settings',
+                      icon: Icons.tune_rounded,
+                      label: '元数据设置',
+                      onTap: () => _openSettings(context),
+                    ),
+                  ],
+                  onExpandedChanged: (bool _) {},
+                  semanticLabel: '发现快捷操作',
+                  icon: Icons.auto_awesome_rounded,
+                  activeIcon: Icons.close_rounded,
+                  width: 212,
+                  size: 56,
+                ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -301,6 +377,7 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
       module: module,
       tint: _palette?.primary,
       onOpen: (TmdbCard card) => _openWork(context, ref, card),
+      onLongPress: _showCandidateActions,
     );
   }
 
@@ -346,6 +423,61 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
     );
   }
 
+  Future<void> _showCandidateActions(
+    BuildContext cardContext,
+    TmdbCard card,
+  ) async {
+    final RenderBox? box = cardContext.findRenderObject() as RenderBox?;
+    final Size screen = MediaQuery.sizeOf(context);
+    final Offset raw = box == null
+        ? Offset(screen.width / 2, screen.height / 2)
+        : box.localToGlobal(box.size.center(Offset.zero));
+    final Offset anchor = Offset(
+      raw.dx.clamp(72.0, math.max(72.0, screen.width - 72.0)),
+      raw.dy.clamp(72.0, math.max(72.0, screen.height - 72.0)),
+    );
+    final bool configured = (ref.read(tmdbApiKeyProvider).value ?? '')
+        .trim()
+        .isNotEmpty;
+    final String? action = await showMaterialGlassRadialMenu(
+      context: context,
+      anchor: anchor,
+      anchorIcon: Icons.touch_app_rounded,
+      items: <MaterialGlassRadialMenuItem>[
+        const MaterialGlassRadialMenuItem(
+          id: 'open',
+          icon: Icons.info_outline_rounded,
+          label: '查看详情',
+        ),
+        if (configured)
+          const MaterialGlassRadialMenuItem(
+            id: 'search',
+            icon: Icons.search_rounded,
+            label: '搜索同名',
+          ),
+        const MaterialGlassRadialMenuItem(
+          id: 'refresh',
+          icon: Icons.refresh_rounded,
+          label: '刷新推荐',
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'open':
+        unawaited(_openWork(context, ref, card));
+        break;
+      case 'search':
+        _searchController.text = card.title;
+        _openSearch();
+        _onSearchChanged(card.title);
+        break;
+      case 'refresh':
+        unawaited(_refresh());
+        break;
+    }
+  }
+
   List<Widget> _sections(BuildContext context, WidgetRef ref) {
     final AppStrings strings = AppStrings.of(context);
     return <Widget>[
@@ -382,6 +514,7 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
           onOpen: (TmdbCard card) {
             unawaited(_openWork(context, ref, card));
           },
+          onLongPress: _showCandidateActions,
         ),
       ),
       if (_scope == DiscoverScope.all)
@@ -433,21 +566,6 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
 
   List<Widget> _searchSections(BuildContext context, WidgetRef ref) {
     return <Widget>[
-      SliverToBoxAdapter(
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: DiscoverSearchBar(
-              controller: _searchController,
-              focusNode: _searchFocus,
-              onChanged: _onSearchChanged,
-              onSubmitted: _onSearchSubmitted,
-              onClear: _clearSearch,
-            ),
-          ),
-        ),
-      ),
       SliverToBoxAdapter(
         child: DiscoverScopeBar(
           scope: _scope,

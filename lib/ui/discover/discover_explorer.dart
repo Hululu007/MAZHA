@@ -12,6 +12,7 @@ import 'package:m3_catvod/ui/expressive/expressive_motion.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
+import 'package:m3_catvod/ui/material_glass.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/widgets/rating_badges.dart';
@@ -129,57 +130,59 @@ class DiscoverSearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppStrings s = AppStrings.of(context);
     final ColorScheme colors = context.colorScheme;
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: controller,
-      builder: (BuildContext context, TextEditingValue value, Widget? _) {
-        final bool hasText = value.text.isNotEmpty;
-        return TextField(
-          key: const ValueKey<String>('discover-search-field'),
-          controller: controller,
-          focusNode: focusNode,
-          maxLines: 1,
-          textInputAction: TextInputAction.search,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          style: AppTextStyle.body.of(context),
-          decoration: InputDecoration(
-            hintText: s.id('discover.searchHint'),
-            filled: true,
-            fillColor: colors.surfaceContainerHighest,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            prefixIcon: ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: GlyphIcon(
-                  AppGlyphs.search,
-                  size: 20,
-                  color: colors.onSurfaceVariant,
+    return MaterialGlass(
+      borderRadius: BorderRadius.circular(AppCorner.full),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: controller,
+        builder: (BuildContext context, TextEditingValue value, Widget? _) {
+          final bool hasText = value.text.isNotEmpty;
+          return TextField(
+            key: const ValueKey<String>('discover-search-field'),
+            controller: controller,
+            focusNode: focusNode,
+            maxLines: 1,
+            textInputAction: TextInputAction.search,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            style: AppTextStyle.body.of(context),
+            decoration: InputDecoration(
+              hintText: s.id('discover.searchHint'),
+              filled: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              prefixIcon: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: GlyphIcon(
+                    AppGlyphs.search,
+                    size: 20,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 48,
+                minHeight: 48,
+              ),
+              suffixIcon: hasText
+                  ? Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: ExpressiveIconButton(
+                        key: const ValueKey<String>('discover-search-clear'),
+                        icon: const GlyphIcon(AppGlyphs.close, size: 18),
+                        label: s.id('discover.searchClear'),
+                        tooltip: s.id('discover.searchClear'),
+                        visualSize: 32,
+                        onPressed: onClear,
+                      ),
+                    )
+                  : null,
+              border: _border(Colors.transparent, 0),
+              enabledBorder: _border(Colors.transparent, 0),
+              focusedBorder: _border(colors.primary, 2),
             ),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 48,
-              minHeight: 48,
-            ),
-            suffixIcon: hasText
-                ? Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ExpressiveIconButton(
-                      key: const ValueKey<String>('discover-search-clear'),
-                      icon: const GlyphIcon(AppGlyphs.close, size: 18),
-                      label: s.id('discover.searchClear'),
-                      tooltip: s.id('discover.searchClear'),
-                      visualSize: 32,
-                      onPressed: onClear,
-                    ),
-                  )
-                : null,
-            border: _border(Colors.transparent, 0),
-            enabledBorder: _border(Colors.transparent, 0),
-            focusedBorder: _border(colors.primary, 2),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -190,10 +193,12 @@ class DiscoverCandidateGrid extends StatelessWidget {
     super.key,
     required this.cards,
     required this.onOpen,
+    this.onLongPress,
   });
 
   final List<TmdbCard> cards;
   final ValueChanged<TmdbCard> onOpen;
+  final void Function(BuildContext cardContext, TmdbCard card)? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +223,11 @@ class DiscoverCandidateGrid extends StatelessWidget {
               for (final TmdbCard card in cards)
                 SizedBox(
                   width: cardWidth,
-                  child: _DiscoverCandidateCard(card: card, onOpen: onOpen),
+                  child: _DiscoverCandidateCard(
+                    card: card,
+                    onOpen: onOpen,
+                    onLongPress: onLongPress,
+                  ),
                 ),
             ],
           ),
@@ -345,10 +354,15 @@ class DiscoverNotice extends StatelessWidget {
 }
 
 class _DiscoverCandidateCard extends StatelessWidget {
-  const _DiscoverCandidateCard({required this.card, required this.onOpen});
+  const _DiscoverCandidateCard({
+    required this.card,
+    required this.onOpen,
+    this.onLongPress,
+  });
 
   final TmdbCard card;
   final ValueChanged<TmdbCard> onOpen;
+  final void Function(BuildContext cardContext, TmdbCard card)? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -367,6 +381,9 @@ class _DiscoverCandidateCard extends StatelessWidget {
       restRadius: ExpressiveTokens.cornerMd,
       semanticLabel: semanticLabel,
       onTap: () => onOpen(card),
+      onLongPress: onLongPress == null
+          ? null
+          : () => onLongPress!(context, card),
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

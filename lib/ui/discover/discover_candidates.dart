@@ -29,10 +29,12 @@ class DiscoverCandidateSection extends ConsumerStatefulWidget {
     super.key,
     required this.scope,
     required this.onOpen,
+    this.onLongPress,
   });
 
   final DiscoverScope scope;
   final ValueChanged<TmdbCard> onOpen;
+  final void Function(BuildContext cardContext, TmdbCard card)? onLongPress;
 
   @override
   ConsumerState<DiscoverCandidateSection> createState() =>
@@ -402,7 +404,11 @@ class _DiscoverCandidateSectionState
               strings.id('discover.partialUnavailable'),
               error: true,
             ),
-          DiscoverCandidateGrid(cards: _deck.items, onOpen: widget.onOpen),
+          DiscoverCandidateGrid(
+            cards: _deck.items,
+            onOpen: widget.onOpen,
+            onLongPress: widget.onLongPress,
+          ),
           _footer(context, strings),
         ],
       );

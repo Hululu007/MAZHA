@@ -18,6 +18,7 @@ import 'package:m3_catvod/ui/explore/vod_link_match.dart';
 import 'package:m3_catvod/ui/home/home_view.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
+import 'package:m3_catvod/ui/material_glass.dart';
 import 'package:m3_catvod/ui/null_status.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
@@ -147,8 +148,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
         currentSite != null &&
         session.hits.any(
           (hit) =>
-              hit.sourceKey == currentSite &&
-              next.matches(hit.vod.typeName),
+              hit.sourceKey == currentSite && next.matches(hit.vod.typeName),
         );
     setState(() {
       _scope = next;
@@ -322,77 +322,88 @@ class _SearchViewState extends ConsumerState<SearchView> {
             return Padding(
               padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
               child: Column(
-      children: [
-        Container(
-          key: const ValueKey<String>('search-header'),
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHigh,
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(44),
-            ),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            12,
-            topInset + (compact ? 6 : 10),
-            12,
-            compact ? 8 : 16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!searching && !compact)
-                Padding(
-                  padding: const EdgeInsets.only(left: 10, bottom: 10),
-                  child: Text(
-                    _s(context).id('search.title'),
-                    style: AppTextStyle.pageTitle.of(context, emphasized: true),
-                  ),
-                ),
-              Row(
                 children: [
-                  if (searching) ...[
-                    expressive_icon.ExpressiveIconButton(
-                      icon: const GlyphIcon(AppGlyphs.arrowBack, size: 20),
-                      label: '退出搜索',
-                      visualSize: 40,
-                      tooltip: '退出搜索',
-                      onPressed: _exitSearch,
+                  Container(
+                    key: const ValueKey<String>('search-header'),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(44),
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                  ],
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      topInset + (compact ? 6 : 10),
+                      12,
+                      compact ? 8 : 16,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!searching && !compact)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              left: 10,
+                              bottom: 10,
+                            ),
+                            child: Text(
+                              _s(context).id('search.title'),
+                              style: AppTextStyle.pageTitle.of(
+                                context,
+                                emphasized: true,
+                              ),
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            if (searching) ...[
+                              expressive_icon.ExpressiveIconButton(
+                                icon: const GlyphIcon(
+                                  AppGlyphs.arrowBack,
+                                  size: 20,
+                                ),
+                                label: '退出搜索',
+                                visualSize: 40,
+                                tooltip: '退出搜索',
+                                onPressed: _exitSearch,
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                              child: _SearchInput(
+                                controller: _controller,
+                                focusNode: _focus,
+                                onSubmit: _submit,
+                                onClear: _clearInput,
+                                compact: compact,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: compact ? 4 : 8),
                   Expanded(
-                    child: _SearchInput(
-                      controller: _controller,
-                      focusNode: _focus,
-                      onSubmit: _submit,
-                      onClear: _clearInput,
-                      compact: compact,
+                    child: AnimatedSwitcher(
+                      duration: reduce
+                          ? Duration.zero
+                          : ExpressiveTokens.durationFast,
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: KeyedSubtree(
+                        key: ValueKey<String>(_bodyKey(sites.isEmpty)),
+                        child: _buildBody(
+                          context,
+                          sites.isEmpty,
+                          current,
+                          compact: compact,
+                        ),
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: compact ? 4 : 8),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: reduce ? Duration.zero : ExpressiveTokens.durationFast,
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: KeyedSubtree(
-              key: ValueKey<String>(_bodyKey(sites.isEmpty)),
-              child: _buildBody(
-                context,
-                sites.isEmpty,
-                current,
-                compact: compact,
-              ),
-            ),
-          ),
-        ),
-      ],
               ),
             );
           },
@@ -476,8 +487,9 @@ class _SearchViewState extends ConsumerState<SearchView> {
     if (looksLikeVodLinkInput(keyword)) {
       final List<String> knownUrls = <String>[
         ...ref.watch(subscriptionListProvider).urls,
-        for (final SingleFileSource source
-            in ref.watch(singleFileSourcesProvider))
+        for (final SingleFileSource source in ref.watch(
+          singleFileSourcesProvider,
+        ))
           source.url,
       ];
       final VodLinkMatch match = matchVodLink(keyword, existingUrls: knownUrls);
@@ -733,11 +745,11 @@ class _SearchViewState extends ConsumerState<SearchView> {
     // 剩一行，读起来像「不能多行预览」。
     const SliverGridDelegateWithMaxCrossAxisExtent gridDelegate =
         SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 132,
-      mainAxisSpacing: 14,
-      crossAxisSpacing: 10,
-      childAspectRatio: 0.56,
-    );
+          maxCrossAxisExtent: 132,
+          mainAxisSpacing: 14,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.56,
+        );
 
     if (compact) {
       // 矮窗 / 键盘占用时把筛选与海报墙放进同一个可滚动区域：
@@ -774,12 +786,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
         Expanded(
           child: GridView.builder(
             // P11：末尾让出底部导航（横栏占满必须让，竖挂浮条按自身高度让）。
-            padding: EdgeInsets.fromLTRB(
-              16,
-              4,
-              16,
-              shellTailGap(context),
-            ),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, shellTailGap(context)),
             gridDelegate: gridDelegate,
             itemCount: itemCount,
             itemBuilder: buildItem,
@@ -904,9 +911,9 @@ class _HitPoster extends StatelessWidget {
     }
 
     final countLabel = sourceCount > 1
-        ? _s(context).idf('search.sourceCount', <String, String>{
-            'count': '$sourceCount',
-          })
+        ? _s(
+            context,
+          ).idf('search.sourceCount', <String, String>{'count': '$sourceCount'})
         : '';
     final semanticLabel = <String>[
       hit.vod.vodName,
@@ -923,49 +930,49 @@ class _HitPoster extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: AppRadius.all(14),
-              child: VodImage(url: hit.vod.vodPic),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  hit.vod.vodName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.caption1.of(context),
-                ),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: AppRadius.all(14),
+                child: VodImage(url: hit.vod.vodPic),
               ),
-              if (sourceCount > 1)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: KeyedSubtree(
-                    key: ValueKey('search-multi-${hit.identity}'),
-                    child: ExpressiveCountBadge(
-                      count: sourceCount,
-                      tone: ExpressiveBadgeTone.accent,
-                      semanticsLabel: _s(context).idf(
-                        'search.sourceCount',
-                        <String, String>{'count': '$sourceCount'},
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    hit.vod.vodName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.caption1.of(context),
+                  ),
+                ),
+                if (sourceCount > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: KeyedSubtree(
+                      key: ValueKey('search-multi-${hit.identity}'),
+                      child: ExpressiveCountBadge(
+                        count: sourceCount,
+                        tone: ExpressiveBadgeTone.accent,
+                        semanticsLabel: _s(context).idf(
+                          'search.sourceCount',
+                          <String, String>{'count': '$sourceCount'},
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-          if (_subtitle.isNotEmpty)
-            Text(
-              _subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.caption2
-                  .of(context)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+              ],
             ),
+            if (_subtitle.isNotEmpty)
+              Text(
+                _subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption2
+                    .of(context)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
           ],
         ),
       ),
@@ -1234,12 +1241,7 @@ class _HotWords extends ConsumerWidget {
     }
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        shellTailGap(context),
-      ),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, shellTailGap(context)),
       children: [
         Row(
           children: [
@@ -1294,11 +1296,11 @@ class _SearchInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = context.colorScheme;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
-    final Duration dur = reduce ? Duration.zero : ExpressiveTokens.durationInstant;
-    return Material(
-      color: colorScheme.surfaceContainerHighest,
+    final Duration dur = reduce
+        ? Duration.zero
+        : ExpressiveTokens.durationInstant;
+    return MaterialGlass(
       borderRadius: AppRadius.full,
-      clipBehavior: Clip.antiAlias,
       child: SizedBox(
         key: const ValueKey<String>('search-input-shell'),
         height: compact ? 48 : 56,
@@ -1373,12 +1375,7 @@ class _LinkResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        12,
-        16,
-        shellTailGap(context),
-      ),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, shellTailGap(context)),
       children: [
         Text(
           '识别到输入的是地址/配置，不做片名搜索',
@@ -1399,8 +1396,10 @@ class _LinkResult extends StatelessWidget {
           actionLabel: match.actionLabel,
           onAction: switch (match.kind) {
             VodLinkMatchKind.existing => () => openSubscriptionPage(context),
-            VodLinkMatchKind.addable => () =>
-                openSubscriptionPage(context, initialInput: keyword.trim()),
+            VodLinkMatchKind.addable => () => openSubscriptionPage(
+              context,
+              initialInput: keyword.trim(),
+            ),
             _ => null,
           },
         ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/expressive/expressive_loading.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
+import 'package:m3_catvod/ui/material_glass_motion.dart';
 import 'package:m3_catvod/ui/motion.dart';
 
 import 'ref_hud_surface.dart';
@@ -60,12 +61,6 @@ class _PressScaleState extends State<_PressScale> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     final Duration d = ExpressiveSpringProfile.durationFor(context);
-    final RoundedRectangleBorder shape = RoundedRectangleBorder(
-      borderRadius: widget.borderRadius,
-      side: _focused
-          ? BorderSide(color: scheme.primary, width: 2)
-          : BorderSide.none,
-    );
     return Listener(
       onPointerDown: (_) {
         if (!_down) setState(() => _down = true);
@@ -77,30 +72,57 @@ class _PressScaleState extends State<_PressScale> {
         if (_down) setState(() => _down = false);
       },
       child: AnimatedScale(
-        scale: _down && !reduce ? 0.96 : 1,
+        scale: _down && !reduce ? MaterialGlassMotion.pressScaleValue : 1,
         duration: reduce ? Duration.zero : d,
         curve: Curves.easeOut,
-        child: Material(
-          type: MaterialType.transparency,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            borderRadius: widget.borderRadius,
-            focusColor: scheme.primary.withValues(alpha: 0.16),
-            hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-            splashColor: scheme.onSurface.withValues(alpha: 0.12),
-            highlightColor: scheme.onSurface.withValues(alpha: 0.08),
-            onFocusChange: (bool f) {
-              if (f != _focused) setState(() => _focused = f);
-            },
-            onTap: () {
-              final ExpressiveHapticLevel level =
-                  widget.haptic ?? ExpressiveHapticLevel.selection;
-              unawaited(ExpressiveHaptics.play(level));
-              widget.onTap();
-            },
-            child: widget.child,
-          ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double height = constraints.maxHeight.isFinite
+                ? constraints.maxHeight
+                : 48;
+            final BorderRadius pressed = BorderRadius.circular(
+              MaterialGlassMotion.pressCorner(height),
+            );
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _down && !reduce ? 1 : 0),
+              duration: reduce ? Duration.zero : d,
+              curve: Curves.easeOut,
+              builder: (BuildContext context, double t, Widget? _) {
+                final RoundedRectangleBorder shape = RoundedRectangleBorder(
+                  borderRadius: BorderRadius.lerp(
+                    widget.borderRadius,
+                    pressed,
+                    t,
+                  )!,
+                  side: _focused
+                      ? BorderSide(color: scheme.primary, width: 2)
+                      : BorderSide.none,
+                );
+                return Material(
+                  type: MaterialType.transparency,
+                  shape: shape,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    borderRadius: widget.borderRadius,
+                    focusColor: scheme.primary.withValues(alpha: 0.16),
+                    hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                    splashColor: scheme.onSurface.withValues(alpha: 0.12),
+                    highlightColor: scheme.onSurface.withValues(alpha: 0.08),
+                    onFocusChange: (bool f) {
+                      if (f != _focused) setState(() => _focused = f);
+                    },
+                    onTap: () {
+                      final ExpressiveHapticLevel level =
+                          widget.haptic ?? ExpressiveHapticLevel.selection;
+                      unawaited(ExpressiveHaptics.play(level));
+                      widget.onTap();
+                    },
+                    child: widget.child,
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -194,7 +216,7 @@ class PlayerHudToolbar extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final double seg = PlayerHudTokens.toolbarSegment;
     final Radius outer = Radius.circular(PlayerHudTokens.toolbarRadius);
-    final Radius inner = Radius.circular(PlayerHudTokens.toolbarInnerRadius);
+    const Radius inner = Radius.circular(PlayerHudTokens.toolbarInnerRadius);
     final Widget seam = SizedBox(
       width: PlayerHudTokens.toolbarSeam,
       child: Center(
@@ -231,7 +253,7 @@ class PlayerHudToolbar extends StatelessWidget {
               label: '音轨',
               size: seg,
               active: audioActive,
-              borderRadius: BorderRadius.all(inner),
+              borderRadius: const BorderRadius.all(inner),
               onTap: onAudio,
             ),
             seam,
@@ -241,7 +263,7 @@ class PlayerHudToolbar extends StatelessWidget {
               size: seg,
               active: aspectPending,
               busy: aspectPending,
-              borderRadius: BorderRadius.all(inner),
+              borderRadius: const BorderRadius.all(inner),
               onTap: onAspect,
             ),
             seam,
@@ -363,7 +385,7 @@ class PlayerPlaybackGroup extends StatelessWidget {
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
     final Duration fade = ExpressiveSpringProfile.durationFor(context);
     final Radius outer = Radius.circular(PlayerHudTokens.groupRadius);
-    final Radius inner = Radius.circular(PlayerHudTokens.groupInnerRadius);
+    const Radius inner = Radius.circular(PlayerHudTokens.groupInnerRadius);
     final BorderRadius sideLeft = BorderRadius.only(
       topLeft: outer,
       bottomLeft: outer,
@@ -376,7 +398,7 @@ class PlayerPlaybackGroup extends StatelessWidget {
       topLeft: inner,
       bottomLeft: inner,
     );
-    final BorderRadius heroRadius = BorderRadius.all(inner);
+    const BorderRadius heroRadius = BorderRadius.all(inner);
     final Color sideFill = PlayerHudTokens.groupSideFill(scheme, glass: glass);
     return SizedBox(
       width: width,
@@ -542,7 +564,9 @@ class PlayerLockCapsule extends StatelessWidget {
             child: _PressScale(
               onTap: onTap,
               haptic: ExpressiveHapticLevel.toggle,
-              borderRadius: BorderRadius.circular(PlayerHudTokens.capsuleRadius),
+              borderRadius: BorderRadius.circular(
+                PlayerHudTokens.capsuleRadius,
+              ),
               child: Container(
                 height: PlayerHudTokens.capsuleHeight,
                 constraints: const BoxConstraints(
@@ -599,7 +623,9 @@ class PlayerEpisodesCapsule extends StatelessWidget {
             child: _PressScale(
               onTap: onTap,
               haptic: ExpressiveHapticLevel.selection,
-              borderRadius: BorderRadius.circular(PlayerHudTokens.capsuleRadius),
+              borderRadius: BorderRadius.circular(
+                PlayerHudTokens.capsuleRadius,
+              ),
               child: Container(
                 height: PlayerHudTokens.capsuleHeight,
                 padding: const EdgeInsets.symmetric(

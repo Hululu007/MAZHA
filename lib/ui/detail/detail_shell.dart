@@ -8,6 +8,7 @@ import 'package:m3_catvod/ui/expressive/expressive_buttons.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
 import 'package:m3_catvod/ui/context.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
+import 'package:m3_catvod/ui/material_glass_components.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:m3_catvod/ui/widgets/tmdb_picture.dart';
 
@@ -84,7 +85,7 @@ class DetailTopControls extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: Row(
           children: <Widget>[
-            _CircleAction(
+            _TopGlassAction(
               icon: Icons.arrow_back_rounded,
               tooltip: '返回',
               foreground: fg,
@@ -94,7 +95,7 @@ class DetailTopControls extends StatelessWidget {
             favorite,
             if (onSearch != null) ...<Widget>[
               const SizedBox(width: 8),
-              _CircleAction(
+              _TopGlassAction(
                 icon: Icons.search_rounded,
                 tooltip: '搜索',
                 foreground: fg,
@@ -103,7 +104,7 @@ class DetailTopControls extends StatelessWidget {
             ],
             if (onShare != null) ...<Widget>[
               const SizedBox(width: 8),
-              _CircleAction(
+              _TopGlassAction(
                 icon: Icons.ios_share_rounded,
                 tooltip: '分享',
                 foreground: fg,
@@ -112,7 +113,7 @@ class DetailTopControls extends StatelessWidget {
             ],
             if (onMore != null) ...<Widget>[
               const SizedBox(width: 8),
-              _CircleAction(
+              _TopGlassAction(
                 icon: Icons.more_horiz_rounded,
                 tooltip: '更多操作',
                 foreground: fg,
@@ -260,7 +261,8 @@ class DetailEpisodeCard extends StatelessWidget {
                             Icons.movie_outlined,
                             size: 20,
                             color:
-                                DetailDynamicScope.maybeOf(context)?.iconPrimary ??
+                                DetailDynamicScope.maybeOf(context)
+                                    ?.iconPrimary ??
                                 scheme.onSurfaceVariant,
                           ),
                         )
@@ -270,9 +272,9 @@ class DetailEpisodeCard extends StatelessWidget {
                         ColoredBox(
                           color:
                               (DetailDynamicScope.maybeOf(context)
-                                      ?.thumbnailSelected ??
-                                  scheme.primary)
-                              .withValues(alpha: 0.22),
+                                          ?.thumbnailSelected ??
+                                      scheme.primary)
+                                  .withValues(alpha: 0.22),
                         ),
                     ],
                   ),
@@ -283,28 +285,63 @@ class DetailEpisodeCard extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption1.of(context).copyWith(
-                  color:
-                      DetailDynamicScope.maybeOf(context)?.textPrimary ??
-                      scheme.onSurface,
-                  height: 1.25,
-                ),
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(
+                      color:
+                          DetailDynamicScope.maybeOf(context)?.textPrimary ??
+                          scheme.onSurface,
+                      height: 1.25,
+                    ),
               ),
               if (subtitle.isNotEmpty)
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.caption2.of(context).copyWith(
-                    color:
-                        DetailDynamicScope.maybeOf(context)?.textSecondary ??
-                        scheme.onSurfaceVariant,
-                    height: 1.2,
-                  ),
+                  style: AppTextStyle.caption2
+                      .of(context)
+                      .copyWith(
+                        color:
+                            DetailDynamicScope.maybeOf(context)
+                                ?.textSecondary ??
+                            scheme.onSurfaceVariant,
+                        height: 1.2,
+                      ),
                 ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 详情页顶部悬浮操作：只在这个固定层使用 Material Glass；
+/// 剧集行等滚动内容仍走 [_CircleAction] 的实体表面。
+class _TopGlassAction extends StatelessWidget {
+  const _TopGlassAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    required this.foreground,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: MaterialGlassIconButton(
+        icon: icon,
+        semanticLabel: tooltip,
+        size: MaterialGlassButtonSize.small,
+        iconColor: foreground,
+        onTap: onTap,
       ),
     );
   }
@@ -411,7 +448,9 @@ class DetailQuickActions extends StatelessWidget {
           const SizedBox(width: 8),
           ExpressiveIconButton(
             icon: Icon(
-              favorited ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              favorited
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_border_rounded,
             ),
             tooltip: favorited ? '已收藏' : '收藏',
             selected: favorited,
@@ -482,6 +521,7 @@ class _PlayAction extends StatelessWidget {
     );
   }
 }
+
 /// 5) 内容分类胶囊栏：圆润胶囊、选中实心、未选中弱化。不是 TabBar。
 class DetailCapsuleTabs extends StatelessWidget {
   const DetailCapsuleTabs({

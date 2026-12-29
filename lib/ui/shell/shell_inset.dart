@@ -5,6 +5,19 @@ import 'package:flutter/widgets.dart';
 import 'package:m3_catvod/ui/inherited.dart';
 import 'package:m3_catvod/ui/navigation_dock.dart';
 
+/// 窄窗口阈值：低于这个宽度时纵向浮动 dock 会盖住列表卡片（320dp 实测压住
+/// 第三列），因此退回底部横向栏。阈值只看窗口可用宽度，不看机型。
+const double kFloatingDockMinWidth = 600;
+
+/// 是否使用「右下角纵向浮动 dock」。
+///
+/// 三个条件同时成立才用：内屏（展开态）、窗口够宽、用户没选横向导航。
+bool verticalDockFor({
+  required bool innerDisplay,
+  required double width,
+  required String navMode,
+}) => innerDisplay && width >= kFloatingDockMinWidth && navMode != 'horizontal';
+
 /// 外壳底部要给页面让出的「系统」空间 —— 只回答系统底部安全区。
 ///
 /// 内屏（展开态）的竖向悬浮 Dock 不参与页面布局占位，也不改变页面高度；

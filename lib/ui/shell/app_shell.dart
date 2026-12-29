@@ -17,6 +17,8 @@ import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/history/history_view.dart';
 import 'package:m3_catvod/ui/onboarding/start_view.dart';
 import 'package:m3_catvod/ui/shell/shell_inset.dart';
+export 'package:m3_catvod/ui/shell/shell_inset.dart'
+    show kFloatingDockMinWidth, verticalDockFor;
 import 'package:m3_catvod/ui/home/home_view.dart';
 import 'package:m3_catvod/ui/discover/discover_view.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
@@ -52,19 +54,6 @@ const List<_Tab> _tabs = <_Tab>[
   _Tab('搜索', AppGlyphs.search),
   _Tab('我的', AppGlyphs.account),
 ];
-
-/// 窄窗口阈值：低于这个宽度时纵向浮动 dock 会盖住列表卡片（320dp 实测压住第三列），
-/// 因此退回底部横向栏。阈值只看窗口可用宽度，不看机型。
-const double kFloatingDockMinWidth = 600;
-
-/// 是否使用「右下角纵向浮动 dock」。
-///
-/// 三个条件同时成立才用：内屏（展开态）、窗口够宽、用户没选横向导航。
-bool verticalDockFor({
-  required bool innerDisplay,
-  required double width,
-  required String navMode,
-}) => innerDisplay && width >= kFloatingDockMinWidth && navMode != 'horizontal';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
