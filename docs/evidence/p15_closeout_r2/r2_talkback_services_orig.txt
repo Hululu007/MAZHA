@@ -1,0 +1,1 @@
+com.samsung.android.carlink/com.samsung.android.carlink.common.service.AccessibilityService:com.samsung.android.smartmirroring/com.hpplay.sdk.source.api.LelinkAccessibilityService

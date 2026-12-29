@@ -1,0 +1,8 @@
+build=2598
+versionCode=4598
+log=build_2598.log
+status=BUILD_EXIT=0
+apk=D:\Programs\DeepSeek Harness\ANDMD3\M3CatVod\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
+bytes=19861127
+mtime=2026-12-29 19:49:51
+sha256=01054EA3FC64D38054338EE6D0D5B256C07FB4685B8B4A3CBAAEEA340A2E53C4

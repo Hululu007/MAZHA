@@ -1,0 +1,12 @@
+P15-CLOSEOUT-R2 test/analyze summary (2026-12-29)
+- p15fr2_detail_tmdb_retry_test.dart: +2 passed
+- p15fr2_search_filters_test.dart: +5 passed
+- p15fr2_glass_travel_merge_test.dart: +2 passed
+- 5-file B+D regression (new detail/search, p14_search, p15_search_longpress, p14_detail): +22 passed
+- 3-file MaterialGlass regression (new travel merge, p15_material_glass, p14_h_material_glass): +25 passed
+- 14-file P14/P15 regression (full list in report §6): +85 passed
+- R2 10-file analyze: 34 issues, 0 errors
+- C 4-file analyze: 0 errors (4 pre-existing goo.dart style infos)
+- Full `flutter analyze --no-pub lib`: 366 issues, 0 errors
+- Build 2598 release split-per-abi: exit 0
+- Device installation/verification: BLOCKED (Fold6 ADB offline after keyguard/TalkBack incident)

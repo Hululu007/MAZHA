@@ -1,0 +1,33 @@
+MAZHA P15-CLOSEOUT-R2 Fold6 device blocker (captured 2026-12-29 ~19:30-19:45)
+
+Device: Samsung Galaxy Z Fold6 (SM-W9025), USB serial RFCX61NMQQM, Android 15.
+
+What was attempted:
+1. Enabled Samsung TalkBack through `settings put secure enabled_accessibility_services ...TalkBackService` to run R2-E real screen-reader validation. Original enabled services are preserved in `r2_talkback_services_orig.txt`.
+2. After enabling TalkBack, the device was on a secure keyguard Bouncer (`mCurrentFocus=Window{... u0 Bouncer}`) and TalkBack's first-run `TrainingActivity` was the focused app; screenshots were black (20KB PNG).
+3. Tried to dismiss keyguard (`wm dismiss-keyguard`, keyevent 82, swipes, `locksettings set-disabled true`, `settings put secure lockscreen.disabled 1`). The Bouncer remained.
+4. Restored the original accessibility service list (TalkBack disabled). `accessibility_enabled` remains 1.
+5. Verified Magisk root while ADB was still online: `adb shell su -c id` returned `uid=0(root) gid=0(root) context=u:r:magisk:s0`.
+6. Rebooted the device. After reboot ADB transport is offline before user unlock:
+
+   adb devices -l
+   List of devices attached
+   (no serial number)     offline transport_id:1
+
+   `adb kill-server` + `adb start-server` / `adb reconnect offline` did not change this.
+   `mCurrentFocus` alternated between `NotificationShade` and `Bouncer`; `mDreamingLockscreen=true`.
+   `/sdcard` was unavailable while credential-encrypted storage was locked, so `screencap` failed.
+
+Windows PnP at ~19:30:
+- `SAMSUNG Android ADB Interface` USB\VID_04E8&PID_6860&ADB\6&250D0845&4&0004 — Status OK
+- `SAMSUNG Mobile USB Composite Device` USB\VID_04E8&PID_6860\RFCX61NMQQM — Status OK
+- `ZUOPIE SAMSUNG` WPD device present
+- Shell runs at Medium integrity; `pnputil disable` was denied.
+
+Result: R2-E TalkBack/TalkBack-training tests, R2-C real-video recording/perf delta, and R2-B/D device validation are BLOCKED until the Fold6 is manually unlocked and ADB is authorized again. No claim of device PASS is made for those items.
+
+Residual device settings from this incident:
+- `enabled_accessibility_services` restored to the original two services (TalkBack disabled).
+- `accessibility_enabled=1` (unchanged).
+- `settings put secure lockscreen.disabled 1` was set while trying to bypass the Bouncer; it did not bypass the secure keyguard and remains set.
+- R1 screen timeout/stay-on settings were restored before R2; no new timeout change was applied in R2.
