@@ -182,7 +182,11 @@ void main(List<String> args) {
               'M3_P14_QA_MODE',
               defaultValue: 'login',
             );
-            if (qaMode == 'accelerate') {
+            const String qaProvider = String.fromEnvironment(
+              'M3_P14_QA_PROVIDER',
+              defaultValue: 'quark',
+            );
+            if (qaProvider == 'quark' && qaMode == 'accelerate') {
               // 首页还没有进入 player()，Guard 注入尚未发生。QA 只把已保存的
               // 夸克凭据进程内交给内核，复现 Guard 自己的“再扫一次加速”分支；
               // 不改持久化凭据、不把 cookie 写日志。
@@ -198,8 +202,9 @@ void main(List<String> args) {
             final ok = await CatVodApi.instance.qaTriggerGuardQr(
               '玩偶',
               mode: qaMode,
+              provider: qaProvider,
             );
-            debugPrint('P14 QA guard QR trigger ok=$ok');
+            debugPrint('P14 QA guard QR trigger ok=$ok provider=$qaProvider');
           } on Object catch (error) {
             debugPrint('P14 QA guard QR trigger failed: $error');
           }

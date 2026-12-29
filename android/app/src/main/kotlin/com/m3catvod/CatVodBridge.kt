@@ -181,6 +181,7 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 engine.qaTriggerGuardQr(
                     requireArg(call, "site"),
                     call.argument<String>("mode") ?: "login",
+                    call.argument<String>("provider") ?: "quark",
                 )
             }
 
@@ -194,7 +195,18 @@ class CatVodBridge(private val activity: Activity) : MethodChannel.MethodCallHan
             // MethodChannel 回调本身在主线程，直接反射关闭即可。
             "dismissGuardInteraction" -> {
                 val provider = call.argument<String>("provider") ?: ""
-                result.success(engine.dismissGuardQr(provider))
+                val byBridge = guardInteraction?.dismiss(provider) ?: false
+                result.success(byBridge || engine.dismissGuardQr(provider))
+            }
+
+            // P14-CLOSURE-R1：统一面板选择 Guard 的验证方式（Chooser）。
+            // 桥接层点击原生列表项并关闭选择器，后续二维码仍由 Guard 自己弹出。
+            "selectGuardChoice" -> {
+                val ok = guardInteraction?.selectChoice(
+                    call.argument<String>("id") ?: "",
+                    call.argument<String>("optionId") ?: "",
+                ) ?: false
+                result.success(ok)
             }
 
             // P14：Dart 统一展示层就绪后，SpiderHost 的 dialog 优先交给 Flutter。

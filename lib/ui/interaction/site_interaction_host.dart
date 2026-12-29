@@ -341,9 +341,17 @@ class _PanelBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final bool busy = controller.busy;
-    final String status = interaction.mode == SiteQrMode.accelerate
-        ? '使用夸克 APP 再扫一次，为当前站源加速。'
-        : '使用夸克 APP 扫码登录当前站源。';
+    final bool choice = interaction.isChoice;
+    final String status = switch (interaction.mode) {
+      SiteQrMode.accelerate => '使用${interaction.scanAppLabel} 再扫一次，为当前站源加速。',
+      SiteQrMode.input => '使用${interaction.scanAppLabel} 扫码完成当前站源输入。',
+      SiteQrMode.login => '使用${interaction.scanAppLabel} 扫码登录当前站源。',
+    };
+    final String modeLabel = switch (interaction.mode) {
+      SiteQrMode.accelerate => '加速',
+      SiteQrMode.input => '输入',
+      SiteQrMode.login => '登录',
+    };
     final bool qrFits = QrCodeView.fits(interaction.qrData);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -374,13 +382,15 @@ class _PanelBody extends StatelessWidget {
                   Semantics(
                     header: true,
                     child: Text(
-                      '站源验证',
+                      choice ? '选择站源验证方式' : '站源验证',
                       style: AppTextStyle.title2.of(context, emphasized: true),
                     ),
                   ),
                   const SizedBox(height: ExpressiveTokens.space1),
                   Text(
-                    '${interaction.siteLabel} · ${interaction.providerLabel}',
+                    choice
+                        ? interaction.siteLabel
+                        : '${interaction.siteLabel} · ${interaction.providerLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyle.footnote
@@ -402,54 +412,87 @@ class _PanelBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: ExpressiveTokens.space4),
-        if (qrFits)
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(ExpressiveTokens.space3),
-              decoration: ShapeDecoration(
-                color: colors.surfaceContainerLowest,
-                shape: AppShape.xl,
+        if (choice) ...<Widget>[
+          Text(
+            '选择任意网盘扫码后即可播放',
+            textAlign: TextAlign.center,
+            style: AppTextStyle.subheadline.of(context),
+          ),
+          const SizedBox(height: ExpressiveTokens.space4),
+          for (final SiteChoiceOption option
+              in interaction.options) ...<Widget>[
+            ExpressiveButton(
+              variant: ExpressiveButtonVariant.outlined,
+              expand: true,
+              icon: const GlyphIcon(
+                AppGlyphs.qrCode,
+                size: ExpressiveTokens.iconSm,
               ),
-              child: Semantics(
-                image: true,
-                label:
-                    '${interaction.providerLabel}站源'
-                    '${interaction.mode == SiteQrMode.accelerate ? '加速' : '登录'}'
-                    '二维码，请使用对应 APP 扫描',
-                child: ExcludeSemantics(
-                  child: QrCodeView(data: interaction.qrData, size: qrSize),
+              label: option.label,
+              onPressed: busy
+                  ? null
+                  : () => unawaited(controller.selectChoice(option.id)),
+            ),
+            const SizedBox(height: ExpressiveTokens.space2),
+          ],
+          const SizedBox(height: ExpressiveTokens.space2),
+          Text(
+            '选择后会继续显示该网盘自己的站源验证二维码；'
+            '这不是 MAZHA 的网盘账号授权。',
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: colors.onSurfaceVariant),
+          ),
+        ] else ...<Widget>[
+          if (qrFits)
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(ExpressiveTokens.space3),
+                decoration: ShapeDecoration(
+                  color: colors.surfaceContainerLowest,
+                  shape: AppShape.xl,
+                ),
+                child: Semantics(
+                  image: true,
+                  label:
+                      '${interaction.providerLabel}站源'
+                      '$modeLabel'
+                      '二维码，请使用对应 APP 扫描',
+                  child: ExcludeSemantics(
+                    child: QrCodeView(data: interaction.qrData, size: qrSize),
+                  ),
                 ),
               ),
+            )
+          else
+            Text(
+              '二维码内容过长，站源验证暂不可用。',
+              textAlign: TextAlign.center,
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: colors.error),
             ),
-          )
-        else
+          const SizedBox(height: ExpressiveTokens.space4),
           Text(
-            '二维码内容过长，站源验证暂不可用。',
+            status,
             textAlign: TextAlign.center,
-            style: AppTextStyle.subheadline
-                .of(context)
-                .copyWith(color: colors.error),
+            style: AppTextStyle.subheadline.of(context),
           ),
-        const SizedBox(height: ExpressiveTokens.space4),
-        Text(
-          status,
-          textAlign: TextAlign.center,
-          style: AppTextStyle.subheadline.of(context),
-        ),
-        const SizedBox(height: ExpressiveTokens.space2),
-        Text(
-          '这是站源自己的验证，不是 MAZHA 的网盘账号授权。',
-          style: AppTextStyle.footnote
-              .of(context)
-              .copyWith(color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(height: ExpressiveTokens.space1),
-        Text(
-          '扫码无反应时，可在设置里检查 DoH 或 DNS。',
-          style: AppTextStyle.footnote
-              .of(context)
-              .copyWith(color: colors.onSurfaceVariant),
-        ),
+          const SizedBox(height: ExpressiveTokens.space2),
+          Text(
+            '这是站源自己的验证，不是 MAZHA 的网盘账号授权。',
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: ExpressiveTokens.space1),
+          Text(
+            '扫码无反应时，可在设置里检查 DoH 或 DNS。',
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
         if (controller.errorMessage case final String error) ...<Widget>[
           const SizedBox(height: ExpressiveTokens.space3),
           DecoratedBox(

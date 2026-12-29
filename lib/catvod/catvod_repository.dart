@@ -2038,6 +2038,7 @@ class CatVodRepository {
       headers: content.header,
       refresh: refresh,
       forceProxy: forceProxy,
+      mimeHint: content.format,
     );
     if (url.trim().isEmpty) {
       // 空地址没有可校验/可代理的目标，保留旧行为交给上层给出播放失败提示。
@@ -2066,6 +2067,7 @@ class CatVodRepository {
       url,
       headers: content.header,
       refresh: refresh,
+      mimeHint: content.format,
     );
     if (guardHandoff != null) {
       sourceLog('SOURCE_03_C media.guard_handoff ${guardHandoff.summary()}');
@@ -2093,7 +2095,7 @@ class CatVodRepository {
           headers: content.header,
           refresh: refresh,
           contentLength: probe.contentLength,
-          mimeHint: probe.mime,
+          mimeHint: probe.mime.isNotEmpty ? probe.mime : content.format,
           forceProxy: forceProxy,
         ).withProbe(
           supportsRange: probe.supportsRange,
@@ -2170,6 +2172,7 @@ class CatVodRepository {
     String url, {
     required Map<String, String> headers,
     required MediaRefreshSource refresh,
+    String mimeHint = '',
   }) async {
     final Uri? uri = Uri.tryParse(url.trim());
     if (uri == null || uri.scheme.toLowerCase() != 'http') {
@@ -2183,7 +2186,7 @@ class CatVodRepository {
       return null;
     }
     final String path = uri.path.toLowerCase();
-    final MediaKind kind;
+    MediaKind kind;
     if (path.endsWith('.m3u8')) {
       kind = MediaKind.hls;
     } else if (path.endsWith('.mpd')) {
@@ -2199,6 +2202,13 @@ class CatVodRepository {
     } else {
       kind = MediaKind.unknown;
     }
+    if (kind == MediaKind.unknown && mimeHint.trim().isNotEmpty) {
+      final MediaKind hinted = MediaPlanBuilder.detectKind(
+        url: url,
+        mimeHint: mimeHint,
+      );
+      if (hinted != MediaKind.unknown) kind = hinted;
+    }
     return MediaTransportPlan(
       kind: kind,
       url: url,
@@ -2206,6 +2216,7 @@ class CatVodRepository {
       needsProxy: false,
       proxyReason: '',
       refresh: refresh,
+      mimeHint: mimeHint,
     );
   }
 

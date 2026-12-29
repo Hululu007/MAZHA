@@ -11,9 +11,11 @@ import java.lang.reflect.Field;
  * P14：截获 Guard 自己的扫码/加速系统 Toast，让它们只由统一展示层呈现。
  *
  * <p>Guard 的 {@code InitOrigin.show} 把 Toast 投递到自己的主线程 Handler；二维码
- * 对话框则仍由 Guard 自己创建。这里仅替换该 Handler 对「夸克二维码提示」的分发：
+ * 对话框则仍由 Guard 自己创建。这里仅替换该 Handler 对「站源扫码/加速提示」的分发：
  * 其他 Toast 原样交给原 Looper，不改 Guard 的二维码获取、轮询、字段或关闭回调。
- * 被吞掉的提示由 {@code GuardInteractionBridge} 在统一的 Flutter 面板中展示。</p>
+ * 被吞掉的提示由 {@code GuardInteractionBridge} 在统一的 Flutter 面板中展示。
+ * 夸克、UC、百度、阿里等 Guard Provider 的提示模板共用「扫码 + Doh/DNS」特征，
+ * 因此按提示内容而不是单一 Provider 名称判断。</p>
  */
 public final class GuardToastRouter extends Handler {
     private static final String TAG = "M3CatVod";
@@ -55,7 +57,7 @@ public final class GuardToastRouter extends Handler {
     public void dispatchMessage(Message msg) {
         Runnable callback = msg.getCallback();
         String text = callback == null ? null : toastText(callback);
-        if (isQuarkQrHint(text)) {
+        if (isProviderQrHint(text)) {
             // 二维码原文由 Guard 自己生成并回调；这里只不把重复提示画到系统层。
             Log.i(TAG, "P14 guard toast suppressed");
             return;
@@ -67,17 +69,17 @@ public final class GuardToastRouter extends Handler {
     private static String toastText(Runnable callback) {
         String name = callback.getClass().getName();
         if (!name.startsWith(GUARD_PACKAGE)) return null;
-        if (!name.contains("RunnableC0184qt") && !name.contains("InitOrigin")) return null;
+        if (!name.contains("Runnable") && !name.contains("InitOrigin")) return null;
         try {
             Class<?> type = callback.getClass();
             while (type != null && type != Object.class) {
                 for (Field field : type.getDeclaredFields()) {
                     if (field.getType() != String.class) continue;
-                    String fieldName = field.getName();
-                    if (!"SN".equals(fieldName) && !"yq".equals(fieldName)) continue;
                     field.setAccessible(true);
                     Object value = field.get(callback);
-                    if (value instanceof String) return (String) value;
+                    if (value instanceof String && isProviderQrHint((String) value)) {
+                        return (String) value;
+                    }
                 }
                 type = type.getSuperclass();
             }
@@ -87,9 +89,16 @@ public final class GuardToastRouter extends Handler {
         return null;
     }
 
-    private static boolean isQuarkQrHint(String text) {
+    private static boolean isProviderQrHint(String text) {
         if (text == null) return false;
-        if (!text.contains("夸克") || !text.contains("Doh或DNS")) return false;
-        return text.contains("再扫一次") || text.contains("扫码登录");
+        if (!(text.contains("扫码登录") || text.contains("再扫一次"))) return false;
+        if (!(text.contains("Doh或DNS") || (text.contains("Doh") && text.contains("DNS")))) {
+            return false;
+        }
+        String[] providers = {"夸克", "UC", "百度", "阿里", "优汐", "夸父", "嘟嘟", "网盘"};
+        for (String provider : providers) {
+            if (text.contains(provider)) return true;
+        }
+        return false;
     }
 }

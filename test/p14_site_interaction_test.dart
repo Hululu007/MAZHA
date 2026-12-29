@@ -163,4 +163,108 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('站源验证'), findsOneWidget);
   });
+
+  test('非夸克 Provider 使用各自 APP 名称，updated 事件只更新二维码', () {
+    final controller = SiteInteractionController(
+      dismissGuard: (provider) async => true,
+    );
+    controller.handleEvent(<String, Object?>{
+      'type': 'shown',
+      'id': 'guard-uc',
+      'provider': 'uc',
+      'siteKey': 'WoGG',
+      'siteName': '玩偶哥哥',
+      'mode': 'login',
+      'qrData': 'https://uc.example/first',
+    });
+    expect(controller.active!.providerLabel, 'UC 网盘');
+    expect(controller.active!.scanAppLabel, 'UC 网盘 APP');
+
+    controller.handleEvent(<String, Object?>{
+      'type': 'updated',
+      'id': 'guard-uc',
+      'provider': 'uc',
+      'mode': 'login',
+      'qrData': 'https://uc.example/refreshed',
+    });
+    expect(controller.active!.id, 'guard-uc');
+    expect(controller.active!.qrData, 'https://uc.example/refreshed');
+    expect(controller.active!.siteName, '玩偶哥哥');
+    expect(controller.errorMessage, isNull);
+  });
+
+  testWidgets('Guard 验证方式选择器由统一面板呈现并回调原生选择', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(707, 823);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? selectedId;
+    String? selectedOption;
+    final controller = SiteInteractionController(
+      dismissGuard: (provider) async => true,
+      selectGuardChoice: (id, optionId) async {
+        selectedId = id;
+        selectedOption = optionId;
+        return true;
+      },
+    );
+    controller.handleEvent(<String, Object?>{
+      'type': 'shown',
+      'id': 'guard-choice-1',
+      'kind': 'choice',
+      'provider': 'guard',
+      'siteKey': 'WoGG',
+      'siteName': '玩偶哥哥',
+      'mode': 'login',
+      'options': <Object?>[
+        <String, Object?>{'id': '0', 'label': '夸父扫码登录'},
+        <String, Object?>{'id': '1', 'label': '优汐扫码登录'},
+        <String, Object?>{'id': '2', 'label': '嘟嘟扫码登录'},
+      ],
+    });
+    await tester.pumpWidget(_app(controller));
+    await tester.pumpAndSettle();
+
+    expect(find.text('选择站源验证方式'), findsOneWidget);
+    expect(find.text('选择任意网盘扫码后即可播放'), findsOneWidget);
+    expect(find.text('夸父扫码登录'), findsOneWidget);
+    expect(find.text('优汐扫码登录'), findsOneWidget);
+    expect(find.text('嘟嘟扫码登录'), findsOneWidget);
+
+    await tester.tap(find.text('优汐扫码登录'));
+    await tester.pumpAndSettle();
+    expect(selectedId, 'guard-choice-1');
+    expect(selectedOption, '1');
+    expect(controller.active, isNull);
+    expect(find.text('选择站源验证方式'), findsNothing);
+  });
+
+  testWidgets('输入型站源二维码使用输入文案', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(707, 823);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = SiteInteractionController(
+      dismissGuard: (provider) async => true,
+    );
+    controller.handleEvent(<String, Object?>{
+      'type': 'shown',
+      'id': 'guard-paninput',
+      'provider': 'paninput',
+      'siteKey': 'WoGG',
+      'siteName': '玩偶哥哥',
+      'mode': 'input',
+      'qrData': 'https://pan.example/input',
+    });
+    await tester.pumpWidget(_app(controller));
+    await tester.pumpAndSettle();
+
+    expect(controller.active!.mode, SiteQrMode.input);
+    expect(find.text('站源输入 · 站源输入'), findsNothing);
+    expect(find.text('使用站源指定 APP 扫码完成当前站源输入。'), findsOneWidget);
+    expect(find.text('玩偶哥哥 · 站源输入'), findsOneWidget);
+    expect(find.bySemanticsLabel('站源输入站源输入二维码，请使用对应 APP 扫描'), findsOneWidget);
+  });
 }

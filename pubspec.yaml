@@ -59,6 +59,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # P14-CLOSURE-R1：测试配置用 SetDllDirectoryW 定位 flutter_js 的 QuickJS DLL。
+  ffi: ^2.2.0
   flutter_lints: ^6.0.0
   build_runner: ^2.16.1
   json_serializable: ^6.14.1

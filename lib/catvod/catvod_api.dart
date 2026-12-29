@@ -148,10 +148,15 @@ class CatVodApi {
   ///
   /// 让 Guard 自己执行一次取码流程（清内存会话但不改已保存凭据），用于真机
   /// 复现站源二维码，不参与任何正式播放路径。
-  Future<bool> qaTriggerGuardQr(String siteKey, {String mode = 'login'}) async {
+  Future<bool> qaTriggerGuardQr(
+    String siteKey, {
+    String mode = 'login',
+    String provider = 'quark',
+  }) async {
     final value = await _channel.invokeMethod<bool>('qaTriggerGuardQr', {
       'site': siteKey,
       'mode': mode,
+      'provider': provider,
     });
     return value ?? false;
   }
@@ -262,6 +267,20 @@ class CatVodApi {
     try {
       return await _channel.invokeMethod<bool>('dismissGuardInteraction', {
             'provider': provider,
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// P14：在 Guard 多网盘验证方式选择器中选择一项。原生侧点击原列表项并结束
+  /// 选择器，随后 Guard 自己弹出所选网盘的二维码；这里不伪造二维码或状态。
+  Future<bool> selectGuardChoice(String id, String optionId) async {
+    try {
+      return await _channel.invokeMethod<bool>('selectGuardChoice', {
+            'id': id,
+            'optionId': optionId,
           }) ??
           false;
     } on Object {

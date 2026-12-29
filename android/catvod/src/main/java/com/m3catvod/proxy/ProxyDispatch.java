@@ -60,6 +60,17 @@ public final class ProxyDispatch {
         }
     }
 
+    /** Guard 代理委托：只把已登记的本地路由交给已加载的 Guard jar 处理。 */
+    public interface GuardProxyDelegate {
+        Object[] proxy(Map<String, String> params) throws Exception;
+    }
+
+    private static volatile GuardProxyDelegate guardProxyDelegate;
+
+    public static void setGuardProxyDelegate(GuardProxyDelegate delegate) {
+        guardProxyDelegate = delegate;
+    }
+
     /** 客户端断开 / 服务停止时用来打断上游请求。 */
     public static final class CancelToken {
         public final AtomicBoolean flag = new AtomicBoolean(false);
@@ -177,10 +188,15 @@ public final class ProxyDispatch {
             return resource != null;
         }
 
-        /** 看门狗用：只打断上游 socket，让阻塞中的读立刻返回（不等待正文读完）。 */
+        /** 看门狗用：只打断上游 socket/流，让阻塞中的读立刻返回（不等待正文读完）。 */
         public void abortUpstream() {
             if (resource instanceof UpstreamTransport.Response) {
                 ((UpstreamTransport.Response) resource).abort();
+            } else if (resource != null) {
+                try {
+                    resource.close();
+                } catch (IOException ignored) {
+                }
             }
         }
 
@@ -191,7 +207,7 @@ public final class ProxyDispatch {
             } catch (IOException ignored) {
             }
             try {
-                if (resource != null) resource.close();
+                if (resource != null && resource != body) resource.close();
             } catch (IOException ignored) {
             }
         }
@@ -225,6 +241,10 @@ public final class ProxyDispatch {
         if (doValue == null || doValue.trim().isEmpty()) return text(400, "missing do");
         doValue = doValue.trim();
         if ("ck".equals(doValue)) return text(200, "ok");
+        if ("bili".equals(doValue)) {
+            // Guard 的 Bili 清单/分片可能很大，guard 6678 这条缓冲路径不物化它。
+            return text(501, "bili proxy streams only through the app proxy (port " + safePort(runtime) + ")");
+        }
         String cap = capabilityOf(doValue);
         if (cap == null) return text(400, "unknown do: " + doValue);
         if (!REGISTERED.contains(cap)) return text(501, cap + " not supported");
@@ -259,6 +279,7 @@ public final class ProxyDispatch {
         if (doValue == null || doValue.trim().isEmpty()) return buffered(text(400, "missing do"));
         doValue = doValue.trim();
         if ("ck".equals(doValue)) return buffered(text(200, "ok"));
+        if ("bili".equals(doValue)) return guardReply(params, clientHeaders);
         String cap = capabilityOf(doValue);
         if (cap == null) return buffered(text(400, "unknown do: " + doValue));
         if (!REGISTERED.contains(cap)) return buffered(text(501, cap + " not supported"));
@@ -268,6 +289,112 @@ public final class ProxyDispatch {
             return new Reply(null, MediaStreamProxy.handle(params, token, runtime, clientHeaders));
         }
         return buffered(text(501, cap + " not implemented in batch B2-2a"));
+    }
+
+    /**
+     * Guard jar 自己的本地代理路由（当前仅接入 Bili）。返回的
+     * {@code Object[]{status, contentType, InputStream, headers?}} 按 Guard
+     * 契约转成现有流式响应，原样交给 Media3；不记录 URL 或请求参数值。
+     */
+    private static Reply guardReply(Map<String, String> params, Map<String, String> clientHeaders) {
+        GuardProxyDelegate delegate = guardProxyDelegate;
+        if (delegate == null) {
+            log("PROXY guard route do=bili unavailable");
+            return buffered(text(502, "guard proxy unavailable"));
+        }
+        Map<String, String> forward = new LinkedHashMap<>(params);
+        copyRangeHeader(forward, clientHeaders, "range");
+        copyRangeHeader(forward, clientHeaders, "if-range");
+        Object[] raw;
+        try {
+            raw = delegate.proxy(forward);
+        } catch (Throwable t) {
+            Throwable root = t;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            log("PROXY guard route do=bili failed err=" + t.getClass().getSimpleName()
+                    + " cause=" + root.getClass().getSimpleName());
+            return buffered(text(502, "guard proxy failed"));
+        }
+        Reply reply = fromGuardArray(raw);
+        if (reply.result != null) {
+            log("PROXY guard route do=bili status=" + reply.result.status
+                    + " body=" + reply.result.body.length);
+        } else if (reply.stream != null) {
+            log("PROXY guard route do=bili stream status=" + reply.stream.status);
+        }
+        return reply;
+    }
+
+    private static void copyRangeHeader(Map<String, String> target, Map<String, String> headers,
+                                        String name) {
+        if (headers == null) return;
+        String value = headers.get(name);
+        if (value == null || value.isEmpty() || value.length() > 256) return;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\r' || c == '\n') return;
+        }
+        target.put(name, value);
+    }
+
+    private static Reply fromGuardArray(Object[] raw) {
+        if (raw == null || raw.length < 3) {
+            log("PROXY guard route invalid response");
+            return buffered(text(502, "invalid guard proxy response"));
+        }
+        int status = raw[0] instanceof Number ? ((Number) raw[0]).intValue() : 502;
+        if (status < 100 || status > 599) status = 502;
+        String contentType = raw[1] instanceof String && !((String) raw[1]).isEmpty()
+                ? (String) raw[1] : "application/octet-stream";
+        Map<String, String> extra = guardHeaders(raw.length > 3 ? raw[3] : null);
+        Object body = raw[2];
+        if (body instanceof InputStream) {
+            InputStream stream = (InputStream) body;
+            StreamReply reply = StreamReply.stream(status, contentType, stream, -1,
+                    stream, extra);
+            return new Reply(null, reply);
+        }
+        if (body == null) return buffered(raw(status, contentType, new byte[0]));
+        if (body instanceof byte[]) return buffered(raw(status, contentType, (byte[]) body));
+        if (body instanceof String) {
+            return buffered(raw(status, contentType,
+                    ((String) body).getBytes(StandardCharsets.UTF_8)));
+        }
+        log("PROXY guard route invalid body");
+        return buffered(text(502, "invalid guard proxy body"));
+    }
+
+    private static Map<String, String> guardHeaders(Object raw) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (!(raw instanceof Map)) return out;
+        for (Object item : ((Map<?, ?>) raw).entrySet()) {
+            if (!(item instanceof Map.Entry)) continue;
+            Map.Entry<?, ?> entry = (Map.Entry<?, ?>) item;
+            if (!(entry.getKey() instanceof String) || !(entry.getValue() instanceof String)) continue;
+            String name = ((String) entry.getKey()).trim();
+            String value = (String) entry.getValue();
+            if (name.isEmpty() || value.isEmpty()) continue;
+            if (name.indexOf('\r') >= 0 || name.indexOf('\n') >= 0
+                    || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) continue;
+            String lower = name.toLowerCase(java.util.Locale.ROOT);
+            switch (lower) {
+                case "content-length":
+                case "transfer-encoding":
+                case "content-type":
+                case "connection":
+                case "keep-alive":
+                case "cache-control":
+                case "proxy-authenticate":
+                case "proxy-authorization":
+                case "te":
+                case "trailer":
+                case "upgrade":
+                    continue;
+                default:
+                    out.put(name, value);
+            }
+        }
+        return out;
     }
 
     private static Reply buffered(Result result) {

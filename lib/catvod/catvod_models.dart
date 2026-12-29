@@ -490,6 +490,7 @@ class PlayerContent {
     this.header = const {},
     this.playUrl = '',
     this.jx = '',
+    this.format = '',
     this.transport,
   });
 
@@ -498,6 +499,9 @@ class PlayerContent {
   final Map<String, String> header;
   final String playUrl;
   final String jx;
+
+  /// TVBox/FongMi `format`（如 `application/dash+xml`）；空串表示未声明。
+  final String format;
 
   /// C3：这条地址的传输计划（是否需要代理、Range、有效期、刷新来源）。
   ///
@@ -513,6 +517,7 @@ class PlayerContent {
     header: header,
     playUrl: playUrl,
     jx: jx,
+    format: format,
     transport: transport,
   );
 
@@ -523,6 +528,7 @@ class PlayerContent {
     header: header,
     playUrl: playUrl,
     jx: jx,
+    format: format,
     transport: transport?.withUrl(proxied),
   );
 
@@ -532,6 +538,7 @@ class PlayerContent {
     header: Map<String, String>.unmodifiable(next),
     playUrl: playUrl,
     jx: jx,
+    format: format,
     transport: transport,
   );
 
@@ -541,24 +548,67 @@ class PlayerContent {
     header: header,
     playUrl: playUrl,
     jx: jx,
+    format: format,
     transport: plan,
   );
 
   factory PlayerContent.fromJson(Map<String, dynamic> json) {
-    final header = json['header'];
     return PlayerContent(
       parse: int.tryParse(_str(json['parse'])) ?? 0,
-      url: _str(json['url']),
+      url: _playerUrl(json['url']),
       playUrl: _str(json['playUrl']),
       jx: _str(json['jx']),
-      header: header is Map
-          ? {
-              for (final entry in header.entries)
-                entry.key.toString(): entry.value.toString(),
-            }
-          : const {},
+      format: _str(json['format']).trim(),
+      header: _playerHeader(json['header']),
     );
   }
+}
+
+/// TVBox/FongMi 的 `url` 兼容三种形态：字符串、成对 [名称, 地址, ...] 数组，
+/// 以及 Url 对象（`values: [{n, v}]` + `position`）。Guard 的 B 站源把地址
+/// 放在第一对的值里；直接 `toString()` 会把整个数组拼成非法 URL。
+String _playerUrl(Object? value) {
+  if (value is String) return value.trim();
+  if (value is List) {
+    for (var i = 0; i + 1 < value.length; i += 2) {
+      final String candidate = _str(value[i + 1]).trim();
+      if (candidate.isNotEmpty) return candidate;
+    }
+    return '';
+  }
+  if (value is Map) {
+    final values = value['values'];
+    if (values is List) {
+      final int position = int.tryParse(_str(value['position'])) ?? 0;
+      if (position >= 0 && position < values.length) {
+        final item = values[position];
+        if (item is Map) return _str(item['v']).trim();
+        return _str(item).trim();
+      }
+    }
+    return '';
+  }
+  return _str(value).trim();
+}
+
+/// Guard/Spider 可能把请求头作为 JSON 字符串返回（FongMi 的 HeaderAdapter
+/// 同时接受字符串和对象）；这里统一成 Map，无法解析时保持空表，不伪造请求头。
+Map<String, String> _playerHeader(Object? value) {
+  Object? decoded = value;
+  if (decoded is String) {
+    final String text = decoded.trim();
+    if (text.isEmpty) return const {};
+    try {
+      decoded = jsonDecode(text);
+    } on FormatException {
+      return const {};
+    }
+  }
+  if (decoded is! Map) return const {};
+  return {
+    for (final entry in decoded.entries)
+      entry.key.toString(): _str(entry.value),
+  };
 }
 
 String _str(Object? value) => value?.toString() ?? '';

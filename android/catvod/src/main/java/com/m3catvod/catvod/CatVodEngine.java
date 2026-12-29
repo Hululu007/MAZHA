@@ -1,14 +1,17 @@
 package com.m3catvod.catvod;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.util.Log;
+import android.view.View;
 
 import com.github.catvod.Proxy;
 import com.github.catvod.Runtime;
 import com.github.catvod.crawler.Spider;
 import com.m3catvod.catvod.spiderhost.SpiderHostException;
 import com.m3catvod.catvod.spiderhost.SpiderHostService;
+import com.m3catvod.proxy.ProxyDispatch;
 import com.m3catvod.proxy.ProxyRuntime;
 
 import org.json.JSONArray;
@@ -83,6 +86,8 @@ public final class CatVodEngine {
     private volatile String guardInteractionSiteName = "";
     private volatile String guardInteractionRealName = "";
     private volatile ClassLoader guardInteractionLoader;
+    /** P14-CLOSURE-R1：已确认包含 Guard ProxyOrigin 的 jar 加载器。 */
+    private volatile ClassLoader guardProxyLoader;
     /** P13：最近一次进入 playerContent 的真实 Guard 类加载器，用于核对本地代理归属。 */
     /**
      * P13：真实 Guard playerContent 最近返回的回环媒体地址。Guard 的播放器返回
@@ -337,6 +342,7 @@ public final class CatVodEngine {
     }
 
     private CatVodEngine() {
+        ProxyDispatch.setGuardProxyDelegate(this::guardProxy);
     }
 
     // ── P2/S6-2：给适配层（com.m3catvod.adapter.LegacyBridge）用的只读访问器 ──
@@ -531,6 +537,7 @@ public final class CatVodEngine {
         destroyAll();
         sites.clear();
         siteLoaders.clear();
+        guardProxyLoader = null;
         sites.putAll(nextSites);
         com.github.catvod.net.HostMap.putAll(hostList);
         // 内核 OkHttp 由 :kernel 提供，域名改写通过 NetHooks 扩展点注入（S3）
@@ -1651,6 +1658,18 @@ public final class CatVodEngine {
      * 模式都只改 Guard 单例的内存字段，不动持久化凭据与 panCookies。</p>
      */
     public boolean qaTriggerGuardQr(String key, String mode) throws Exception {
+        return qaTriggerGuardQr(key, mode, "quark");
+    }
+
+    /**
+     * P14-CLOSURE-R1：按 Guard Provider 触发真实取码流程。
+     *
+     * <p>quark 沿用 P14 的 W/ee 处理；uc 调 lF.tl()；baidu 调 N0.j()；
+     * aliyun 调 i3.G4()；choice 在独立线程调 oE.SN()（它必须在非主线程运行，
+     * 否则 Guard 自己会直接返回 false）。所有方法都由 Guard 自己实现二维码，
+     * 这里只反射触发，不构造任何二维码内容。</p>
+     */
+    public boolean qaTriggerGuardQr(String key, String mode, String provider) throws Exception {
         Spider spider = spider(key);
         if (spider == null) {
             throw new IllegalStateException("spider not loaded: " + key);
@@ -1675,16 +1694,82 @@ public final class CatVodEngine {
         guardInteractionRealName = real.getClass().getSimpleName();
         guardInteractionLoader = loader;
         GuardToastRouter.install(loader);
-        Class<?> jClass = Class.forName("com.github.catvod.spider.merge.J", true, loader);
-        Object j = jClass.getMethod("g1").invoke(null);
-        if (j == null) throw new IllegalStateException("guard singleton missing");
         boolean accelerate = mode != null && "accelerate".equalsIgnoreCase(mode);
-        String savedCookie = panCookies.getOrDefault("quark", "");
-        jClass.getField("W").set(j, accelerate ? savedCookie : "");
-        jClass.getField("ee").set(j, "");
-        jClass.getMethod("nQ").invoke(j);
+        String normalized = normalizeGuardProvider(provider);
+        if (normalized.isEmpty()) normalized = "quark";
+        if ("choice".equals(normalized)) {
+            if (!accelerate) {
+                clearGuardLoginForChooser(loader);
+            }
+            final ClassLoader guardLoader = loader;
+            Thread chooser = new Thread(() -> {
+                try {
+                    Class<?> oe = Class.forName(
+                            "com.github.catvod.spider.merge.oE", true, guardLoader);
+                    Object result = oe.getMethod("SN").invoke(null);
+                    Log.i(TAG, "P14 QA guard chooser result=" + result);
+                } catch (Throwable error) {
+                    Log.i(TAG, "P14 QA guard chooser failed: "
+                            + error.getClass().getSimpleName());
+                }
+            }, "p14-guard-chooser");
+            chooser.setDaemon(true);
+            chooser.start();
+            Log.i(TAG, "P14 QA guard chooser started site=" + spider.getClass().getSimpleName()
+                    + " real=" + real.getClass().getSimpleName());
+            return true;
+        }
+        if ("uc".equals(normalized)) {
+            Class<?> lfClass = Class.forName("com.github.catvod.spider.merge.lF", true, loader);
+            Object lf = lfClass.getMethod("Zm").invoke(null);
+            if (lf == null) throw new IllegalStateException("guard uc singleton missing");
+            if (!accelerate) lfClass.getField("Gc").set(lf, "");
+            lfClass.getMethod("tl").invoke(lf);
+        } else if ("baidu".equals(normalized)) {
+            Class<?> n0Class = Class.forName("com.github.catvod.spider.merge.N0", true, loader);
+            Object n0 = n0Class.getMethod("Nl").invoke(null);
+            if (n0 == null) throw new IllegalStateException("guard baidu singleton missing");
+            if (!accelerate) {
+                try {
+                    Class<?> sessionClass = Class.forName(
+                            "com.github.catvod.spider.merge.B1", true, loader);
+                    Object fresh = sessionClass.getConstructor().newInstance();
+                    n0Class.getField("W").set(n0, fresh);
+                } catch (Throwable error) {
+                    Log.i(TAG, "P14 QA guard baidu session clear skipped: "
+                            + error.getClass().getSimpleName());
+                }
+            }
+            n0Class.getMethod("j").invoke(n0);
+        } else if ("aliyun".equals(normalized)) {
+            Class<?> aliClass = Class.forName("com.github.catvod.spider.merge.i3", true, loader);
+            Object ali = aliClass.getMethod("v").invoke(null);
+            if (ali == null) throw new IllegalStateException("guard aliyun singleton missing");
+            if (!accelerate) {
+                try {
+                    Field zH = aliClass.getField("zH");
+                    zH.set(ali, "");
+                } catch (Throwable error) {
+                    Log.i(TAG, "P14 QA guard aliyun state clear skipped: "
+                            + error.getClass().getSimpleName());
+                }
+            }
+            aliClass.getMethod("G4").invoke(ali);
+        } else if ("quark".equals(normalized)) {
+            Class<?> jClass = Class.forName("com.github.catvod.spider.merge.J", true, loader);
+            Object j = jClass.getMethod("g1").invoke(null);
+            if (j == null) throw new IllegalStateException("guard singleton missing");
+            String savedCookie = panCookies.getOrDefault("quark", "");
+            jClass.getField("W").set(j, accelerate ? savedCookie : "");
+            jClass.getField("ee").set(j, "");
+            jClass.getMethod("nQ").invoke(j);
+        } else {
+            Log.i(TAG, "P14 QA guard QR unsupported provider=" + normalized);
+            return false;
+        }
         Log.i(TAG, "P14 QA guard QR trigger site=" + spider.getClass().getSimpleName()
                 + " real=" + real.getClass().getSimpleName()
+                + " provider=" + normalized
                 + " mode=" + (accelerate ? "accelerate" : "login"));
         return true;
     }
@@ -1790,6 +1875,172 @@ public final class CatVodEngine {
         if (loader != null) guardInteractionLoader = loader;
     }
 
+    /**
+     * P14-QA chooser：只有三个 Guard 会话都为空且 oE.yq=false 时，
+     * Guard 的“选择任意网盘扫码后即可播放”选择器才会保持显示等待扫码。
+     * 只清进程内 Guard 字段，不动 MAZHA 自己的持久化凭据。
+     */
+    private void clearGuardLoginForChooser(ClassLoader loader) {
+        try {
+            Class<?> oeClass = Class.forName(
+                    "com.github.catvod.spider.merge.oE", true, loader);
+            Field yq = oeClass.getField("yq");
+            yq.setBoolean(null, false);
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 QA guard chooser reset flag skipped: "
+                    + error.getClass().getSimpleName());
+        }
+        try {
+            Class<?> jClass = Class.forName(
+                    "com.github.catvod.spider.merge.J", true, loader);
+            Object j = jClass.getMethod("g1").invoke(null);
+            jClass.getField("W").set(j, "");
+            jClass.getField("ee").set(j, "");
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 QA guard chooser reset quark skipped: "
+                    + error.getClass().getSimpleName());
+        }
+        try {
+            Class<?> lfClass = Class.forName(
+                    "com.github.catvod.spider.merge.lF", true, loader);
+            Object lf = lfClass.getMethod("Zm").invoke(null);
+            lfClass.getField("Gc").set(lf, "");
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 QA guard chooser reset uc skipped: "
+                    + error.getClass().getSimpleName());
+        }
+        try {
+            Class<?> n0Class = Class.forName(
+                    "com.github.catvod.spider.merge.N0", true, loader);
+            Object n0 = n0Class.getMethod("Nl").invoke(null);
+            Class<?> sessionClass = Class.forName(
+                    "com.github.catvod.spider.merge.B1", true, loader);
+            Object fresh = sessionClass.getConstructor().newInstance();
+            n0Class.getField("W").set(n0, fresh);
+        } catch (Throwable error) {
+            Log.i(TAG, "P14 QA guard chooser reset baidu skipped: "
+                    + error.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * P14-CLOSURE-R1：返回 Guard 各 Provider 当前打开的二维码对话框的
+     * DecorView（provider → View）。只读取已显示的原生 Dialog，不创建/不
+     * 伪造二维码；桥接层再按 View 身份解码，避免把任意 URL 当成 Guard 二维码。
+     */
+    public Map<String, Object> guardOpenQrDialogs() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        ClassLoader loader = guardInteractionLoader;
+        if (loader == null) return out;
+        putGuardDialog(out, "quark", loader,
+                "com.github.catvod.spider.merge.J", "g1", "SN");
+        putGuardDialog(out, "uc", loader,
+                "com.github.catvod.spider.merge.lF", "Zm", "i");
+        putGuardDialog(out, "baidu", loader,
+                "com.github.catvod.spider.merge.N0", "Nl", "SN");
+        putGuardDialog(out, "aliyun", loader,
+                "com.github.catvod.spider.merge.i3", "v", "tF");
+        try {
+            Class<?> panClass = Class.forName("com.github.catvod.spider.Pan", true, loader);
+            Field ow = panClass.getDeclaredField("OW");
+            ow.setAccessible(true);
+            View view = guardDialogView(ow.get(null));
+            if (view != null) out.put("paninput", view);
+        } catch (Throwable ignored) {
+        }
+        try {
+            Object bili = findGuardSpider("Bili");
+            if (bili != null) {
+                Field g1 = findGuardField(bili.getClass(), "g1");
+                if (g1 != null) {
+                    View view = guardDialogView(g1.get(bili));
+                    if (view != null) out.put("bili", view);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private void putGuardDialog(Map<String, Object> out, String provider, ClassLoader loader,
+                                String className, String getter, String fieldName) {
+        try {
+            Object dialog = guardSingletonDialog(loader, className, getter, fieldName);
+            View view = guardDialogView(dialog);
+            if (view != null) out.put(provider, view);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private Object guardSingletonDialog(ClassLoader loader, String className,
+                                        String getter, String fieldName) throws Exception {
+        Class<?> clazz = Class.forName(className, true, loader);
+        Object host = clazz.getMethod(getter).invoke(null);
+        if (host == null) return null;
+        Field field = clazz.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.get(host);
+    }
+
+    private View guardDialogView(Object value) {
+        if (!(value instanceof Dialog)) return null;
+        Dialog dialog = (Dialog) value;
+        if (!dialog.isShowing() || dialog.getWindow() == null) return null;
+        return dialog.getWindow().getDecorView();
+    }
+
+    private Object findGuardSpider(String simpleName) {
+        for (Spider spider : spiders.values()) {
+            Object found = findNestedSpider(spider, simpleName, 0);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private Object findNestedSpider(Spider root, String simpleName, int depth) {
+        if (root == null || depth > 3) return null;
+        if (simpleName.equals(root.getClass().getSimpleName())) return root;
+        for (Class<?> c = root.getClass();
+             c != null && c != Spider.class && c != Object.class;
+             c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (!Spider.class.isAssignableFrom(field.getType())) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(root);
+                    if (value instanceof Spider && value != root) {
+                        Object found = findNestedSpider(
+                                (Spider) value, simpleName, depth + 1);
+                        if (found != null) return found;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
+    private Field findGuardField(Class<?> clazz, String name) {
+        for (Class<?> c = clazz; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                Field field = c.getDeclaredField(name);
+                field.setAccessible(true);
+                return field;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeGuardProvider(String provider) {
+        String value = provider == null ? ""
+                : provider.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("ali".equals(value)) return "aliyun";
+        if ("chooser".equals(value) || "choice".equals(value)) return "choice";
+        return value;
+    }
+
     /** P14：供原生交互桥读取当前 Guard 站点标签（不含任何凭据）。 */
     public Map<String, Object> guardInteractionInfo() {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -1805,7 +2056,9 @@ public final class CatVodEngine {
      * 仅用于展示层如实标注；无法判断时按更保守的登录文案显示。
      */
     public String guardQrHintMode(String provider) {
-        if (!"quark".equalsIgnoreCase(String.valueOf(provider))) return "login";
+        String normalized = normalizeGuardProvider(provider);
+        if ("paninput".equals(normalized)) return "input";
+        if (!"quark".equals(normalized)) return "login";
         try {
             ClassLoader loader = guardInteractionLoader;
             if (loader == null) return "login";
@@ -1831,23 +2084,53 @@ public final class CatVodEngine {
      * OnDismissListener（清理 b/Zm/zH 等状态）与扫码成功后的清理是同一条路径。
      */
     public boolean dismissGuardQr(String provider) {
-        if (provider != null && !provider.isEmpty()
-                && !"quark".equalsIgnoreCase(provider)) {
-            return false;
-        }
+        String normalized = normalizeGuardProvider(provider);
+        if (normalized.isEmpty()) normalized = "quark";
+        if ("choice".equals(normalized) || "guard".equals(normalized)) return false;
         try {
             ClassLoader loader = guardInteractionLoader;
             if (loader == null) return false;
-            Class<?> jClass = Class.forName(
-                    "com.github.catvod.spider.merge.J", true, loader);
-            Object j = jClass.getMethod("g1").invoke(null);
-            if (j == null) return false;
-            Field sn = jClass.getDeclaredField("SN");
-            sn.setAccessible(true);
-            Object dialog = sn.get(j);
-            if (dialog == null) return false;
-            dialog.getClass().getMethod("dismiss").invoke(dialog);
-            Log.i(TAG, "P14 guard QR dismissed provider=quark");
+            Object dialog;
+            switch (normalized) {
+                case "quark":
+                    dialog = guardSingletonDialog(loader,
+                            "com.github.catvod.spider.merge.J", "g1", "SN");
+                    break;
+                case "uc":
+                    dialog = guardSingletonDialog(loader,
+                            "com.github.catvod.spider.merge.lF", "Zm", "i");
+                    break;
+                case "baidu":
+                    dialog = guardSingletonDialog(loader,
+                            "com.github.catvod.spider.merge.N0", "Nl", "SN");
+                    break;
+                case "aliyun":
+                    dialog = guardSingletonDialog(loader,
+                            "com.github.catvod.spider.merge.i3", "v", "tF");
+                    break;
+                case "paninput": {
+                    Class<?> panClass = Class.forName(
+                            "com.github.catvod.spider.Pan", true, loader);
+                    Field ow = panClass.getDeclaredField("OW");
+                    ow.setAccessible(true);
+                    dialog = ow.get(null);
+                    break;
+                }
+                case "bili": {
+                    Object bili = findGuardSpider("Bili");
+                    Field g1 = bili == null ? null
+                            : findGuardField(bili.getClass(), "g1");
+                    dialog = g1 == null ? null : g1.get(bili);
+                    break;
+                }
+                default:
+                    return false;
+            }
+            if (!(dialog instanceof Dialog)) return false;
+            Dialog nativeDialog = (Dialog) dialog;
+            if (!nativeDialog.isShowing()) return false;
+            nativeDialog.dismiss();
+            Log.i(TAG, "P14 guard QR dismissed provider=" + normalized);
             return true;
         } catch (Throwable error) {
             Log.i(TAG, "P14 guard QR dismiss failed: "
@@ -1931,6 +2214,73 @@ public final class CatVodEngine {
         }
     }
 
+    /**
+     * P14-CLOSURE-R1：PlayerContent 响应的脱敏结构日志。
+     *
+     * <p>只保留键名、类型、长度、数值/布尔；URL 类字符串再经过
+     * {@link LogSafe#describe(String)}，其它字符串不输出内容。
+     * 用于定位 Guard 返回的持久 issue，同时避免把地址/票据写进日志。
+     */
+    private static String playerShape(String raw) {
+        if (raw == null) return "null";
+        try {
+            JSONObject root = new JSONObject(raw);
+            return "s" + playerShape(root, 0);
+        } catch (Throwable ignored) {
+            return "not-json";
+        }
+    }
+
+    private static String playerShape(JSONObject root, int depth) {
+        if (root == null) return "{}";
+        StringBuilder sb = new StringBuilder("{");
+        java.util.Iterator<String> it = root.keys();
+        int fields = 0;
+        while (it.hasNext() && fields < 24) {
+            String key = it.next();
+            if (sb.length() > 1) sb.append(',');
+            sb.append(LogSafe.token(key)).append('=');
+            sb.append(playerShapeValue(key, root.opt(key), depth));
+            fields++;
+        }
+        if (it.hasNext()) sb.append(", ...");
+        return sb.append('}').toString();
+    }
+
+    private static String playerShapeValue(String key, Object value, int depth) {
+        if (value == null || value == JSONObject.NULL) return "null";
+        if (value instanceof JSONObject) {
+            return depth >= 2 ? "{...}" : playerShape((JSONObject) value, depth + 1);
+        }
+        if (value instanceof JSONArray) {
+            return "[n=" + ((JSONArray) value).length() + "]";
+        }
+        if (value instanceof String) {
+            String s = (String) value;
+            if ("url".equalsIgnoreCase(key) || "playUrl".equalsIgnoreCase(key)
+                    || "danmaku".equalsIgnoreCase(key)) {
+                return LogSafe.describe(s);
+            }
+            if (("format".equalsIgnoreCase(key) || "flag".equalsIgnoreCase(key)
+                    || "type".equalsIgnoreCase(key)) && s.length() <= 32) {
+                StringBuilder safe = new StringBuilder();
+                for (int i = 0; i < s.length(); i++) {
+                    char c = s.charAt(i);
+                    if (Character.isLetterOrDigit(c) || c == '.' || c == '_' || c == '-'
+                            || c == '/' || c == '+') {
+                        safe.append(c);
+                    } else {
+                        safe.append('?');
+                    }
+                }
+                return '"' + safe.toString() + '"';
+            }
+            return "s(len=" + s.length() + ")";
+        }
+        if (value instanceof Number || value instanceof Boolean) return String.valueOf(value);
+        return value.getClass().getSimpleName();
+    }
+
     private static void setPrivateField(Class<?> type, Object target, String name, String value)
             throws Exception {
         if (value.isEmpty()) return;
@@ -1950,19 +2300,45 @@ public final class CatVodEngine {
         }
     }
 
-    /** P13：记住真实 Guard 本次 playerContent 返回的回环媒体地址（有界，不落盘）。 */
+    /**
+     * P14-CLOSURE-R1：Guard 的 `url` 可能是 FongMi 的 `[名称, 地址, ...]` 数组，
+     * 也可能是字符串或 `{values:[{n,v}], position}`；只登记本次真实返回的回环地址。
+     */
     private void rememberGuardPlayerUrl(String raw, Spider spider) {
         if (spider == null || !spider.getClass().getSimpleName().endsWith("Guard")) return;
         if (raw == null || raw.isEmpty()) return;
         try {
             JSONObject root = new JSONObject(raw);
-            String url = root.optString("url", "").trim();
-            if (!isLoopbackHttp(url)) return;
-            guardPlayerUrls.remove(url);
-            guardPlayerUrls.addFirst(url);
-            while (guardPlayerUrls.size() > 32) guardPlayerUrls.pollLast();
+            rememberGuardUrlValue(root.opt("url"));
         } catch (Throwable ignored) {
         }
+    }
+
+    private void rememberGuardUrlValue(Object value) {
+        if (value instanceof String) {
+            rememberGuardUrlCandidate((String) value);
+            return;
+        }
+        if (value instanceof JSONArray) {
+            JSONArray array = (JSONArray) value;
+            for (int i = 0; i < array.length(); i++) rememberGuardUrlValue(array.opt(i));
+            return;
+        }
+        if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            rememberGuardUrlValue(object.opt("url"));
+            rememberGuardUrlValue(object.opt("v"));
+            rememberGuardUrlValue(object.opt("values"));
+        }
+    }
+
+    private void rememberGuardUrlCandidate(String url) {
+        if (url == null) return;
+        url = url.trim();
+        if (!isLoopbackHttp(url)) return;
+        guardPlayerUrls.remove(url);
+        guardPlayerUrls.addFirst(url);
+        while (guardPlayerUrls.size() > 32) guardPlayerUrls.pollLast();
     }
 
     /** P13：只有本次真实 Guard playerContent 返回过的精确回环地址才可放行。 */
@@ -1974,6 +2350,74 @@ public final class CatVodEngine {
         Log.i(TAG, "guard proxy check " + LogSafe.describe(targetUrl)
                 + " base=returned match=" + match);
         return match;
+    }
+
+    private static final String GUARD_PROXY_CLASS = "com.github.catvod.spider.ProxyOrigin";
+
+    /**
+     * P14-CLOSURE-R1：Guard 的 Bili 播放地址使用自己的 {@code do=bili} 路由。
+     * FongMi 的 JarLoader 会把未知 do 交给已加载 jar 的静态 proxy(Map)；这里只
+     * 开放 Guard 自身的 Bili 路由，避免把任意本地参数透传给第三方 jar。
+     */
+    public Object[] guardProxy(Map<String, String> params) throws Exception {
+        String route = params == null ? null : params.get("do");
+        if (!"bili".equals(route)) {
+            throw new IllegalArgumentException("unsupported guard proxy route");
+        }
+        ClassLoader loader = resolveGuardProxyLoader();
+        if (loader == null) throw new ClassNotFoundException(GUARD_PROXY_CLASS);
+        Class<?> origin = Class.forName(GUARD_PROXY_CLASS, true, loader);
+        Method proxy = origin.getMethod("proxy", Map.class);
+        Map<String, String> input = new LinkedHashMap<>();
+        if (params != null) input.putAll(params);
+        try {
+            Object result = proxy.invoke(null, input);
+            if (!(result instanceof Object[])) {
+                throw new IllegalStateException("invalid guard proxy result");
+            }
+            return (Object[]) result;
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw e;
+        }
+    }
+
+    private ClassLoader resolveGuardProxyLoader() {
+        ClassLoader cached = guardProxyLoader;
+        if (cached != null) {
+            try {
+                cached.loadClass(GUARD_PROXY_CLASS);
+                return cached;
+            } catch (Throwable ignored) {
+                guardProxyLoader = null;
+            }
+        }
+        List<ClassLoader> candidates = new ArrayList<>();
+        for (Spider spider : spiders.values()) {
+            if (spider != null) addGuardProxyLoader(candidates, spider.getClass().getClassLoader());
+        }
+        addGuardProxyLoader(candidates, guardInteractionLoader);
+        for (DexClassLoader loader : siteLoaders.values()) addGuardProxyLoader(candidates, loader);
+        addGuardProxyLoader(candidates, dexLoader);
+        addGuardProxyLoader(candidates, fallbackLoader);
+        addGuardProxyLoader(candidates, gaoLoader);
+        for (ClassLoader loader : candidates) {
+            try {
+                loader.loadClass(GUARD_PROXY_CLASS);
+                guardProxyLoader = loader;
+                Log.i(TAG, "guard proxy loader ready");
+                return loader;
+            } catch (Throwable ignored) {
+            }
+        }
+        Log.w(TAG, "guard proxy loader missing");
+        return null;
+    }
+
+    private static void addGuardProxyLoader(List<ClassLoader> candidates, ClassLoader loader) {
+        if (loader != null && !candidates.contains(loader)) candidates.add(loader);
     }
 
     public String player(String key, String flag, String id, List<String> vipFlags)
@@ -1992,6 +2436,7 @@ public final class CatVodEngine {
             // P2-08A：不再打印 playerContent 原文（内含 url），只留长度与结构。
             Log.i(TAG, LogSafe.playerResult(key, raw));
             if (current != null && current.getClass().getSimpleName().endsWith("Guard")) {
+                Log.i(TAG, "player[" + LogSafe.token(key) + "] shape=" + playerShape(raw));
                 String msg = guardMessage(raw);
                 if (!msg.isEmpty()) Log.i(TAG, "player[" + LogSafe.token(key) + "] guardMsg=" + msg);
             }
