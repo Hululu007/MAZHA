@@ -1,0 +1,6 @@
+﻿R1 unit/regression tests: +67 All tests passed! (p15finalr1_regression1.log)
+R1 focused tests: +11 All tests passed! (p15fix_tests2.log)
+analyze: 0 errors; 2 pre-existing unused-import warnings in lib/providers/tmdb_providers.dart (p15fix_analyze2.log)
+Device Fold6 build 2596: filtered Discover candidates (2024 + 科幻) load with 2024 TMDB cards; Search 'dune' results render; long-press opens radial menu; radial details opens unified detail; Dune VOD playback runs fullscreen.
+Glass/video capture regression: +24 All tests passed! (p15fr1_glass_capture_regression.log, TEST_EXIT=0)
+Full lib analyze: 365 issues (pre-existing info/warning), 0 errors (p15fr1_analyze_lib.log)

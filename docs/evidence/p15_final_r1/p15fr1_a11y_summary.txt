@@ -1,0 +1,13 @@
+P15-FINAL-R1 accessibility semantics summary
+Source: p15fr1_a11y.xml, uiautomator dump after searching "dune" on build 2596 (Fold6 SM-W9025 inner display, 707.0x822.9dp, ROTATION_0).
+
+Parsing note: the dump contains literal double quotes inside Flutter content-desc attributes, so a strict XML parser rejects it; counts below were produced with regex over the node attributes.
+
+Counts: nodes=59, clickable=true 36, long-clickable=true 15, non-empty text nodes=1 (the search EditText value "dune").
+- Search box: class android.widget.EditText, text="dune", clickable=true, focused=true, bounds [294,143][1683,227].
+- Scope/filter chips: android.widget.Button nodes with content-desc (全部/电影/剧集/动漫/综艺/其他) and selected=true/false; selected="true" observed on 全部.
+- Source chips: content-desc includes source icon/name and result count, clickable=true.
+- Search result cards: 15 android.widget.Button nodes, clickable=true and long-clickable=true, e.g. first card bounds [42,712][375,1308], content-desc contains title + source ("071-072 ... · Bili合集集合..."). This exposes the same shared radial-action entry that is triggered by a real long press.
+- Dock buttons: 点播源/发现/记录/搜索/我的 are Button nodes with content-desc; 搜索 reports selected=true on this screen.
+
+Limit: this is static semantics evidence from one screen; it is not a live TalkBack narration/gesture test (TalkBack attempt was blocked by first-run training + lock screen, see p15fr1_talkback_notes.txt).

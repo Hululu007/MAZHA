@@ -1,0 +1,17 @@
+P15-FINAL-R1 TalkBack attempt (results: BLOCKED, no runtime requirement claimed as verified)
+
+Device: Fold6 SM-W9025, build 2596, inner display.
+Component used: com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService.
+
+What was attempted:
+1. Appended the TalkBack component to secure enabled_accessibility_services (keeping carlink, smartmirroring, sreminder).
+2. After ~3 s, `dumpsys accessibility` reported:
+   - 2 : com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService (A11yTool)
+   - Service[label=TalkBack, ... isDefault=true, requestTouchExplorationMode=true, ...]
+   - Enabled services includes TalkBack.
+3. Launched com.m3catvod/.MainActivity. The system brought up TalkBack's first-run TrainingActivity and the device went to the lock screen (Bouncer; mCurrentFocus changed, screenshots p15fr1_talkback_home.png showed the launcher, p15fr1_talkback_home2.png/3.png were black because of the secure lock screen).
+4. No TalkBack gesture/narration session inside MAZHA was completed.
+
+Cleanup: restored enabled_accessibility_services to the original value. Android retained only the carlink and smartmirroring entries; the Samsung reminder service entry was dropped by the system. accessibility_enabled remained 1. Font/animation/rotation/display settings were restored separately (see p15fr1_layout_notes.txt).
+
+Conclusion: TalkBack runtime testing is BLOCKED on this device/run. The static semantics tree (p15fr1_a11y.xml, summary in p15fr1_a11y_summary.txt) shows Button content-desc labels, selected state, and long-clickable result cards, but that is not a substitute for a live TalkBack check.

@@ -4,6 +4,8 @@
 阶段目标：在 MAZHA 既有架构上移植 MaterialGlass 玻璃组件与 Lumora Discover / Details / Search 体验，保留既有底部导航、源管理、播放器架构、Spider/Guard、网盘、元数据缓存与用户状态。
 基线 HEAD：`2708ad06a93cb0e0cac55ad63dfa6745cc1cad2f`（P14 收口）
 
+> 后续更新：P15-FINAL-R1 已修复本报告记录的部分限制（候选区 TMDB 异常、Discover 年份/类型筛选、搜索页结果长按径向），并新增视频过滤与三页面差距审查，见 [MAZHA_P15_FINAL_R1.md](MAZHA_P15_FINAL_R1.md)。本报告保留 P15（build 2593）时点的历史验收状态。
+
 ## 0. 结论摘要
 
 | 主题 | 结果 | 说明 |

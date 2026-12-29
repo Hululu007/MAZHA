@@ -1,0 +1,8 @@
+﻿STABILITY_STATUS=DONE
+START=2026-12-29 18:07:56
+SAMPLES=31 (0..30 every 60s, 30 min span)
+DEVICE=Fold6 SM-W9025 inner 1856x2160 420dpi
+APP=com.m3catvod build 2596 (versionCode 4596)
+METHOD=real Bilibili VOD playback via UnifiedDetail continue; SurfaceFlinger --latency parsed for last frame window; meminfo/battery/top activity sampled each minute; KEYCODE_WAKEUP each sample
+END=2026-12-29 18:37:57
+

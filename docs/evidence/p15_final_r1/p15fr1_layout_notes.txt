@@ -1,0 +1,36 @@
+P15-FINAL-R1 device accessibility / adaptive layout notes (Fold6 SM-W9025, build 2596 / versionCode 4596)
+
+200% font (settings system font_scale=2.0, ROTATION_0 inner 1856x2160)
+- p15fr1_font200_home.png, p15fr1_font200_discover.png (WeChat heads-up banner briefly overlaid), p15fr1_font200_discover2.png (clean after hero loaded).
+- Observed: title/filter labels/dock/FAB/menu still readable and tappable; no Flutter overflow banner or crash. Not a pixel-by-pixel layout audit.
+- Restored font_scale=1.0.
+
+Reduce motion (global transition_animation_scale=window_animation_scale=animator_duration_scale=0)
+- p15fr1_reduce_motion_discover.png, p15fr1_reduce_motion_fab.png (FAB tapped, capture after ~700 ms).
+- Observed: app launch, Discover and FAB menu (3 items) remained usable with system animations set to 0. Static screenshots cannot prove "instant" timing; widget tests cover reduced-motion snap paths.
+- Restored all three scales to 1.
+
+Outer display (cmd device_state state 0; 968x2376 px, 368.8x905.1dp, ROTATION_0)
+- p15fr1_outer_home.png / p15fr1_outer_home.xml; p15fr1_outer_discover.png; p15fr1_outer_search.png / p15fr1_outer_search.xml.
+- Horizontal bottom dock node centers: 点播源 (176,2240), 发现 (330,2240), 记录 (484,2240), 搜索 (638,2240), 我的 (792,2240).
+- Discover: year/genre filter chips and FAB visible; Search: glass input + recent/source hot words visible. Hero was still loading in the captured outer Discover frame.
+- Caveat: this is the DeviceStateManager fold-state switch to the real outer panel, not a physically folded/closed device action.
+
+Half-open (cmd device_state state 2)
+- print-state returned 2; wm size remained 1856x2160 and p15fr1_halfopen.png shows the normal full inner-width Search layout; no distinct hinge/tent split geometry was produced. Software state command accepted but not a valid physical hinge fold test.
+- Restored state 3 (opened).
+
+Split-screen attempt
+- `am start --windowingMode 3 -n com.m3catvod/.MainActivity` produced topResumedActivity with mWindowingMode=3 but mBounds=Rect(0, 0 - 1856, 2160) (full screen) - p15fr1_split.png is not a real two-app split.
+- Launching Settings with --windowingMode 4 opened Settings full screen (p15fr1_split2.png); no side-by-side split was achieved. Marked BLOCKED (no true split-screen evidence).
+
+Landscape
+- settings user_rotation=1 with accelerometer_rotation=0; screenshots are 2160x1856: p15fr1_landscape_home.png, p15fr1_landscape_discover.png (hero loading placeholder; filters/FAB/dock visible). No crash/overflow observed.
+- Restored user_rotation=0, accelerometer_rotation=1.
+
+Device settings cleanup
+- font_scale=1.0; animation scales=1; screen_off_timeout=30000; svc power stayon false (restored after testing); device_state=3; outer panel not active.
+- Note: at the end, enabling TalkBack triggered its first-run training and the device returned to a lock screen; the app remained the resumed activity behind it. See p15fr1_talkback_notes.txt.
+
+Stability note
+- 30-min sampler ran while real Bilibili VOD was playing (see p15fr1_stability_meta.txt/csv/summary.txt). End HUD captured in play_hud.png showed 11:14 / -01:08; the series likely auto-advanced/looped, but episode transitions were not instrumented, so do not report an exact episode-transition count.

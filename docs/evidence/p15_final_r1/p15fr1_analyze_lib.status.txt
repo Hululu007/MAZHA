@@ -1,0 +1,2 @@
+﻿ANALYZE_EXIT=1 (365 pre-existing info/warning lint issues)
+ERROR_COUNT=0

@@ -1,0 +1,16 @@
+﻿STABILITY_SUMMARY
+samples=31 start=2026-12-29 18:07:56 end=2026-12-29 18:37:56
+battery_level_start=99 end=99
+battery_temp_c_min_avg_max=31.00 / 31.43 / 31.90
+pss_kb_first_avg_max_last=661104 / 675431.096774194 / 694517 / 679622
+pss_delta_last_minus_first_kb=18518
+frames_per_min_min_avg_max=126.00 / 126.65 / 127.00
+fps_min_avg_max=29.90 / 36.45 / 40.50
+lat_avg_ms_sample_min_avg_max=12.51 / 13.20 / 13.69
+lat_max_ms_max=23.51
+gap_avg_ms_sample_min_avg_max=24.66 / 27.71 / 33.39
+gap_max_ms_max=83.32
+gaps_gt33ms_per_sample_min_avg_max=41.00 / 62.42 / 93.00
+top_activity_non_app_samples=0
+wakefulness_non_awake_samples=0
+note=SurfaceFlinger layer frame cadence and present latency are measured for a real Bilibili VOD playback (feature-menu-heavy content, not a decoder FPS benchmark); gfxinfo was not used.
