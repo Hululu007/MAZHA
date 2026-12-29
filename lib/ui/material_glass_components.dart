@@ -5,9 +5,12 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/physics.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
+import 'package:m3_catvod/ui/goo.dart';
+import 'package:m3_catvod/ui/liquid_glass.dart';
 import 'package:m3_catvod/ui/material_glass.dart';
 import 'package:m3_catvod/ui/material_glass_motion.dart';
 import 'package:m3_catvod/ui/motion.dart';
+import 'package:m3_catvod/ui/surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Material Glass 组件尺寸（对应参考实现的圆形图标按钮阶梯）。
@@ -1059,7 +1062,9 @@ class _MaterialGlassRadialOverlayState
 ///
 /// 这是 P15 对 `GlassMediaControls` 的生产组件移植。它沿用参考实现的
 /// 96dp 高、64dp 侧键、128dp 主键和 8dp 间距；暂停时侧键收在播放键后，
-/// 播放时向两侧展开。播放器 HUD 仍由既有 P9 播放架构承载，本组件不替换它。
+/// 播放时向两侧展开。三个按钮在同一 [GooSurface] 中，展开途中按
+/// `60dp × 4t(1−t)` 合并成一张平滑并集玻璃，停稳后恢复各自轮廓。
+/// 播放器 HUD 仍由既有 P9 播放架构承载，本组件不替换它。
 class MaterialGlassMediaControls extends StatelessWidget {
   const MaterialGlassMediaControls({
     super.key,
@@ -1088,6 +1093,10 @@ class MaterialGlassMediaControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool reduce = ExpressiveSpringProfile.reduceMotionOf(context);
+    final bool glass = LiquidGlassScope.of(context) && !forceFallback;
+    final LiquidGlassStyle? style = glass
+        ? LiquidGlassStyle.tinted(scheme, scheme.surfaceContainerHigh)
+        : null;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: playing ? 1 : 0, end: playing ? 1 : 0),
       duration: reduce
@@ -1100,37 +1109,56 @@ class MaterialGlassMediaControls extends StatelessWidget {
         final double shrink = ((collapse - 0.35) / 0.65)
             .clamp(0.0, 1.0)
             .toDouble();
-        final double sideAlpha = (1 - collapse / 0.2)
+        final double sideScale = 1 - shrink;
+        // Containers stay full-size while traveling. Only the icons fade
+        // before the side buttons shrink away behind the play button.
+        final double sideIconAlpha = (1 - collapse / 0.2)
             .clamp(0.0, 1.0)
             .toDouble();
-        final double sideScale = 1 - shrink;
+        final double travel = MaterialGlassMotion.travelBell(expanded);
         final double totalWidth =
             playWidth + (sideWidth + spacing) * 2 * expanded;
+        final double playX = expanded * (sideWidth + spacing);
+        final double forwardX =
+            playX + playWidth - sideWidth + expanded * (sideWidth + spacing);
         final BorderRadius sideRadius = BorderRadius.circular(height / 2);
         final BorderRadius playRadius = BorderRadius.circular(
           playing ? playingCorner : height / 2,
         );
 
         Widget side({
+          required double left,
           required IconData icon,
           required String label,
           required VoidCallback onTap,
         }) {
-          final Widget surface = MaterialGlassPressSurface(
-            height: height,
-            width: sideWidth,
-            borderRadius: sideRadius,
-            semanticLabel: label,
-            onTap: onTap,
-            enabled: playing,
-            forceFallback: forceFallback,
-            child: Icon(icon, size: sideIconSize, color: scheme.onSurface),
+          final Widget pane = Transform.scale(
+            scale: sideScale,
+            child: GooPane(
+              child: _GooMediaButton(
+                width: sideWidth,
+                height: height,
+                borderRadius: sideRadius,
+                label: label,
+                enabled: playing,
+                iconAlpha: sideIconAlpha,
+                onTap: onTap,
+                child: Icon(
+                  icon,
+                  size: sideIconSize,
+                  color: scheme.onSurface.withValues(alpha: sideIconAlpha),
+                ),
+              ),
+            ),
           );
-          return ExcludeSemantics(
-            excluding: !playing,
-            child: Opacity(
-              opacity: sideAlpha,
-              child: Transform.scale(scale: sideScale, child: surface),
+          return Positioned(
+            left: left,
+            top: 0,
+            width: sideWidth,
+            height: height,
+            child: ExcludeSemantics(
+              excluding: !playing,
+              child: IgnorePointer(ignoring: !playing, child: pane),
             ),
           );
         }
@@ -1138,47 +1166,119 @@ class MaterialGlassMediaControls extends StatelessWidget {
         return SizedBox(
           width: totalWidth,
           height: height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: <Widget>[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IgnorePointer(
-                  ignoring: !playing,
-                  child: side(
+          child: GooSurface(
+            glass: style,
+            color: SurfaceLevel.block.colorOf(scheme),
+            blend: MaterialGlassMotion.travelMergeRadius * travel,
+            child: SizedBox(
+              width: totalWidth,
+              height: height,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: <Widget>[
+                  side(
+                    left: 0,
                     icon: Icons.replay_10_rounded,
                     label: '后退 10 秒',
                     onTap: onReplay,
                   ),
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: IgnorePointer(
-                  ignoring: !playing,
-                  child: side(
+                  side(
+                    left: forwardX,
                     icon: Icons.forward_10_rounded,
                     label: '前进 10 秒',
                     onTap: onForward,
                   ),
-                ),
+                  Positioned(
+                    left: playX,
+                    top: 0,
+                    width: playWidth,
+                    height: height,
+                    child: GooPane(
+                      child: _GooMediaButton(
+                        width: playWidth,
+                        height: height,
+                        borderRadius: playRadius,
+                        label: playing ? '暂停' : '播放',
+                        selected: playing,
+                        onTap: () => onPlayingChanged(!playing),
+                        child: Icon(
+                          playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: playIconSize,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              MaterialGlassPressSurface(
-                height: height,
-                width: playWidth,
-                borderRadius: playRadius,
-                selected: playing,
-                semanticLabel: playing ? '暂停' : '播放',
-                onTap: () => onPlayingChanged(!playing),
-                forceFallback: forceFallback,
-                child: Icon(
-                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  size: playIconSize,
-                  color: scheme.onSurface,
-                ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 一页共用的玻璃媒体按钮：不自行绘制玻璃，只负责按压、命中与语义。
+class _GooMediaButton extends StatelessWidget {
+  const _GooMediaButton({
+    required this.width,
+    required this.height,
+    required this.borderRadius,
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.enabled = true,
+    this.selected = false,
+    this.iconAlpha = 1,
+  });
+
+  final double width;
+  final double height;
+  final BorderRadius borderRadius;
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+  final bool enabled;
+  final bool selected;
+  final double iconAlpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final BorderRadius pressedRadius = BorderRadius.circular(
+      MaterialGlassMotion.pressCorner(height),
+    );
+    return MaterialGlassPress(
+      enabled: enabled,
+      onTap: onTap,
+      semanticLabel: label,
+      haptic: ExpressiveHapticLevel.selection,
+      selected: selected,
+      builder: (BuildContext context, double press, bool focused) {
+        final double t = press.clamp(0.0, 1.0).toDouble();
+        final BorderRadius shape = BorderRadius.lerp(
+          borderRadius,
+          pressedRadius,
+          t,
+        )!;
+        return Transform.scale(
+          scale: MaterialGlassMotion.pressScale(press),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: selected
+                    ? scheme.primary.withValues(alpha: 0.16 * iconAlpha)
+                    : const Color(0x00000000),
+                borderRadius: shape,
               ),
-            ],
+              child: Center(child: child),
+            ),
           ),
         );
       },

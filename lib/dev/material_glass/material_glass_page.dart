@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:m3_catvod/dev/material_glass/material_glass.dart';
+import 'package:m3_catvod/ui/material_glass_components.dart';
 import 'package:m3_catvod/ui/expressive/expressive_sheets.dart';
 import 'package:m3_catvod/ui/expressive/expressive_spring_profile.dart';
 import 'package:m3_catvod/ui/expressive/expressive_tokens.dart';
@@ -9,6 +11,7 @@ import 'package:m3_catvod/ui/surface.dart';
 import 'package:m3_catvod/ui/system_overlay.dart';
 import 'package:m3_catvod/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 /// 合成样片场景：只用于制造可读性压力（亮底、高饱和、暗场），不是媒体资源。
 enum MaterialGlassScene {
@@ -59,6 +62,16 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
 
   late final AnimationController _ambient;
 
+  /// Same Mixkit sand scene the MaterialGlass sample uses for its MediaPlayer
+  /// scene. Loading it as a real texture lets the glass capture path prove
+  /// itself against moving video instead of a synthetic painter.
+  static final Uri _videoUri = Uri.parse(
+    'https://assets.mixkit.co/videos/1173/1173-1080.mp4',
+  );
+
+  VideoPlayerController? _video;
+  bool _videoReady = false;
+
   // Studio/probe exemption: synthetic motion loop period; registered in
   // MAZHA_DESIGN_TOKENS.md §10 (prototype review only).
   static const Duration _sampleLoop = Duration(seconds: 16);
@@ -67,6 +80,7 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
   MaterialGlassScene _scene = MaterialGlassScene.vivid;
   MaterialGlassContentMode _mode = MaterialGlassContentMode.player;
   bool _playing = true;
+  bool _showMergeLab = false;
   bool _reducedMotion = false;
   bool _systemReduceMotion = false;
   double _progress = 0.28;
@@ -78,6 +92,41 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
     _tier = widget.tier.value;
     widget.tier.addListener(_handleTierChanged);
     _ambient = AnimationController(vsync: this, duration: _sampleLoop);
+    unawaited(_prepareVideo());
+  }
+
+  Future<void> _prepareVideo() async {
+    final VideoPlayerController controller = VideoPlayerController.networkUrl(
+      _videoUri,
+    );
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _video = controller;
+        _videoReady = true;
+      });
+      if (_playing) {
+        await controller.play();
+      }
+    } on Object {
+      await controller.dispose();
+    }
+  }
+
+  void _syncVideoPlayback() {
+    final VideoPlayerController? video = _video;
+    if (video == null || !_videoReady) return;
+    if (_playing) {
+      unawaited(video.play());
+    } else {
+      unawaited(video.pause());
+    }
   }
 
   @override
@@ -91,6 +140,7 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
   void dispose() {
     widget.tier.removeListener(_handleTierChanged);
     _ambient.dispose();
+    unawaited(_video?.dispose());
     super.dispose();
   }
 
@@ -137,18 +187,37 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
       _playing = !_playing;
     });
     _syncAmbient();
+    _syncVideoPlayback();
   }
 
   void _seekBy(double delta) {
     setState(() {
       _progress = (_progress + delta).clamp(0.0, 1.0).toDouble();
     });
+    final VideoPlayerController? video = _video;
+    if (video != null && _videoReady) {
+      final Duration duration = video.value.duration;
+      final Duration target = Duration(
+        milliseconds:
+            (video.value.position.inMilliseconds +
+                    duration.inMilliseconds * delta)
+                .round()
+                .clamp(0, duration.inMilliseconds),
+      );
+      unawaited(video.seekTo(target));
+    }
   }
 
   void _cycleRate() {
     setState(() {
       _rateIndex = (_rateIndex + 1) % _rates.length;
     });
+    final double? speed = double.tryParse(
+      _rates[_rateIndex].replaceAll('×', ''),
+    );
+    if (speed != null) {
+      unawaited(_video?.setPlaybackSpeed(speed));
+    }
   }
 
   void _selectTier(MaterialGlassTier tier) {
@@ -304,6 +373,41 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
                                         CrossAxisAlignment.start,
                                     children: <Widget>[
                                       Text(
+                                        '合并控制条实验室',
+                                        style: AppTextStyle.body
+                                            .of(context)
+                                            .copyWith(color: scheme.onSurface),
+                                      ),
+                                      Text(
+                                        '在真实视频上显示 MaterialGlassMediaControls；'
+                                        '展开/收起时验证 60dp travel merge',
+                                        style: AppTextStyle.footnote
+                                            .of(context)
+                                            .copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Switch(
+                                  key: const Key('material-glass-merge-lab'),
+                                  value: _showMergeLab,
+                                  onChanged: (bool value) => apply(() {
+                                    setState(() => _showMergeLab = value);
+                                  }),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: ExpressiveTokens.space4),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
                                         '减少动效',
                                         style: AppTextStyle.body
                                             .of(context)
@@ -371,16 +475,31 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
             fit: StackFit.expand,
             children: <Widget>[
               if (_mode == MaterialGlassContentMode.player)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    key: const Key('material-glass-synthetic-video'),
-                    painter: _ScenePainter(
-                      animation: _ambient,
-                      scene: _scene,
-                      scheme: scheme,
+                if (_videoReady && _video != null)
+                  RepaintBoundary(
+                    key: const Key('material-glass-video'),
+                    child: SizedBox.expand(
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: _video!.value.size.width,
+                          height: _video!.value.size.height,
+                          child: VideoPlayer(_video!),
+                        ),
+                      ),
                     ),
-                  ),
-                )
+                  )
+                else
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      key: const Key('material-glass-synthetic-video'),
+                      painter: _ScenePainter(
+                        animation: _ambient,
+                        scene: _scene,
+                        scheme: scheme,
+                      ),
+                    ),
+                  )
               else
                 _EpisodeList(scheme: scheme),
               IgnorePointer(child: _EdgeScrim(scheme: scheme)),
@@ -401,6 +520,24 @@ class _MaterialGlassPrototypePageState extends State<MaterialGlassPrototypePage>
                         effectiveReduce: effectiveReduce,
                       ),
                       const Spacer(),
+                      if (_showMergeLab &&
+                          _mode == MaterialGlassContentMode.player)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: ExpressiveTokens.space2,
+                          ),
+                          child: MaterialGlassMediaControls(
+                            key: const Key('material-glass-merge-lab-controls'),
+                            playing: _playing,
+                            onPlayingChanged: (bool value) {
+                              if (value != _playing) {
+                                _togglePlay();
+                              }
+                            },
+                            onReplay: () => _seekBy(-10 / 1440),
+                            onForward: () => _seekBy(10 / 1440),
+                          ),
+                        ),
                       _BottomDeck(
                         progress: _progress,
                         playing: _playing,

@@ -25,6 +25,7 @@ class GooSurface extends StatelessWidget {
     this.glass,
     required this.color,
     this.shadows = const [],
+    this.blend,
     required this.child,
   });
 
@@ -33,6 +34,13 @@ class GooSurface extends StatelessWidget {
 
   /// Cast only outside the surface, as one under glass would show through.
   final List<BoxShadow> shadows;
+
+  /// Fixed neck length in logical pixels between neighboring panes.
+  ///
+  /// When null, the default press-driven blend is kept. A traveling control
+  /// can pass `travelMergeRadius * bell(t)` so panes merge only mid-trip and
+  /// separate again once settled.
+  final double? blend;
   final Widget child;
 
   static bool of(BuildContext context) =>
@@ -56,6 +64,7 @@ class GooSurface extends StatelessWidget {
         glass: glass,
         color: color,
         shadows: shadows,
+        blend: blend,
         child: child,
       ),
     );
@@ -117,16 +126,23 @@ class _GooSurfaceBox extends SingleChildRenderObjectWidget {
     required this.glass,
     required this.color,
     required this.shadows,
+    required this.blend,
     super.child,
   });
 
   final LiquidGlassStyle? glass;
   final Color color;
   final List<BoxShadow> shadows;
+  final double? blend;
 
   @override
   _RenderGooSurface createRenderObject(BuildContext context) =>
-      _RenderGooSurface(glass: glass, color: color, shadows: shadows);
+      _RenderGooSurface(
+        glass: glass,
+        color: color,
+        shadows: shadows,
+        blend: blend,
+      );
 
   @override
   void updateRenderObject(
@@ -136,7 +152,8 @@ class _GooSurfaceBox extends SingleChildRenderObjectWidget {
     renderObject
       ..glass = glass
       ..color = color
-      ..shadows = shadows;
+      ..shadows = shadows
+      ..blend = blend;
   }
 }
 
@@ -147,9 +164,11 @@ class _RenderGooSurface extends RenderProxyBox {
     required LiquidGlassStyle? glass,
     required Color color,
     required List<BoxShadow> shadows,
+    required double? blend,
   }) : _glass = glass,
        _color = color,
-       _shadows = shadows;
+       _shadows = shadows,
+       _blend = blend;
 
   final _panes = <_RenderGooPane>{};
   late final _pane = LiquidGlassPane(markNeedsPaint);
@@ -183,6 +202,18 @@ class _RenderGooSurface extends RenderProxyBox {
       return;
     }
     _shadows = value;
+    markNeedsPaint();
+  }
+
+  double? _blend;
+  set blend(double? value) {
+    final double? next = value is double && value.isFinite
+        ? (value < 0 ? 0 : value)
+        : null;
+    if (next == _blend) {
+      return;
+    }
+    _blend = next;
     markNeedsPaint();
   }
 
@@ -224,9 +255,10 @@ class _RenderGooSurface extends RenderProxyBox {
     final blends = [
       for (var index = 1; index < panes.length; index++)
         _inRow(panes[index - 1].rect, panes[index].rect)
-            ? _restBlend +
-                  _pressBlend *
-                      math.max(panes[index - 1].lift, panes[index].lift)
+            ? _blend ??
+                  _restBlend +
+                      _pressBlend *
+                          math.max(panes[index - 1].lift, panes[index].lift)
             : 0.0,
     ];
     final bounds = pills.reduce((a, b) => a.expandToInclude(b));
