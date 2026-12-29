@@ -66,6 +66,11 @@ class _SearchViewState extends ConsumerState<SearchView> {
   static const _historyKey = 'search_history';
   static const _scopeKey = 'search_scope';
   static const _activeSitePrefKey = 'search_active_site';
+  static const _yearKey = 'search_year';
+  static const _genreKey = 'search_genre';
+  static const _sortKey = 'search_sort';
+  static const _keywordKey = 'search_keyword';
+  static const int _pageSize = 24;
 
   final _controller = TextEditingController();
   final FocusNode _focus = FocusNode();
@@ -75,6 +80,10 @@ class _SearchViewState extends ConsumerState<SearchView> {
   String? _activeSiteKey;
   List<String> _history = const [];
   SearchScope _scope = SearchScope.all;
+  SearchYearFilter _yearFilter = SearchYearFilter.any;
+  String? _genreFilter;
+  SearchSort _sort = SearchSort.relevance;
+  int _visibleCount = _pageSize;
 
   /// 沉浸式头部状态：聚焦、有输入文字或有关键词时切到搜索栏形态。
   bool get _searching =>
@@ -123,16 +132,48 @@ class _SearchViewState extends ConsumerState<SearchView> {
       return;
     }
     final String? site = prefs.getString(_activeSitePrefKey);
+    final String savedGenre = (prefs.getString(_genreKey) ?? '').trim();
+    final String savedKeyword = (prefs.getString(_keywordKey) ?? '').trim();
+    final bool restoreKeyword =
+        savedKeyword.isNotEmpty && _keyword.isEmpty && _controller.text.isEmpty;
+    String? pendingRestore;
     setState(() {
       _history = prefs.getStringList(_historyKey) ?? const [];
       _scope = SearchScope.fromValue(prefs.getString(_scopeKey));
       _activeSiteKey = (site == null || site.isEmpty) ? null : site;
+      _yearFilter = SearchYearFilter.fromValue(prefs.getString(_yearKey));
+      _genreFilter = savedGenre.isEmpty ? null : savedGenre;
+      _sort = SearchSort.fromValue(prefs.getString(_sortKey));
+      if (restoreKeyword) {
+        _keyword = savedKeyword;
+        pendingRestore = savedKeyword;
+      }
     });
+    if (pendingRestore != null) {
+      _controller.value = TextEditingValue(
+        text: pendingRestore!,
+        selection: TextSelection.collapsed(offset: pendingRestore!.length),
+      );
+    }
   }
 
   Future<void> _persistFilters() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_scopeKey, _scope.value);
+    await prefs.setString(_yearKey, _yearFilter.value);
+    final String? genre = _genreFilter;
+    if (genre == null || genre.isEmpty) {
+      await prefs.remove(_genreKey);
+    } else {
+      await prefs.setString(_genreKey, genre);
+    }
+    await prefs.setString(_sortKey, _sort.value);
+    final String keyword = _keyword.trim();
+    if (keyword.isEmpty) {
+      await prefs.remove(_keywordKey);
+    } else {
+      await prefs.setString(_keywordKey, keyword);
+    }
     final String? site = _activeSiteKey;
     if (site == null || site.isEmpty) {
       await prefs.remove(_activeSitePrefKey);
@@ -150,10 +191,17 @@ class _SearchViewState extends ConsumerState<SearchView> {
         currentSite != null &&
         session.hits.any(
           (hit) =>
-              hit.sourceKey == currentSite && next.matches(hit.vod.typeName),
+              hit.sourceKey == currentSite &&
+              next.matches(hit.vod.typeName) &&
+              SearchResultFilters.matches(
+                hit,
+                year: _yearFilter,
+                genre: _genreFilter,
+              ),
         );
     setState(() {
       _scope = next;
+      _visibleCount = _pageSize;
       if (!keepSite) {
         _activeSiteKey = null;
       }
@@ -165,7 +213,63 @@ class _SearchViewState extends ConsumerState<SearchView> {
     if (key == _activeSiteKey) {
       return;
     }
-    setState(() => _activeSiteKey = key);
+    setState(() {
+      _activeSiteKey = key;
+      _visibleCount = _pageSize;
+    });
+    unawaited(_persistFilters());
+  }
+
+  void _setYearFilter(SearchYearFilter next) {
+    if (next == _yearFilter) return;
+    unawaited(ExpressiveHaptics.selection());
+    setState(() {
+      _yearFilter = next;
+      _visibleCount = _pageSize;
+    });
+    unawaited(_persistFilters());
+  }
+
+  void _setGenreFilter(String? next) {
+    final String? normalized = (next == null || next.trim().isEmpty)
+        ? null
+        : next.trim();
+    if (normalized == _genreFilter) return;
+    unawaited(ExpressiveHaptics.selection());
+    setState(() {
+      _genreFilter = normalized;
+      _visibleCount = _pageSize;
+    });
+    unawaited(_persistFilters());
+  }
+
+  void _setSort(SearchSort next) {
+    if (next == _sort) return;
+    unawaited(ExpressiveHaptics.selection());
+    setState(() {
+      _sort = next;
+      _visibleCount = _pageSize;
+    });
+    unawaited(_persistFilters());
+  }
+
+  void _showMore(int total) {
+    if (_visibleCount >= total) return;
+    setState(() {
+      _visibleCount = math.min(total, _visibleCount + _pageSize);
+    });
+  }
+
+  void _clearAllFilters() {
+    unawaited(ExpressiveHaptics.press());
+    setState(() {
+      _scope = SearchScope.all;
+      _yearFilter = SearchYearFilter.any;
+      _genreFilter = null;
+      _sort = SearchSort.relevance;
+      _activeSiteKey = null;
+      _visibleCount = _pageSize;
+    });
     unawaited(_persistFilters());
   }
 
@@ -185,7 +289,14 @@ class _SearchViewState extends ConsumerState<SearchView> {
     final text = _controller.text.trim();
     _debounce?.cancel();
     if (text.isEmpty) {
-      setState(() => _keyword = '');
+      final bool hadKeyword = _keyword.isNotEmpty;
+      setState(() {
+        _keyword = '';
+        _visibleCount = _pageSize;
+      });
+      if (hadKeyword) {
+        unawaited(_persistFilters());
+      }
       return;
     }
     // 边打边搜：400ms 内没有新输入才发请求
@@ -199,11 +310,19 @@ class _SearchViewState extends ConsumerState<SearchView> {
     if (trimmed.isEmpty) {
       return;
     }
-    setState(() => _keyword = trimmed);
+    _debounce?.cancel();
+    final bool changed = trimmed != _keyword;
+    setState(() {
+      _keyword = trimmed;
+      if (changed) {
+        _visibleCount = _pageSize;
+      }
+    });
     // 地址/配置输入不走片名搜索，也不占最近搜索历史。
     if (remember && !looksLikeVodLinkInput(trimmed)) {
       unawaited(_remember(trimmed));
     }
+    unawaited(_persistFilters());
   }
 
   /// 进入 MAZHA 统一详情页（P3-2）：TMDB 资料 + 这部作品的全部真实站源资源。
@@ -321,6 +440,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
     setState(() {
       _keyword = '';
       _activeSiteKey = null;
+      _visibleCount = _pageSize;
     });
     unawaited(_persistFilters());
   }
@@ -334,6 +454,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
     setState(() {
       _keyword = '';
       _activeSiteKey = null;
+      _visibleCount = _pageSize;
     });
     unawaited(_persistFilters());
   }
@@ -514,6 +635,105 @@ class _SearchViewState extends ConsumerState<SearchView> {
     );
   }
 
+  /// 本地结果筛选条：年份、类型（来自真实 vod_type/vod_tag）、排序。
+  /// 只对当前已加载的搜索结果生效，不额外发网络请求。
+  Widget _resultFilterBar(
+    BuildContext context, {
+    required List<SearchGenreOption> genres,
+  }) {
+    final AppStrings s = _s(context);
+    final List<String> genreValues = <String>[
+      '',
+      for (final SearchGenreOption option in genres) option.label,
+    ];
+    final String? selectedGenre = _genreFilter;
+    if (selectedGenre != null && !genreValues.contains(selectedGenre)) {
+      genreValues.add(selectedGenre);
+    }
+    final bool active =
+        _yearFilter.isActive ||
+        _genreFilter != null ||
+        _sort != SearchSort.relevance;
+    return SingleChildScrollView(
+      key: const ValueKey('search-result-filters'),
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+      child: Row(
+        children: <Widget>[
+          PopupMenuButton<SearchYearFilter>(
+            key: const ValueKey('search-year-filter'),
+            tooltip: s.id('search.yearFilter'),
+            initialValue: _yearFilter,
+            onSelected: _setYearFilter,
+            itemBuilder: (BuildContext menuContext) =>
+                <PopupMenuEntry<SearchYearFilter>>[
+                  for (final SearchYearFilter value in SearchYearFilter.values)
+                    PopupMenuItem<SearchYearFilter>(
+                      value: value,
+                      child: Text(s.id(value.labelKey)),
+                    ),
+                ],
+            child: _FilterPill(
+              label: s.id('search.yearFilter'),
+              value: s.id(_yearFilter.labelKey),
+              active: _yearFilter.isActive,
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            key: const ValueKey('search-genre-filter'),
+            tooltip: s.id('search.genreFilter'),
+            initialValue: _genreFilter ?? '',
+            onSelected: (String value) =>
+                _setGenreFilter(value.isEmpty ? null : value),
+            itemBuilder: (BuildContext menuContext) => <PopupMenuEntry<String>>[
+              for (final String value in genreValues)
+                PopupMenuItem<String>(
+                  value: value,
+                  child: Text(value.isEmpty ? s.id('search.genreAny') : value),
+                ),
+            ],
+            child: _FilterPill(
+              label: s.id('search.genreFilter'),
+              value: _genreFilter ?? s.id('search.genreAny'),
+              active: _genreFilter != null,
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<SearchSort>(
+            key: const ValueKey('search-sort-filter'),
+            tooltip: s.id('search.sortFilter'),
+            initialValue: _sort,
+            onSelected: _setSort,
+            itemBuilder: (BuildContext menuContext) =>
+                <PopupMenuEntry<SearchSort>>[
+                  for (final SearchSort value in SearchSort.values)
+                    PopupMenuItem<SearchSort>(
+                      value: value,
+                      child: Text(s.id(value.labelKey)),
+                    ),
+                ],
+            child: _FilterPill(
+              label: s.id('search.sortFilter'),
+              value: s.id(_sort.labelKey),
+              active: _sort != SearchSort.relevance,
+            ),
+          ),
+          if (active) ...<Widget>[
+            const SizedBox(width: 8),
+            ExpressiveButton(
+              key: const ValueKey('search-clear-filters'),
+              variant: ExpressiveButtonVariant.text,
+              size: ExpressiveButtonSize.small,
+              label: s.id('search.clearFilter'),
+              onPressed: _clearAllFilters,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildBody(
     BuildContext context,
     bool noSites,
@@ -647,7 +867,14 @@ class _SearchViewState extends ConsumerState<SearchView> {
         : session.hits
               .where((hit) => _scope.matches(hit.vod.typeName))
               .toList(growable: false);
-    if (scopedHits.isEmpty) {
+    final genres = SearchResultFilters.genreOptions(scopedHits);
+    final resultFilter = _resultFilterBar(context, genres: genres);
+    final filteredHits = SearchResultFilters.apply(
+      scopedHits,
+      year: _yearFilter,
+      genre: _genreFilter,
+    );
+    if (filteredHits.isEmpty) {
       final Widget body = !session.done
           ? _SearchProgress(
               keyword: keyword,
@@ -661,14 +888,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
                 variant: ExpressiveButtonVariant.text,
                 size: ExpressiveButtonSize.small,
                 label: _s(context).id('search.clearFilter'),
-                onPressed: () {
-                  unawaited(ExpressiveHaptics.press());
-                  setState(() {
-                    _scope = SearchScope.all;
-                    _activeSiteKey = null;
-                  });
-                  unawaited(_persistFilters());
-                },
+                onPressed: _clearAllFilters,
               ),
             );
       if (compact) {
@@ -679,6 +899,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
             SliverToBoxAdapter(
               child: _scopeFilterBar(context, session, compact: true),
             ),
+            SliverToBoxAdapter(child: resultFilter),
             SliverFillRemaining(hasScrollBody: false, child: body),
           ],
         );
@@ -687,16 +908,13 @@ class _SearchViewState extends ConsumerState<SearchView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _scopeFilterBar(context, session),
+          resultFilter,
           Expanded(child: body),
         ],
       );
     }
-    // 上面一排「全部 / 各源」分类签，下面是海报墙。
-    //
-    // P3-1：默认「全部」——跨站源保守去重后每个作品只出现一次，
-    // 角标显示有几个来源；点进去先选来源，再进该源真实详情。
     final counts = <String, int>{};
-    for (final hit in scopedHits) {
+    for (final hit in filteredHits) {
       counts.update(hit.sourceKey, (count) => count + 1, ifAbsent: () => 1);
     }
     final ranked = <SourceSearchState>[
@@ -705,11 +923,10 @@ class _SearchViewState extends ConsumerState<SearchView> {
           source.copyWith(resultCount: counts[source.sourceKey]),
     ];
     // 稳定顺序：同名作品（年份不同、按保守策略不合并）排在一起，便于用户分辨。
-    final groups = [...groupAggregateHits(scopedHits)]
-      ..sort((a, b) {
-        final byTitle = a.title.compareTo(b.title);
-        return byTitle != 0 ? byTitle : a.year.compareTo(b.year);
-      });
+    final groups = SearchResultFilters.sortGroups(
+      groupAggregateHits(filteredHits),
+      _sort,
+    );
     final groupOf = <String, SearchGroup>{
       for (final group in groups)
         for (final hit in group.hits) hit.identity: group,
@@ -719,15 +936,20 @@ class _SearchViewState extends ConsumerState<SearchView> {
             ranked.any((s) => s.sourceKey == _activeSiteKey)
         ? _activeSiteKey
         : null;
-    final visibleHits = active == null
+    final activeHits = active == null
         ? const <AggregateHit>[]
-        : scopedHits
-              .where((hit) => hit.sourceKey == active)
-              .toList(growable: false);
-    final itemCount = active == null ? groups.length : visibleHits.length;
+        : SearchResultFilters.sortHits(
+            filteredHits
+                .where((hit) => hit.sourceKey == active)
+                .toList(growable: false),
+            _sort,
+          );
+    final totalCount = active == null ? groups.length : activeHits.length;
+    final itemCount = math.min(_visibleCount, totalCount);
+    final bool hasMore = itemCount < totalCount;
     Widget buildItem(BuildContext context, int index) {
       if (active != null) {
-        final hit = visibleHits[index];
+        final hit = activeHits[index];
         final group = groupOf[hit.identity];
         final String itemTitle = hit.vod.vodName.isEmpty
             ? group?.title ?? ''
@@ -831,6 +1053,33 @@ class _SearchViewState extends ConsumerState<SearchView> {
           crossAxisSpacing: 10,
           childAspectRatio: 0.56,
         );
+    final Widget? loadMoreButton = hasMore
+        ? ExpressiveButton(
+            key: const ValueKey('search-load-more'),
+            variant: ExpressiveButtonVariant.text,
+            size: ExpressiveButtonSize.small,
+            label: _s(context).idf('search.loadMore', <String, String>{
+              'shown': '$itemCount',
+              'total': '$totalCount',
+            }),
+            onPressed: () => _showMore(totalCount),
+          )
+        : null;
+    final Widget loadMore = hasMore
+        ? SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                6,
+                16,
+                shellTailGap(context) + 8,
+              ),
+              child: Center(child: loadMoreButton),
+            ),
+          )
+        : SliverToBoxAdapter(
+            child: SizedBox(height: shellTailGap(context) + 4),
+          );
 
     if (compact) {
       // 矮窗 / 键盘占用时把筛选与海报墙放进同一个可滚动区域：
@@ -841,10 +1090,11 @@ class _SearchViewState extends ConsumerState<SearchView> {
         slivers: <Widget>[
           SliverToBoxAdapter(child: scopeFilter),
           const SliverToBoxAdapter(child: SizedBox(height: 2)),
+          SliverToBoxAdapter(child: resultFilter),
           SliverToBoxAdapter(child: sourceFilter),
           if (status != null) SliverToBoxAdapter(child: status),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, shellTailGap(context)),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             sliver: SliverGrid(
               gridDelegate: gridDelegate,
               delegate: SliverChildBuilderDelegate(
@@ -853,6 +1103,7 @@ class _SearchViewState extends ConsumerState<SearchView> {
               ),
             ),
           ),
+          loadMore,
         ],
       );
     }
@@ -861,18 +1112,29 @@ class _SearchViewState extends ConsumerState<SearchView> {
       children: [
         scopeFilter,
         const SizedBox(height: 2),
+        resultFilter,
         sourceFilter,
         if (status != null) status,
         const SizedBox(height: 6),
         Expanded(
           child: GridView.builder(
             // P11：末尾让出底部导航（横栏占满必须让，竖挂浮条按自身高度让）。
-            padding: EdgeInsets.fromLTRB(16, 4, 16, shellTailGap(context)),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              hasMore ? 4 : shellTailGap(context),
+            ),
             gridDelegate: gridDelegate,
             itemCount: itemCount,
             itemBuilder: buildItem,
           ),
         ),
+        if (loadMoreButton != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, shellTailGap(context) + 4),
+            child: Center(child: loadMoreButton),
+          ),
       ],
     );
   }
@@ -912,6 +1174,52 @@ class _SearchViewState extends ConsumerState<SearchView> {
             'count': '${sources.length}',
           });
     return [if (year.isNotEmpty) year, sourceText].join(' · ');
+  }
+}
+
+/// 本地筛选/排序的胶囊按钮（显示当前值）。
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    required this.label,
+    required this.value,
+    required this.active,
+  });
+
+  final String label;
+  final String value;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = context.colorScheme;
+    final Color foreground = active ? cs.primary : cs.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      label: '$label: $value',
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: active
+              ? cs.primaryContainer.withValues(alpha: 0.72)
+              : cs.surfaceContainerHighest.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              '$label · $value',
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: foreground),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.arrow_drop_down_rounded, size: 20, color: foreground),
+          ],
+        ),
+      ),
+    );
   }
 }
 
