@@ -22,6 +22,7 @@ import 'tmdb_retry.dart';
 import 'tmdb_settings.dart';
 import 'tmdb_module.dart';
 import 'tmdb_models.dart';
+import 'tmdb_resolve_result.dart';
 
 /// 搜索结果缓存键：语言、地区与图片语言不同的请求必须彼此隔离。
 ///
@@ -467,21 +468,37 @@ class TmdbClient {
 
   /// 按标题/原名/年份/类型匹配一部作品；无把握返回 null。
   Future<TmdbInfo?> resolve(TmdbQuery query) async {
-    if (!configured) {
-      return null;
-    }
-    final candidate = await _search(query);
-    if (candidate == null) {
-      return null;
-    }
-    return _detail(candidate);
+    return (await resolveWithDiagnostics(query)).info;
   }
 
-  Future<TmdbCandidate?> _search(TmdbQuery query) async {
+  /// 与 [resolve] 使用同一条搜索/详情与缓存链路，但保留失败分类，供详情页
+  /// 区分「未匹配」与网络/鉴权/解析失败并给出可重试提示。资料层仍不抛错。
+  Future<TmdbResolveResult> resolveWithDiagnostics(TmdbQuery query) async {
+    if (!configured) {
+      return const TmdbResolveResult.notConfigured();
+    }
+    if (query.title.trim().isEmpty && query.originalTitle.trim().isEmpty) {
+      return const TmdbResolveResult.unmatched();
+    }
+    final _TmdbSearchOutcome search = await _searchDetailed(query);
+    final TmdbCandidate? candidate = search.candidate;
+    if (candidate == null) {
+      return TmdbResolveResult(
+        failure: search.failure == TmdbFailureKind.ok
+            ? TmdbFailureKind.match
+            : search.failure,
+        message: search.message,
+      );
+    }
+    // 搜索命中但详情失败：不要把详情错误或解析错误伪装成「没有匹配」。
+    return _detailResult(candidate);
+  }
+
+  Future<_TmdbSearchOutcome> _searchDetailed(TmdbQuery query) async {
     final keywords = <String>{query.title.trim(), query.originalTitle.trim()}
       ..removeWhere((e) => e.isEmpty);
     if (keywords.isEmpty) {
-      return null;
+      return const _TmdbSearchOutcome();
     }
     // 同一部作品会在详情页 + 推荐位 + 历史卡片里反复 resolve；10 分钟内同 key 只打一次网络。
     final String cacheKey = tmdbSearchCacheKey(
@@ -490,24 +507,42 @@ class TmdbClient {
       region: region,
       imageLanguage: imageLanguage,
     );
-    return _searchCache.memoize(
-      cacheKey,
-      () => _searchUncached(query, keywords),
+    // 成功的候选继续走 TTL 缓存；失败不缓存，否则「重试」会被 10 分钟的旧失败挡住。
+    final TmdbCandidate? cached = _searchCache.read(cacheKey);
+    if (cached != null) {
+      return _TmdbSearchOutcome(candidate: cached);
+    }
+    final _TmdbSearchOutcome outcome = await _searchOutcomeUncached(
+      query,
+      keywords,
     );
+    final TmdbCandidate? candidate = outcome.candidate;
+    if (candidate != null) {
+      _searchCache.write(cacheKey, candidate);
+    }
+    return outcome;
   }
 
-  Future<TmdbCandidate?> _searchUncached(
+  Future<_TmdbSearchOutcome> _searchOutcomeUncached(
     TmdbQuery query,
     Set<String> keywords,
   ) async {
     final results = <TmdbCandidate>[];
     bool sawAuth = false;
+    TmdbFailureKind failure = TmdbFailureKind.match;
+    String message = '';
     for (final keyword in keywords) {
-      final ({List<TmdbCandidate> items, bool auth}) one = await _searchKeyword(
+      final _TmdbSearchKeywordOutcome one = await _searchKeywordOutcome(
         keyword,
       );
       sawAuth = sawAuth || one.auth;
       results.addAll(one.items);
+      if (one.items.isEmpty &&
+          one.failure != TmdbFailureKind.ok &&
+          one.failure != TmdbFailureKind.match) {
+        failure = one.failure;
+        message = one.message;
+      }
       if (results.isNotEmpty) {
         // 首个关键词（站源标题）优先，避免原名搜出一堆同名结果。
         break;
@@ -519,14 +554,21 @@ class TmdbClient {
       // 看起来像数据缺失，其实是凭据问题。
       final TmdbClient? fallback = _fallback;
       if (fallback != null) {
-        return fallback._searchUncached(query, keywords);
+        return fallback._searchOutcomeUncached(query, keywords);
       }
     }
-    return pickBestCandidate(results, query);
+    if (results.isEmpty) {
+      return _TmdbSearchOutcome(failure: failure, message: message);
+    }
+    final TmdbCandidate? candidate = pickBestCandidate(results, query);
+    if (candidate == null) {
+      return _TmdbSearchOutcome(failure: TmdbFailureKind.match);
+    }
+    return _TmdbSearchOutcome(candidate: candidate);
   }
 
   /// 单个关键词的一次检索；`auth` 为真表示这一次是被 401 拒掉的（区别于「就是没结果」）。
-  Future<({List<TmdbCandidate> items, bool auth})> _searchKeyword(
+  Future<_TmdbSearchKeywordOutcome> _searchKeywordOutcome(
     String keyword,
   ) async {
     final results = <TmdbCandidate>[];
@@ -549,21 +591,48 @@ class TmdbClient {
         retryIf: _retryable,
         base: const Duration(milliseconds: 220),
       );
-      final bool auth = response.statusCode == 401;
+      final int status = response.statusCode ?? 0;
+      if (status == 401) {
+        return const _TmdbSearchKeywordOutcome(
+          failure: TmdbFailureKind.auth,
+          auth: true,
+        );
+      }
+      if (status < 200 || status >= 300) {
+        return _TmdbSearchKeywordOutcome(
+          failure: _classifyStatus(status),
+          message: tmdbRedact(
+            response.data is Map
+                ? (response.data as Map)['status_message']
+                : response.data,
+          ),
+        );
+      }
       final list = response.data?['results'];
-      if (list is List) {
-        for (final raw in list) {
-          final candidate = _parseCandidate(raw);
-          if (candidate != null) {
-            results.add(candidate);
-          }
+      if (list is! List) {
+        return const _TmdbSearchKeywordOutcome(
+          failure: TmdbFailureKind.parse,
+          message: '响应缺少 results',
+        );
+      }
+      for (final raw in list) {
+        final candidate = _parseCandidate(raw);
+        if (candidate != null) {
+          results.add(candidate);
         }
       }
-      return (items: results, auth: auth);
+      return _TmdbSearchKeywordOutcome(
+        items: results,
+        failure: results.isEmpty ? TmdbFailureKind.match : TmdbFailureKind.ok,
+      );
     } on Object catch (error) {
       final bool auth =
           error is DioException && error.response?.statusCode == 401;
-      return (items: results, auth: auth);
+      return _TmdbSearchKeywordOutcome(
+        failure: auth ? TmdbFailureKind.auth : _classifyError(error),
+        auth: auth,
+        message: tmdbRedact(error is DioException ? error.message : error),
+      );
     }
   }
 
@@ -612,6 +681,10 @@ class TmdbClient {
   }
 
   Future<TmdbInfo?> _detail(TmdbCandidate candidate) async {
+    return (await _detailResult(candidate)).info;
+  }
+
+  Future<TmdbResolveResult> _detailResult(TmdbCandidate candidate) async {
     final path = candidate.kind == TmdbKind.movie
         ? '/movie/${candidate.id}'
         : '/tv/${candidate.id}';
@@ -634,33 +707,61 @@ class TmdbClient {
         retryIf: _retryable,
         base: const Duration(milliseconds: 220),
       );
-      final data = response.data;
-      if (response.statusCode == 401) {
+      final int status = response.statusCode ?? 0;
+      if (status == 401) {
         // Dio 默认把 401 当"正常响应"返回（validateStatus < 500），所以状态码
         // 这一支才是真机上最常见的入口：换内置凭据再取一次，避免出现
         // 「搜索靠兜底找到了片子、详情却还是空的」这种半截状态。
         final TmdbClient? fallback = _fallback;
         if (fallback != null) {
-          return fallback._detail(candidate);
+          return await fallback._detailResult(candidate);
         }
-        return null;
+        return const TmdbResolveResult(failure: TmdbFailureKind.auth);
       }
+      if (status < 200 || status >= 300) {
+        return TmdbResolveResult(
+          failure: _classifyStatus(status),
+          message: tmdbRedact(
+            response.data is Map
+                ? (response.data as Map)['status_message']
+                : response.data,
+          ),
+        );
+      }
+      final data = response.data;
       if (data == null) {
-        return null;
+        return const TmdbResolveResult(
+          failure: TmdbFailureKind.parse,
+          message: '详情响应为空',
+        );
       }
-      return _parseDetail(data, candidate.kind);
+      final TmdbInfo? info = _parseDetail(data, candidate.kind);
+      if (info == null) {
+        return const TmdbResolveResult(
+          failure: TmdbFailureKind.parse,
+          message: '详情缺少标题或无法解析',
+        );
+      }
+      return TmdbResolveResult(info: info);
     } on DioException catch (error) {
       // 详情页也一样：自定义凭据 401 时换内置凭据再取一次，
       // 否则会出现「搜索靠兜底找到了片子、详情却还是空的」这种半截状态。
       if (error.response?.statusCode == 401) {
         final TmdbClient? fallback = _fallback;
         if (fallback != null) {
-          return fallback._detail(candidate);
+          return await fallback._detailResult(candidate);
         }
       }
-      return null;
-    } on Object {
-      return null;
+      final bool auth = error.response?.statusCode == 401;
+      return TmdbResolveResult(
+        failure: auth ? TmdbFailureKind.auth : _classifyError(error),
+        message: tmdbRedact(error.message),
+      );
+    } on Object catch (error) {
+      return TmdbResolveResult(
+        failure: _classifyError(error),
+        message: tmdbRedact(error),
+      );
     }
   }
 
@@ -1619,4 +1720,30 @@ class TmdbClient {
       ),
     );
   }
+}
+
+class _TmdbSearchKeywordOutcome {
+  const _TmdbSearchKeywordOutcome({
+    this.items = const <TmdbCandidate>[],
+    this.failure = TmdbFailureKind.match,
+    this.auth = false,
+    this.message = '',
+  });
+
+  final List<TmdbCandidate> items;
+  final TmdbFailureKind failure;
+  final bool auth;
+  final String message;
+}
+
+class _TmdbSearchOutcome {
+  const _TmdbSearchOutcome({
+    this.candidate,
+    this.failure = TmdbFailureKind.match,
+    this.message = '',
+  });
+
+  final TmdbCandidate? candidate;
+  final TmdbFailureKind failure;
+  final String message;
 }

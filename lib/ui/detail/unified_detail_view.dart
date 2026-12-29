@@ -35,7 +35,9 @@ import 'package:m3_catvod/ui/pan/pan_login_center.dart';
 import 'package:m3_catvod/catvod/position_key.dart';
 import 'package:m3_catvod/providers/playback_providers.dart';
 import 'package:m3_catvod/metadata/douban_client.dart';
+import 'package:m3_catvod/metadata/tmdb_diag.dart';
 import 'package:m3_catvod/metadata/tmdb_models.dart';
+import 'package:m3_catvod/metadata/tmdb_resolve_result.dart';
 import 'package:m3_catvod/providers/catvod_providers.dart';
 import 'package:m3_catvod/providers/tmdb_providers.dart';
 import 'package:m3_catvod/ui/context.dart';
@@ -178,7 +180,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   }
 
   /// 字幕检索用的原始片名（P8h+）：SubtitleCat 只索引拉丁名，中文名常常 0 命中。
-  String get _subtitleQuery => ref.read(tmdbInfoProvider(_query)).value?.originalTitle ?? '';
+  String get _subtitleQuery =>
+      ref.read(tmdbInfoProvider(_query)).value?.originalTitle ?? '';
 
   /// 作品主题色（P1-V1）：从海报/背景图取，缺图回落主题色。
   DetailAccent? _accent;
@@ -197,7 +200,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     });
     _startPending();
     // 追剧状态来自本地持久化，进页面就读一次（失败也不影响详情本身）。
-    Future<void>.microtask(() => ref.read(watchlistStoreProvider.notifier).load());
+    Future<void>.microtask(
+      () => ref.read(watchlistStoreProvider.notifier).load(),
+    );
   }
 
   @override
@@ -269,7 +274,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
                 child: Text(
                   widget.year,
-                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             Expanded(
@@ -286,7 +293,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                           const SizedBox(width: 12),
                           Text(
                             s.id('detail.matchingSources'),
-                            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                            style: text.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       )
@@ -295,7 +304,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                         children: <Widget>[
                           Text(
                             s.id('detail.noMatchInSources'),
-                            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                            style: text.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           ExpressiveButton(
@@ -327,12 +338,15 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   /// 2) 缓存命中时同步 setState，首帧就带作品色，不做一次「先主题色再跳色」；
   /// 3) key 里带上图片地址，异步结果回来时若 key 已变直接丢弃，避免污染新作品。
   void _resolveAccent(TmdbInfo? tmdb, ColorScheme scheme) {
-    final String poster = (tmdb?.posterUrl.isNotEmpty ?? false) ? tmdb!.posterUrl : _vod.vodPic;
+    final String poster = (tmdb?.posterUrl.isNotEmpty ?? false)
+        ? tmdb!.posterUrl
+        : _vod.vodPic;
     final String backdrop = tmdb?.backdropUrl ?? '';
     final String source = backdrop.isNotEmpty
         ? backdrop
         : (poster.isNotEmpty ? poster : _vod.vodPic);
-    final String key = '$source|$poster|${scheme.brightness.name}|${scheme.primary.hashCode}';
+    final String key =
+        '$source|$poster|${scheme.brightness.name}|${scheme.primary.hashCode}';
     if (key == _accentKey) return;
     _accentKey = key;
 
@@ -368,7 +382,12 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   /// 毛玻璃、操作组、选集选中态、抽屉与评分行都从这一份表取色。
   Widget _withAccent(ColorScheme scheme, Widget child) {
     final DetailAccent accent =
-        _accent ?? DetailAccent(color: scheme.primary, fromArtwork: false, degraded: 'pending');
+        _accent ??
+        DetailAccent(
+          color: scheme.primary,
+          fromArtwork: false,
+          degraded: 'pending',
+        );
     return DetailAccentScope(
       accent: accent,
       child: DetailDynamicScope(
@@ -394,8 +413,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     setState(() => _expandAuxiliary = !_expandAuxiliary);
   }
 
-  AggregateHit get _hit =>
-      _selected >= 0 && _selected < _hits.length ? _hits[_selected] : _hits.first;
+  AggregateHit get _hit => _selected >= 0 && _selected < _hits.length
+      ? _hits[_selected]
+      : _hits.first;
 
   AggregateHit get _primary => _hits.first;
 
@@ -436,19 +456,27 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     if (watched == null) return;
     final List<Episode> episodes = _episodesOf(_hits[index]);
     if (episodes.isEmpty) return;
-    final List<String> names = <String>[for (final Episode e in episodes) e.name];
-    final int? aligned = alignedSeasonEpisodeIndex(names, season: watchedSeason, episode: watched);
+    final List<String> names = <String>[
+      for (final Episode e in episodes) e.name,
+    ];
+    final int? aligned = alignedSeasonEpisodeIndex(
+      names,
+      season: watchedSeason,
+      episode: watched,
+    );
     if (aligned == null) {
       AppFeedback.info(
         context,
-        _s(context).idf('detail.noSuchEpisode', <String, String>{'ep': '$watched'}),
+        _s(context)
+            .idf('detail.noSuchEpisode', <String, String>{'ep': '$watched'}),
       );
       return;
     }
     setState(() => _playingIndex = aligned);
     AppFeedback.info(
       context,
-      _s(context).idf('detail.switchedToEpisode', <String, String>{'ep': '$watched'}),
+      _s(context)
+          .idf('detail.switchedToEpisode', <String, String>{'ep': '$watched'}),
     );
   }
 
@@ -465,7 +493,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     if (_playingIndex < 0) return null;
     final List<Episode> episodes = _episodesOf(_primary);
     if (_playingIndex >= episodes.length) return null;
-    final List<String> names = <String>[for (final Episode e in episodes) e.name];
+    final List<String> names = <String>[
+      for (final Episode e in episodes) e.name,
+    ];
     return episodeNumberOf(names, _playingIndex);
   }
 
@@ -566,7 +596,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       if (uri == null) {
         return 'unparsable';
       }
-      return uri.hasScheme && uri.host.isNotEmpty ? '${uri.scheme}://${uri.host}' : uri.scheme;
+      return uri.hasScheme && uri.host.isNotEmpty
+          ? '${uri.scheme}://${uri.host}'
+          : uri.scheme;
     }
     return 'empty';
   }
@@ -581,12 +613,17 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     }
     unawaited(
       ref
-          .read(detailProvider((siteKey: hit.site.key, vodId: hit.vod.vodId)).future)
+          .read(
+            detailProvider((siteKey: hit.site.key, vodId: hit.vod.vodId))
+                .future,
+          )
           .then(
             (Vod? vod) {
               _detailPending.remove(key);
               if (!mounted || vod == null) {
-                _logDetail('DETAIL enrich site=${hit.site.key} vod=${hit.vod.vodId} empty');
+                _logDetail(
+                  'DETAIL enrich site=${hit.site.key} vod=${hit.vod.vodId} empty',
+                );
                 return;
               }
               setState(() => _resolvedDetails[key] = vod);
@@ -607,7 +644,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   }
 
   /// 追剧只对 TMDB 电视剧开放：电影不写关注表，也不显示入口。
-  bool _canFollow(TmdbInfo? tmdb) => tmdb != null && tmdb.kind == TmdbKind.tv && tmdb.id > 0;
+  bool _canFollow(TmdbInfo? tmdb) =>
+      tmdb != null && tmdb.kind == TmdbKind.tv && tmdb.id > 0;
 
   /// 关注 / 取消关注：写本地 `watchlist.v1`，顺带把当前官方下一集写回去。
   Future<void> _toggleFollow(TmdbInfo? tmdb) async {
@@ -623,8 +661,12 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     if (!mounted) return;
     AppFeedback.show(
       context,
-      message: following ? _s(context).id('detail.followed') : _s(context).id('detail.unfollowed'),
-      icon: following ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+      message: following
+          ? _s(context).id('detail.followed')
+          : _s(context).id('detail.unfollowed'),
+      icon: following
+          ? Icons.notifications_active_rounded
+          : Icons.notifications_off_outlined,
     );
   }
 
@@ -647,7 +689,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     if (groups.isEmpty) {
       return null;
     }
-    final PlaybackNotifier notifier = ref.read(playbackSettingsProvider.notifier);
+    final PlaybackNotifier notifier = ref.read(
+      playbackSettingsProvider.notifier,
+    );
     ({int index, Episode episode, EpisodeGroup group, int ms})? best;
     for (int g = 0; g < groups.length && g < maxGroups; g++) {
       final EpisodeGroup group = groups[g];
@@ -672,7 +716,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   }
 
   /// 从续播目标所在线路起播；找不到就退回默认第一集。
-  void _playResume(({int index, Episode episode, EpisodeGroup group, int ms}) target) {
+  void _playResume(
+    ({int index, Episode episode, EpisodeGroup group, int ms}) target,
+  ) {
     _currentFlag = target.group.flag;
     playSourceEpisode(
       context,
@@ -701,13 +747,16 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   /// 拿到结果就带着 hits 打开同一部作品的详情，让用户直接换源起播；
   /// 没拿到就给出可重试的顶部消息，不假装成功。
   Future<void> _searchSources(TmdbInfo? tmdb) async {
-    final String keyword = (tmdb?.title.isNotEmpty ?? false) ? tmdb!.title : widget.title;
+    final String keyword = (tmdb?.title.isNotEmpty ?? false)
+        ? tmdb!.title
+        : widget.title;
     if (keyword.trim().isEmpty) return;
     final NavigatorState navigator = Navigator.of(context);
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (BuildContext context) => const Center(child: ExpressiveLoadingIndicator(size: 28)),
+      builder: (BuildContext context) =>
+          const Center(child: ExpressiveLoadingIndicator(size: 28)),
     );
     List<AggregateHit> hits;
     try {
@@ -720,7 +769,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     if (hits.isEmpty) {
       AppFeedback.error(
         context,
-        _s(context).idf('detail.noSourceForKeyword', <String, String>{'kw': keyword}),
+        _s(context)
+            .idf('detail.noSourceForKeyword', <String, String>{'kw': keyword}),
         actionLabel: _s(context).id('detail.retry'),
         onAction: () => _searchSources(tmdb),
       );
@@ -728,11 +778,16 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     }
     AppFeedback.success(
       context,
-      _s(context).idf('detail.sourcesFound', <String, String>{'n': '${hits.length}'}),
+      _s(context)
+          .idf('detail.sourcesFound', <String, String>{'n': '${hits.length}'}),
     );
     navigator.push<void>(
       SoftFadeRoute<void>(
-        builder: (_) => UnifiedDetailView(title: widget.title, year: widget.year, hits: hits),
+        builder: (_) => UnifiedDetailView(
+          title: widget.title,
+          year: widget.year,
+          hits: hits,
+        ),
       ),
     );
   }
@@ -770,7 +825,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       message: result == FavoriteToggle.added
           ? _s(context).id('detail.favorited')
           : _s(context).id('detail.unfavorited'),
-      icon: result == FavoriteToggle.added ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      icon: result == FavoriteToggle.added
+          ? Icons.favorite_rounded
+          : Icons.favorite_border_rounded,
     );
   }
 
@@ -781,7 +838,12 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
   DetailDynamicColors _semanticColors(ColorScheme scheme) {
     return DetailDynamicColors.from(
       accent:
-          _accent ?? DetailAccent(color: scheme.primary, fromArtwork: false, degraded: 'pending'),
+          _accent ??
+          DetailAccent(
+            color: scheme.primary,
+            fromArtwork: false,
+            degraded: 'pending',
+          ),
       scheme: scheme,
       brightness: scheme.brightness,
     );
@@ -797,16 +859,26 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     _ensureDetail(_hit);
     final ColorScheme colorScheme = context.colorScheme;
     final DetailDynamicColors dyn = _semanticColors(colorScheme);
-    final AsyncValue<TmdbInfo?> info = ref.watch(tmdbInfoProvider(_query));
-    final TmdbInfo? tmdb = info.value;
-    final bool loading = info.isLoading;
-    final bool configured = ref.watch(tmdbApiKeyProvider).value?.isNotEmpty ?? false;
+    final AsyncValue<TmdbResolveResult> resolution = ref.watch(
+      tmdbResolveProvider(_query),
+    );
+    final TmdbResolveResult? resolved = resolution.value;
+    final TmdbInfo? tmdb = resolved?.info;
+    final bool loading = resolution.isLoading;
+    final bool configured = resolved?.failure == TmdbFailureKind.notConfigured
+        ? false
+        : (ref.watch(tmdbApiKeyProvider).value?.isNotEmpty ?? false);
 
     _resolveAccent(tmdb, colorScheme);
     // P1-A3：栏数只由真实可用空间推导（LayoutDecision + FoldEnvironment）。
-    final DetailLayoutSpec layout = resolveDetailLayout(context, expandAuxiliary: _expandAuxiliary);
+    final DetailLayoutSpec layout = resolveDetailLayout(
+      context,
+      expandAuxiliary: _expandAuxiliary,
+    );
 
-    final String title = tmdb?.title.isNotEmpty == true ? tmdb!.title : widget.title;
+    final String title = tmdb?.title.isNotEmpty == true
+        ? tmdb!.title
+        : widget.title;
     final String year = tmdb?.year.isNotEmpty == true
         ? tmdb!.year
         : (widget.year.isNotEmpty ? widget.year : _vod.vodYear);
@@ -824,16 +896,46 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       runtimeMinutes: tmdb?.runtimeMinutes ?? 0,
     );
 
+    final bool retryableFailure = tmdb == null && (resolved?.hasError ?? false);
     final List<Widget> statusNotes = <Widget>[
       if (loading) ...<Widget>[
         const SizedBox(height: 12),
-        _Note(text: _s(context).id('detail.matchingTmdb'), icon: AppGlyphs.sync),
+        _Note(
+          text: _s(context).id('detail.matchingTmdb'),
+          icon: AppGlyphs.sync,
+        ),
+      ] else if (retryableFailure) ...<Widget>[
+        const SizedBox(height: 12),
+        _TmdbStatusRow(
+          key: const ValueKey<String>('detail-tmdb-error'),
+          note: _Note(
+            text: _tmdbErrorText(resolved!.failure),
+            icon: AppGlyphs.warning,
+          ),
+          onRetry: () {
+            unawaited(ExpressiveHaptics.press());
+            ref.invalidate(tmdbResolveProvider(_query));
+          },
+        ),
       ] else if (!configured) ...<Widget>[
         const SizedBox(height: 12),
-        _Note(text: _s(context).id('detail.tmdbNotConfigured'), icon: AppGlyphs.info),
+        _Note(
+          text: _s(context).id('detail.tmdbNotConfigured'),
+          icon: AppGlyphs.info,
+        ),
       ] else if (tmdb == null) ...<Widget>[
         const SizedBox(height: 12),
-        _Note(text: _s(context).id('detail.tmdbUnmatched'), icon: AppGlyphs.info),
+        _TmdbStatusRow(
+          key: const ValueKey<String>('detail-tmdb-unmatched'),
+          note: _Note(
+            text: _s(context).id('detail.tmdbUnmatched'),
+            icon: AppGlyphs.info,
+          ),
+          onRetry: () {
+            unawaited(ExpressiveHaptics.press());
+            ref.invalidate(tmdbResolveProvider(_query));
+          },
+        ),
       ],
     ];
 
@@ -848,7 +950,11 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       ),
     );
 
-    final Widget people = _PeopleSection(tmdb: tmdb, primary: _vod, onOpenPerson: _openPerson);
+    final Widget people = _PeopleSection(
+      tmdb: tmdb,
+      primary: _vod,
+      onOpenPerson: _openPerson,
+    );
 
     final Widget episodes = _Section(
       title: _s(context).id('detail.linesAndEpisodes'),
@@ -901,7 +1007,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
 
     // 目标图结构（P1-V3 纠偏）：连续一页，不分 Tab、不留"更多"界面。
     // Hero 与下方内容之间用同一份 accent 渐变 + 轻毛玻璃过渡，避免硬分割。
-    final bool hasArtwork = (tmdb?.backdropUrl.isNotEmpty ?? false) || _vod.vodPic.isNotEmpty;
+    final bool hasArtwork =
+        (tmdb?.backdropUrl.isNotEmpty ?? false) || _vod.vodPic.isNotEmpty;
     final double heroHeight = !hasArtwork
         ? (layout.shortHeight ? 260 : 320)
         : (layout.shortHeight ? 340 : 460);
@@ -916,7 +1023,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final Widget hero = DetailHero(
       title: title,
       tagline: tmdb?.tagline ?? '',
-      posterUrl: tmdb?.posterUrl.isNotEmpty == true ? tmdb!.posterUrl : _vod.vodPic,
+      posterUrl: tmdb?.posterUrl.isNotEmpty == true
+          ? tmdb!.posterUrl
+          : _vod.vodPic,
       backdropUrl: tmdb?.backdropUrl ?? '',
       logoUrl: tmdb?.logoUrl ?? '',
       sourcePoster: _vod.vodPic,
@@ -933,7 +1042,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final EpisodeGroup? firstLine = groups.isEmpty
         ? null
         : groups[_lineIndex.clamp(0, groups.length - 1)];
-    final List<Episode> firstEpisodes = firstLine?.episodes ?? const <Episode>[];
+    final List<Episode> firstEpisodes =
+        firstLine?.episodes ?? const <Episode>[];
     final int visibleEpisodes = _episodesExpanded
         ? firstEpisodes.length
         : (firstEpisodes.length > 12 ? 12 : firstEpisodes.length);
@@ -976,7 +1086,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
         if ((tmdb?.seasonCount ?? 0) > 1)
           ConnectedAction(
             icon: Icons.video_library_outlined,
-            label: _s(context).idf('detail.seasonN', <String, String>{'n': '$_seasonForPicker'}),
+            label: _s(
+              context,
+            ).idf('detail.seasonN', <String, String>{'n': '$_seasonForPicker'}),
             tooltip: _s(context).id('detail.switchSeason'),
             onTap: () {
               unawaited(ExpressiveHaptics.press());
@@ -1025,7 +1137,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final List<String> metaLabels = <String>[
       if (widget.year.isNotEmpty) widget.year,
       if ((tmdb?.runtimeMinutes ?? 0) > 0)
-        _s(context).idf('detail.minutes', <String, String>{'count': '${tmdb!.runtimeMinutes}'}),
+        _s(context).idf('detail.minutes', <String, String>{
+          'count': '${tmdb!.runtimeMinutes}',
+        }),
       ...?tmdb?.genres.take(4),
     ];
     final Widget metaCapsules = _MetaCapsules(labels: metaLabels);
@@ -1036,7 +1150,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
         Text(
           _s(context).id('detail.synopsis'),
           textAlign: TextAlign.center,
-          style: AppTextStyle.caption1.of(context).copyWith(color: colorScheme.onSurfaceVariant),
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(color: colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
         ConstrainedBox(
@@ -1056,19 +1172,26 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     // 电影、无数据、未配置时都不出现在页面上（不预测、不拿站源更新时间顶替）。
     final bool following =
         _canFollow(tmdb) &&
-        ref.watch(watchlistStoreProvider).any((FollowedShow s) => s.tmdbId == tmdb!.id);
-    if (_canFollow(tmdb) && tmdb!.kind == TmdbKind.tv && _airSyncedFor != tmdb.id) {
+        ref
+            .watch(watchlistStoreProvider)
+            .any((FollowedShow s) => s.tmdbId == tmdb!.id);
+    if (_canFollow(tmdb) &&
+        tmdb!.kind == TmdbKind.tv &&
+        _airSyncedFor != tmdb.id) {
       _airSyncedFor = tmdb.id;
       // 只在关注中的剧上回写，未关注时 store 内部直接忽略。
       Future<void>.microtask(
-        () => ref.read(watchlistStoreProvider.notifier).applyAir(tmdb.id, tmdb.nextEpisode),
+        () => ref
+            .read(watchlistStoreProvider.notifier)
+            .applyAir(tmdb.id, tmdb.nextEpisode),
       );
     }
     // 关注入口只在顶部一处；这里的横条只提供官方播出信息（不再重复追剧按钮）。
     // 播出入口：只有剧集、且 TMDB 确实给了下一集/上一集时才出现；
     // 点开是播出日历抽屉（季详情里有官方日期才逐集列出，否则只列已知的两集）。
     final bool hasAirData =
-        _canFollow(tmdb) && (tmdb!.nextEpisode != null || tmdb.lastEpisode != null);
+        _canFollow(tmdb) &&
+        (tmdb!.nextEpisode != null || tmdb.lastEpisode != null);
 
     // P2E 主操作：Connected Icon Button Group（播放/搜索片源 · 追剧 · 收藏 · 播出日历）。
     // 收藏与追剧是两套数据：收藏走 favorites.v1，追剧走 watchlist.v1。
@@ -1087,13 +1210,14 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
         .any((Favorite f) => f.identity == favoriteIdentity);
     final bool playable = firstEpisodes.isNotEmpty;
     // P10：主按钮先给「继续观看」，没有有效进度才是「播放」。
-    final ({int index, Episode episode, EpisodeGroup group, int ms})? resume = playable
-        ? _resumeTarget()
-        : null;
+    final ({int index, Episode episode, EpisodeGroup group, int ms})? resume =
+        playable ? _resumeTarget() : null;
     final String playLabel = playable
         ? (resume == null
               ? _s(context).id('detail.play')
-              : _s(context).idf('detail.resumeAt', <String, String>{'ep': '${resume.index + 1}'}))
+              : _s(context).idf('detail.resumeAt', <String, String>{
+                  'ep': '${resume.index + 1}',
+                }))
         : _s(context).id('detail.searchSources');
     final Widget primaryActions = ConnectedButtonGroup(
       height: 48,
@@ -1110,7 +1234,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
       actions: <ConnectedAction>[
         ConnectedAction(
           icon: playable
-              ? (resume == null ? Icons.play_arrow_rounded : Icons.history_rounded)
+              ? (resume == null
+                    ? Icons.play_arrow_rounded
+                    : Icons.history_rounded)
               : Icons.search_rounded,
           label: playLabel,
           flex: 2,
@@ -1129,14 +1255,20 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
           },
         ),
         ConnectedAction(
-          icon: following ? Icons.notifications_active_rounded : Icons.add_alert_rounded,
+          icon: following
+              ? Icons.notifications_active_rounded
+              : Icons.add_alert_rounded,
           selected: following,
           enabled: _canFollow(tmdb),
-          tooltip: following ? _s(context).id('detail.unfollow') : _s(context).id('detail.follow'),
+          tooltip: following
+              ? _s(context).id('detail.unfollow')
+              : _s(context).id('detail.follow'),
           onTap: () => _toggleFollow(tmdb),
         ),
         ConnectedAction(
-          icon: favorited ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          icon: favorited
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
           selected: favorited,
           tooltip: favorited
               ? _s(context).id('detail.unfavorite')
@@ -1199,12 +1331,17 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     // 三个入口只在这里出现一次；无季时季段完全隐藏，不留空位。
     final Widget episodeHeader = Row(
       children: <Widget>[
-        Text(_s(context).id('detail.episodesSection'), style: AppTextStyle.headline.of(context)),
+        Text(
+          _s(context).id('detail.episodesSection'),
+          style: AppTextStyle.headline.of(context),
+        ),
         const SizedBox(width: 8),
         Text(
           '${firstEpisodes.length}',
           key: const ValueKey<String>('detail-episode-count'),
-          style: AppTextStyle.caption1.of(context).copyWith(color: colorScheme.onSurfaceVariant),
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(color: colorScheme.onSurfaceVariant),
         ),
         const Spacer(),
         // P11：窄屏下这组必须能吃掉剩余宽度并向内压缩，所以包在 Flexible 里。
@@ -1228,7 +1365,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     final TextScaler textScaler = MediaQuery.textScalerOf(context);
     // 两行文字按行高 1.25 折算后再留 4px 余量：实测 ×2.0 时纯增量还差 2px。
     final double episodeStripExtra =
-        (((textScaler.scale(13) - 13) + (textScaler.scale(11) - 11)) * 1.3 + 4).clamp(0.0, 72.0);
+        (((textScaler.scale(13) - 13) + (textScaler.scale(11) - 11)) * 1.3 + 4)
+            .clamp(0.0, 72.0);
     final Widget episodeStrip = firstEpisodes.isEmpty
         ? const SizedBox.shrink()
         : SizedBox(
@@ -1236,7 +1374,8 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: firstEpisodes.length > 40 ? 40 : firstEpisodes.length,
-              separatorBuilder: (BuildContext _, int _) => const SizedBox(width: 10),
+              separatorBuilder: (BuildContext _, int _) =>
+                  const SizedBox(width: 10),
               itemBuilder: (BuildContext _, int i) {
                 final bool playing = i == _playingIndex;
                 // 集号按集名解析（`S02E05` / `第05集` / `更新至22集`），
@@ -1270,7 +1409,10 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                           decoration: playing
                               ? BoxDecoration(
                                   borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: dyn.accent, width: 2),
+                                  border: Border.all(
+                                    color: dyn.accent,
+                                    width: 2,
+                                  ),
                                 )
                               : null,
                           child: EpisodeThumb(
@@ -1288,8 +1430,12 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                           style: AppTextStyle.caption1
                               .of(context)
                               .copyWith(
-                                color: playing ? dyn.accent : colorScheme.onSurface,
-                                fontWeight: playing ? FontWeight.w700 : FontWeight.w500,
+                                color: playing
+                                    ? dyn.accent
+                                    : colorScheme.onSurface,
+                                fontWeight: playing
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 height: 1.25,
                               ),
                         ),
@@ -1377,7 +1523,10 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
         ),
       ),
       // 06/07…) 选集与站源、演员、平台、类型、剧照、预告片、详细信息、猜你喜欢。
-      Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 0), child: pageChildrenBody),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        child: pageChildrenBody,
+      ),
     ];
     // 统一一套页面结构（单栏连续纵向流），双栏不再另起一套布局：
     // 折叠形态只影响可用宽度与正文最大宽度，不改变模块顺序。
@@ -1410,7 +1559,10 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                 right: 0,
                 top: 0,
                 child: Opacity(
-                  opacity: (1 - _scrollOffset / (heroHeight - 140)).clamp(0.0, 1.0),
+                  opacity: (1 - _scrollOffset / (heroHeight - 140)).clamp(
+                    0.0,
+                    1.0,
+                  ),
                   child: topControls,
                 ),
               ),
@@ -1434,7 +1586,11 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
 
   /// 换源：轻量菜单，不新建页面层级。
   /// 打开「查看集数」抽屉：站源集数是唯一可播列表，TMDB 只补封面/标题/时长。
-  void _openEpisodePicker(TmdbInfo? tmdb, List<Episode> episodes, EpisodeGroup? group) {
+  void _openEpisodePicker(
+    TmdbInfo? tmdb,
+    List<Episode> episodes,
+    EpisodeGroup? group,
+  ) {
     if (episodes.isEmpty) {
       return;
     }
@@ -1498,7 +1654,11 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
                       ),
                     ),
                     trailing: i == _selected
-                        ? Icon(Icons.check_rounded, size: 18, color: sheetDyn.accent)
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 18,
+                            color: sheetDyn.accent,
+                          )
                         : null,
                     onTap: () {
                       Navigator.of(sheetContext).pop();
@@ -1527,15 +1687,19 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
           backgroundColor: cs.surfaceContainerHigh,
           title: Text(
             person.name,
-            style: AppTextStyle.title2.of(context).copyWith(color: cs.onSurface),
+            style: AppTextStyle.title2
+                .of(context)
+                .copyWith(color: cs.onSurface),
           ),
           content: Text(
             person.role.isEmpty
                 ? _s(context).id('detail.cast')
-                : _s(context).idf('detail.asRole', <String, String>{'role': person.role}),
-            style: AppTextStyle.body.of(context).copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+                : _s(
+                    context,
+                  ).idf('detail.asRole', <String, String>{'role': person.role}),
+            style: AppTextStyle.body
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant),
           ),
           actions: <Widget>[
             ExpressiveButton(
@@ -1566,7 +1730,11 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                SizedBox(width: 18, height: 18, child: ExpressiveLoadingIndicator(size: 28)),
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: ExpressiveLoadingIndicator(size: 28),
+                ),
                 SizedBox(width: 12),
                 Text(_s(context).id('detail.matchingSources')),
               ],
@@ -1585,9 +1753,22 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     navigator.pop();
     navigator.push<void>(
       SoftFadeRoute<void>(
-        builder: (_) => UnifiedDetailView(title: card.title, year: card.year, hits: hits),
+        builder: (_) =>
+            UnifiedDetailView(title: card.title, year: card.year, hits: hits),
       ),
     );
+  }
+
+  /// TMDB 资料失败的分类文案：只暴露失败类别，不展示原始异常与凭据。
+  String _tmdbErrorText(TmdbFailureKind failure) {
+    final String key = switch (failure) {
+      TmdbFailureKind.auth => 'detail.tmdbErrorAuth',
+      TmdbFailureKind.network => 'detail.tmdbErrorNetwork',
+      TmdbFailureKind.http => 'detail.tmdbErrorHttp',
+      TmdbFailureKind.parse => 'detail.tmdbErrorParse',
+      _ => 'detail.tmdbErrorGeneric',
+    };
+    return _s(context).id(key);
   }
 
   String _overview(TmdbInfo? tmdb) {
@@ -1598,7 +1779,9 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
     if (content.isNotEmpty) {
       // 网盘站把线路取址（`https://pan.quark.cn/s/…`）直接写在 vod_content 里：
       // 摘掉它再当简介显示，否则「简介」会变成一串分享链接。
-      final String cleaned = stripPanShareLinks(content.replaceAll(RegExp(r'<[^>]+>'), '').trim());
+      final String cleaned = stripPanShareLinks(
+        content.replaceAll(RegExp(r'<[^>]+>'), '').trim(),
+      );
       if (cleaned.isNotEmpty) {
         return cleaned;
       }
@@ -1609,19 +1792,31 @@ class _UnifiedDetailViewState extends ConsumerState<UnifiedDetailView> {
 
 /// 固定行数的正文（P2E）：不提供「展开全部」，超出直接省略。
 class _ClampedText extends StatelessWidget {
-  const _ClampedText({required this.text, required this.style, this.maxLines = 4});
+  const _ClampedText({
+    required this.text,
+    required this.style,
+    this.maxLines = 4,
+  });
 
   final String text;
   final TextStyle style;
   final int maxLines;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
+  Widget build(BuildContext context) => Text(
+    text,
+    maxLines: maxLines,
+    overflow: TextOverflow.ellipsis,
+    style: style,
+  );
 }
 
 class _ExpandableText extends StatefulWidget {
-  const _ExpandableText({required this.text, required this.style, this.center = false});
+  const _ExpandableText({
+    required this.text,
+    required this.style,
+    this.center = false,
+  });
 
   final String text;
   final TextStyle style;
@@ -1641,7 +1836,9 @@ class _ExpandableTextState extends State<_ExpandableText> {
     // 短简介不出现「展开」按钮，避免无意义的控件。
     final bool needsToggle = widget.text.characters.length > 60;
     return Column(
-      crossAxisAlignment: widget.center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      crossAxisAlignment: widget.center
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: <Widget>[
         // P1-B4：展开/收起用高度动画过渡，不再瞬间跳变。
         AnimatedSize(
@@ -1652,7 +1849,9 @@ class _ExpandableTextState extends State<_ExpandableText> {
             widget.text,
             textAlign: widget.center ? TextAlign.center : TextAlign.start,
             maxLines: _expanded || !needsToggle ? null : 4,
-            overflow: _expanded || !needsToggle ? TextOverflow.clip : TextOverflow.ellipsis,
+            overflow: _expanded || !needsToggle
+                ? TextOverflow.clip
+                : TextOverflow.ellipsis,
             style: widget.style,
           ),
         ),
@@ -1747,7 +1946,9 @@ class _TitleBlock extends StatelessWidget {
       if (year.isNotEmpty) year,
       if (area.isNotEmpty) area,
       if (runtimeMinutes > 0)
-        _s(context).idf('detail.minutes', <String, String>{'count': '$runtimeMinutes'}),
+        _s(
+          context,
+        ).idf('detail.minutes', <String, String>{'count': '$runtimeMinutes'}),
       ...genres.take(3),
       if (rating > 0) 'TMDB ${rating.toStringAsFixed(1)}',
     ];
@@ -1759,7 +1960,9 @@ class _TitleBlock extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
               originalTitle,
-              style: caption.of(context).copyWith(color: colorScheme.onSurfaceVariant),
+              style: caption
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
         Wrap(
@@ -1770,15 +1973,44 @@ class _TitleBlock extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: DetailAccentScope.colorOf(context).withValues(alpha: 0.12),
+                  color: DetailAccentScope.colorOf(context)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   tag,
-                  style: caption.of(context).copyWith(color: colorScheme.onSurfaceVariant),
+                  style: caption
+                      .of(context)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// TMDB 未匹配/失败提示 + 重试；只有用户点按才重新请求，失败不会自动循环。
+class _TmdbStatusRow extends StatelessWidget {
+  const _TmdbStatusRow({super.key, required this.note, required this.onRetry});
+
+  final Widget note;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Expanded(child: note),
+        const SizedBox(width: 8),
+        ExpressiveButton(
+          key: const ValueKey<String>('detail-tmdb-retry'),
+          variant: ExpressiveButtonVariant.text,
+          size: ExpressiveButtonSize.small,
+          label: _s(context).id('detail.retry'),
+          onPressed: onRetry,
         ),
       ],
     );
@@ -1802,7 +2034,9 @@ class _Note extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: AppTextStyle.caption1.of(context).copyWith(color: colorScheme.onSurfaceVariant),
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ),
       ],
@@ -1823,7 +2057,10 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(title, style: AppTextStyle.headline.of(context, emphasized: true)),
+          Text(
+            title,
+            style: AppTextStyle.headline.of(context, emphasized: true),
+          ),
           const SizedBox(height: 8),
           child,
         ],
@@ -1836,7 +2073,11 @@ class _Section extends StatelessWidget {
 ///
 /// 只显示**真实拿到**的字段：TMDB 没有就不出现这一行，站源也没有就整节不显示。
 class _PeopleSection extends StatelessWidget {
-  const _PeopleSection({required this.tmdb, required this.primary, required this.onOpenPerson});
+  const _PeopleSection({
+    required this.tmdb,
+    required this.primary,
+    required this.onOpenPerson,
+  });
 
   final TmdbInfo? tmdb;
   final Vod primary;
@@ -1860,41 +2101,48 @@ class _PeopleSection extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: cast.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 14),
-                itemBuilder: (BuildContext context, int index) => GestureDetector(
-                  onTap: () => onOpenPerson(cast[index]),
-                  child: SizedBox(
-                    width: 76,
-                    child: Column(
-                      children: <Widget>[
-                        _CastAvatar(person: cast[index]),
-                        const SizedBox(height: 6),
-                        Text(
-                          cast[index].name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelSmall,
+                itemBuilder: (BuildContext context, int index) =>
+                    GestureDetector(
+                      onTap: () => onOpenPerson(cast[index]),
+                      child: SizedBox(
+                        width: 76,
+                        child: Column(
+                          children: <Widget>[
+                            _CastAvatar(person: cast[index]),
+                            const SizedBox(height: 6),
+                            Text(
+                              cast[index].name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            if (cast[index].role.isNotEmpty)
+                              Text(
+                                cast[index].role,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color:
+                                          context.colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                          ],
                         ),
-                        if (cast[index].role.isNotEmpty)
-                          Text(
-                            cast[index].role,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: context.colorScheme.onSurfaceVariant),
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
               ),
             )
           : Text(
               fallbackActor,
               style: AppTextStyle.caption1
                   .of(context)
-                  .copyWith(color: context.colorScheme.onSurfaceVariant, height: 1.5),
+                  .copyWith(
+                    color: context.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
             ),
     );
   }
@@ -1950,7 +2198,10 @@ class _CollapsedSectionState extends State<_CollapsedSection> {
                       children: <Widget>[
                         Text(
                           widget.title,
-                          style: AppTextStyle.callout.of(context, emphasized: true),
+                          style: AppTextStyle.callout.of(
+                            context,
+                            emphasized: true,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -1973,7 +2224,10 @@ class _CollapsedSectionState extends State<_CollapsedSection> {
             ),
           ),
         ),
-        if (_state.expanded) ...<Widget>[const SizedBox(height: 10), widget.child],
+        if (_state.expanded) ...<Widget>[
+          const SizedBox(height: 10),
+          widget.child,
+        ],
       ],
     );
   }
@@ -2087,21 +2341,31 @@ class _ResourceCenter extends StatelessWidget {
                                         : hits[i].vod.vodName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyle.callout.of(context, emphasized: true),
+                                    style: AppTextStyle.callout.of(
+                                      context,
+                                      emphasized: true,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: DetailDynamicScope.of(context).chipBackground,
+                                    color: DetailDynamicScope.of(context)
+                                        .chipBackground,
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
                                     hits[i].sourceName,
                                     style: AppTextStyle.caption2
                                         .of(context)
-                                        .copyWith(color: DetailDynamicScope.of(context).accent),
+                                        .copyWith(
+                                          color: DetailDynamicScope.of(context)
+                                              .accent,
+                                        ),
                                   ),
                                 ),
                               ],
@@ -2109,7 +2373,8 @@ class _ResourceCenter extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               <String>[
-                                if (hits[i].vod.vodYear.isNotEmpty) hits[i].vod.vodYear,
+                                if (hits[i].vod.vodYear.isNotEmpty)
+                                  hits[i].vod.vodYear,
                                 hits[i].vod.vodRemarks,
                                 describeVodRef(hits[i].vodId),
                               ].where((e) => e.trim().isNotEmpty).join(' · '),
@@ -2117,7 +2382,9 @@ class _ResourceCenter extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyle.caption1
                                   .of(context)
-                                  .copyWith(color: colorScheme.onSurfaceVariant),
+                                  .copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                             ),
                           ],
                         ),
@@ -2171,7 +2438,10 @@ class _ProvidersSection extends StatelessWidget {
                         width: 52,
                         height: 52,
                         child: provider.logoUrl.isEmpty
-                            ? ColoredBox(color: DetailDynamicScope.of(context).surfaceElevated)
+                            ? ColoredBox(
+                                color: DetailDynamicScope.of(context)
+                                    .surfaceElevated,
+                              )
                             : TmdbPicture(
                                 urls: <String>[provider.logoUrl],
                                 label: _s(context).id('detail.platformLogos'),
@@ -2185,7 +2455,9 @@ class _ProvidersSection extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: text.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                      style: text.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -2214,7 +2486,9 @@ class _ChipsSection extends StatelessWidget {
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: <Widget>[for (final String item in items) ExpressiveStatusPill(label: item)],
+          children: <Widget>[
+            for (final String item in items) ExpressiveStatusPill(label: item),
+          ],
         ),
       ),
     );
@@ -2241,7 +2515,10 @@ class _StillsSection extends StatelessWidget {
             itemCount: stills.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (BuildContext context, int index) {
-              final String? url = images.url(stills[index].path, TmdbImageKind.still);
+              final String? url = images.url(
+                stills[index].path,
+                TmdbImageKind.still,
+              );
               if (url == null) return const SizedBox.shrink();
               return GestureDetector(
                 onTap: () => _preview(context, url),
@@ -2249,7 +2526,10 @@ class _StillsSection extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: TmdbPicture.fromUrl(url: url, label: _s(context).id('detail.still')),
+                    child: TmdbPicture.fromUrl(
+                      url: url,
+                      label: _s(context).id('detail.still'),
+                    ),
                   ),
                 ),
               );
@@ -2289,7 +2569,8 @@ class _DetailInfoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<(IconData, String, String)> workRows = <(IconData, String, String)>[];
+    final List<(IconData, String, String)> workRows =
+        <(IconData, String, String)>[];
     void addWork(IconData icon, String label, String value) {
       if (value.trim().isEmpty || value.trim() == '0') return;
       workRows.add((icon, label, value.trim()));
@@ -2297,28 +2578,57 @@ class _DetailInfoSection extends StatelessWidget {
 
     final TmdbInfo? info = tmdb;
     if (info != null) {
-      addWork(Icons.flag_outlined, _s(context).id('detail.status'), info.status);
-      addWork(Icons.title_rounded, _s(context).id('detail.originalTitle'), info.originalTitle);
+      addWork(
+        Icons.flag_outlined,
+        _s(context).id('detail.status'),
+        info.status,
+      );
+      addWork(
+        Icons.title_rounded,
+        _s(context).id('detail.originalTitle'),
+        info.originalTitle,
+      );
       addWork(
         Icons.translate_rounded,
         _s(context).id('detail.originalLanguage'),
         info.originalLanguage,
       );
-      addWork(Icons.public_rounded, _s(context).id('detail.region'), info.countries.join(' / '));
-      addWork(Icons.event_outlined, _s(context).id('detail.releaseDate'), info.releaseDate);
+      addWork(
+        Icons.public_rounded,
+        _s(context).id('detail.region'),
+        info.countries.join(' / '),
+      );
+      addWork(
+        Icons.event_outlined,
+        _s(context).id('detail.releaseDate'),
+        info.releaseDate,
+      );
     }
 
-    final List<(IconData, String, String)> sourceRows = <(IconData, String, String)>[];
+    final List<(IconData, String, String)> sourceRows =
+        <(IconData, String, String)>[];
     void addSource(IconData icon, String label, String value) {
       if (value.trim().isEmpty || value.trim() == '0') return;
       sourceRows.add((icon, label, value.trim()));
     }
 
-    addSource(Icons.location_on_outlined, _s(context).id('detail.sourceArea'), vod.vodArea);
-    addSource(Icons.sticky_note_2_outlined, _s(context).id('detail.sourceRemarks'), vod.vodRemarks);
+    addSource(
+      Icons.location_on_outlined,
+      _s(context).id('detail.sourceArea'),
+      vod.vodArea,
+    );
+    addSource(
+      Icons.sticky_note_2_outlined,
+      _s(context).id('detail.sourceRemarks'),
+      vod.vodRemarks,
+    );
 
-    final int seasons = info != null && info.kind != TmdbKind.movie ? info.seasonCount : 0;
-    final int episodes = info != null && info.kind != TmdbKind.movie ? info.episodeCount : 0;
+    final int seasons = info != null && info.kind != TmdbKind.movie
+        ? info.seasonCount
+        : 0;
+    final int episodes = info != null && info.kind != TmdbKind.movie
+        ? info.episodeCount
+        : 0;
     final bool hasCounts = seasons > 0 || episodes > 0;
 
     if (workRows.isEmpty && sourceRows.isEmpty && !hasCounts) {
@@ -2343,16 +2653,25 @@ class _DetailInfoSection extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       if (seasons > 0)
-                        _InfoStat(value: '$seasons', label: _s(context).id('detail.seasons')),
-                      if (seasons > 0 && episodes > 0) const SizedBox(width: 10),
+                        _InfoStat(
+                          value: '$seasons',
+                          label: _s(context).id('detail.seasons'),
+                        ),
+                      if (seasons > 0 && episodes > 0)
+                        const SizedBox(width: 10),
                       if (episodes > 0)
-                        _InfoStat(value: '$episodes', label: _s(context).id('detail.episodeCount')),
+                        _InfoStat(
+                          value: '$episodes',
+                          label: _s(context).id('detail.episodeCount'),
+                        ),
                     ],
                   ),
-                  if (workRows.isNotEmpty || sourceRows.isNotEmpty) const _InfoDivider(),
+                  if (workRows.isNotEmpty || sourceRows.isNotEmpty)
+                    const _InfoDivider(),
                 ],
                 _InfoGrid(rows: workRows),
-                if (workRows.isNotEmpty && sourceRows.isNotEmpty) const _InfoDivider(),
+                if (workRows.isNotEmpty && sourceRows.isNotEmpty)
+                  const _InfoDivider(),
                 _InfoGrid(rows: sourceRows),
               ],
             ),
@@ -2371,14 +2690,22 @@ class _InfoDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Divider(height: 1, thickness: 1, color: DetailDynamicScope.of(context).divider),
+      child: Divider(
+        height: 1,
+        thickness: 1,
+        color: DetailDynamicScope.of(context).divider,
+      ),
     );
   }
 }
 
 /// 详细信息的一行：轻量图标 + 小号标签 + 可换行的值。
 class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.label, required this.value});
+  const _InfoLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;
@@ -2394,7 +2721,11 @@ class _InfoLine extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: 3),
-            child: Icon(icon, size: 15, color: scheme.onSurfaceVariant.withValues(alpha: 0.85)),
+            child: Icon(
+              icon,
+              size: 15,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+            ),
           ),
           const SizedBox(width: 8),
           SizedBox(
@@ -2453,7 +2784,9 @@ class _InfoStat extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: AppTextStyle.caption2.of(context).copyWith(color: scheme.onSurfaceVariant),
+            style: AppTextStyle.caption2
+                .of(context)
+                .copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -2497,10 +2830,14 @@ class _RecommendSection extends StatelessWidget {
                         child: AspectRatio(
                           aspectRatio: 2 / 3,
                           child: card.posterUrl.isEmpty
-                              ? ColoredBox(color: DetailDynamicScope.of(context).surfaceElevated)
+                              ? ColoredBox(
+                                  color: DetailDynamicScope.of(context)
+                                      .surfaceElevated,
+                                )
                               : TmdbPicture(
                                   urls: <String>[card.posterUrl],
-                                  label: _s(context).id('detail.recommendPoster'),
+                                  label: _s(context)
+                                      .id('detail.recommendPoster'),
                                   showErrorLabel: false,
                                 ),
                         ),
@@ -2510,7 +2847,9 @@ class _RecommendSection extends StatelessWidget {
                         card.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: text.labelMedium?.copyWith(color: colorScheme.onSurface),
+                        style: text.labelMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
                       ),
                     ],
                   ),
@@ -2596,7 +2935,12 @@ class _RoundSlot extends StatelessWidget {
 
 /// 02) 评分行：只用平台徽标（各源自有口径、单行、空间不足尾部隐藏）。
 class _RatingRow extends StatelessWidget {
-  const _RatingRow({required this.rating, this.votes = 0, this.title = '', this.year = ''});
+  const _RatingRow({
+    required this.rating,
+    this.votes = 0,
+    this.title = '',
+    this.year = '',
+  });
 
   final double rating;
   final int votes;
@@ -2643,7 +2987,11 @@ class _Badges extends StatelessWidget {
     if (kept.isEmpty) {
       return const SizedBox.shrink();
     }
-    return RatingBadgeRow(values: kept, fontSize: 12.5, alignment: MainAxisAlignment.center);
+    return RatingBadgeRow(
+      values: kept,
+      fontSize: 12.5,
+      alignment: MainAxisAlignment.center,
+    );
   }
 }
 
@@ -2689,7 +3037,9 @@ class _CompanyOvals extends StatelessWidget {
               decoration: BoxDecoration(
                 color: DetailDynamicScope.of(context).surface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: DetailDynamicScope.of(context).outline),
+                border: Border.all(
+                  color: DetailDynamicScope.of(context).outline,
+                ),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -2740,7 +3090,9 @@ class _OvalNameStrip extends StatelessWidget {
               decoration: BoxDecoration(
                 color: DetailDynamicScope.of(context).surface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: DetailDynamicScope.of(context).outline),
+                border: Border.all(
+                  color: DetailDynamicScope.of(context).outline,
+                ),
               ),
               child: Text(name, style: Theme.of(context).textTheme.labelLarge),
             ),
@@ -2787,7 +3139,11 @@ class _InfoGrid extends StatelessWidget {
 }
 
 class _InfoCell extends StatelessWidget {
-  const _InfoCell({required this.icon, required this.label, required this.value});
+  const _InfoCell({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;
@@ -2808,7 +3164,9 @@ class _InfoCell extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption2.of(context).copyWith(color: scheme.onSurfaceVariant),
+                style: AppTextStyle.caption2
+                    .of(context)
+                    .copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
           ],

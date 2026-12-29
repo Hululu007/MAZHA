@@ -10,6 +10,7 @@ import 'package:m3_catvod/metadata/tmdb_discover_filter.dart';
 import 'package:m3_catvod/metadata/tmdb_endpoint.dart';
 import 'package:m3_catvod/metadata/tmdb_match.dart';
 import 'package:m3_catvod/metadata/tmdb_models.dart';
+import 'package:m3_catvod/metadata/tmdb_resolve_result.dart';
 import 'package:m3_catvod/metadata/tmdb_image_base.dart';
 import 'package:m3_catvod/metadata/tmdb_image_service.dart';
 import 'package:m3_catvod/metadata/tmdb_net_probe.dart';
@@ -78,24 +79,45 @@ final tmdbProbeProvider = FutureProvider<TmdbProbeReport>((ref) async {
   return ref.watch(tmdbClientProvider).probe();
 });
 
-/// 统一详情页用：一次匹配，失败/未配置都得到 null（不抛错、不阻断页面）。
+/// 统一详情页用：一次匹配并保留失败分类，供加载/未匹配/错误+重试区分。
+final tmdbResolveProvider = FutureProvider.family<TmdbResolveResult, TmdbQuery>(
+  (Ref ref, TmdbQuery query) async {
+    if (query.title.trim().isEmpty && query.originalTitle.trim().isEmpty) {
+      return const TmdbResolveResult.unmatched();
+    }
+    // 图片基址存在 SharedPreferences 里（异步）。若不等它就绪，客户端会在首帧
+    // 用官方域名把 poster/backdrop/logo 拼好并随 TmdbInfo 一起缓存，之后基址
+    // 就绪也不会回改 —— 详情页图片基址切换因此完全不生效。这里先等基址，
+    // 再解析，保证 URL 是按当前基址拼出来的。
+    await ensureTmdbImageBase(ref);
+    final TmdbResolveResult direct = await ref
+        .watch(tmdbClientProvider)
+        .resolveWithDiagnostics(query);
+    if (direct.info != null) return direct;
+    // 官方线路失败时仍可问映匣 Worker；Worker 自己抛错不能覆盖官方线路已经
+    // 给出的失败分类，否则 UI 只能看到笼统的「请求异常」。
+    if (direct.failure == TmdbFailureKind.notConfigured) return direct;
+    try {
+      final TmdbInfo? info = await ref
+          .watch(tmdbWorkerGatewayProvider)
+          .resolve(title: query.title, year: query.year);
+      if (info != null) return TmdbResolveResult(info: info);
+    } on Object {
+      // keep classified failure from the direct client
+    }
+    return direct;
+  },
+);
+
+/// 兼容旧调用：只需要 TmdbInfo 的页面继续读这个 provider。
 final tmdbInfoProvider = FutureProvider.family<TmdbInfo?, TmdbQuery>((
-  ref,
+  Ref ref,
   TmdbQuery query,
 ) async {
-  if (query.title.trim().isEmpty) {
-    return null;
-  }
-  // 图片基址存在 SharedPreferences 里（异步）。若不等它就绪，客户端会在首帧
-  // 用官方域名把 poster/backdrop/logo 拼好并随 TmdbInfo 一起缓存，之后基址
-  // 就绪也不会回改 —— 详情页图片基址切换因此完全不生效。这里先等基址，
-  // 再解析，保证 URL 是按当前基址拼出来的。
-  await ensureTmdbImageBase(ref);
-  final TmdbInfo? info = await ref.watch(tmdbClientProvider).resolve(query);
-  if (info != null) return info;
-  return ref
-      .watch(tmdbWorkerGatewayProvider)
-      .resolve(title: query.title, year: query.year);
+  final TmdbResolveResult result = await ref.watch(
+    tmdbResolveProvider(query).future,
+  );
+  return result.info;
 });
 
 /// TMDB **资料季**（P1-D1）：键是 `(tvId, seasonNumber)`。
