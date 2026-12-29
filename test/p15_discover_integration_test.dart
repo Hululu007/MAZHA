@@ -6,6 +6,7 @@ import 'package:m3_catvod/l10n/ui_localizations.dart';
 import 'package:m3_catvod/metadata/tmdb_card.dart';
 import 'package:m3_catvod/metadata/tmdb_client.dart';
 import 'package:m3_catvod/metadata/tmdb_diag.dart';
+import 'package:m3_catvod/metadata/tmdb_discover_filter.dart';
 import 'package:m3_catvod/metadata/tmdb_models.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/discover_modules.dart';
@@ -54,6 +55,7 @@ Widget _discoverHost({
   bool withCandidate = true,
   bool removeTop = false,
   List<TmdbCard> moduleItems = const <TmdbCard>[],
+  List<TmdbCandidatePageRequest>? requests,
 }) {
   final TmdbClient client = TmdbClient(apiKey: 'fixture-key');
   final TmdbFeed<TmdbCard> feed = TmdbFeed<TmdbCard>(
@@ -66,9 +68,13 @@ Widget _discoverHost({
       tmdbApiKeyProvider.overrideWith((Ref ref) async => 'fixture-key'),
       tmdbClientProvider.overrideWith((Ref ref) => client),
       tmdbFeedProvider.overrideWith((Ref ref, String kind) async => feed),
-      tmdbCandidatePageProvider.overrideWith(
-        (Ref ref, TmdbCandidatePageRequest request) async => feed,
-      ),
+      tmdbCandidatePageProvider.overrideWith((
+        Ref ref,
+        TmdbCandidatePageRequest request,
+      ) async {
+        requests?.add(request);
+        return feed;
+      }),
       tmdbSearchFeedProvider.overrideWith(
         (Ref ref, _SearchArgs args) async => const TmdbFeed<TmdbCard>.empty(),
       ),
@@ -152,9 +158,7 @@ void main() {
     final Rect rect = tester.getRect(fab);
     expect(
       rect.right,
-      lessThanOrEqualTo(
-        707 - NavigationDock.verticalInsetOf(context) - 24,
-      ),
+      lessThanOrEqualTo(707 - NavigationDock.verticalInsetOf(context) - 24),
     );
   });
 
@@ -237,5 +241,64 @@ void main() {
     expect(find.bySemanticsLabel('查看详情'), findsNothing);
     expect(tester.takeException(), isNull);
     semantics.dispose();
+  });
+
+  testWidgets('Discover filter chips reload candidates with year and genre', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(707, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final List<TmdbCandidatePageRequest> requests =
+        <TmdbCandidatePageRequest>[];
+
+    await tester.pumpWidget(_discoverHost(requests: requests));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('discover-filter-bar')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('discover-year-filter')),
+        matching: find.text('2024'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests.last.year, TmdbDiscoverYear.y2024);
+    expect(
+      requests
+          .lastWhere((TmdbCandidatePageRequest r) => r.kind == 'movie')
+          .query['primary_release_year'],
+      2024,
+    );
+    expect(
+      requests
+          .lastWhere((TmdbCandidatePageRequest r) => r.kind == 'tv')
+          .query['first_air_date_year'],
+      2024,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('discover-genre-filter')),
+        matching: find.text('科幻'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final TmdbCandidatePageRequest movieRequest = requests.lastWhere(
+      (TmdbCandidatePageRequest r) => r.kind == 'movie',
+    );
+    final TmdbCandidatePageRequest tvRequest = requests.lastWhere(
+      (TmdbCandidatePageRequest r) => r.kind == 'tv',
+    );
+    expect(movieRequest.genre, TmdbDiscoverGenre.scifi);
+    expect(movieRequest.query['with_genres'], '878');
+    expect(movieRequest.query['primary_release_year'], 2024);
+    expect(tvRequest.genre, TmdbDiscoverGenre.scifi);
+    expect(tvRequest.query['with_genres'], '10765');
+    expect(tvRequest.query['first_air_date_year'], 2024);
+    expect(tester.takeException(), isNull);
   });
 }

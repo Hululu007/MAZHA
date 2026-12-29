@@ -6,10 +6,12 @@ import 'package:m3_catvod/ui/navigation/soft_fade_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:m3_catvod/catvod/aggregate_models.dart';
 import 'package:m3_catvod/metadata/tmdb_card.dart';
 import 'package:m3_catvod/metadata/tmdb_diag.dart';
+import 'package:m3_catvod/metadata/tmdb_discover_filter.dart';
 import 'package:m3_catvod/metadata/tmdb_config.dart';
 import 'package:m3_catvod/metadata/tmdb_models.dart';
 import 'package:m3_catvod/metadata/douban_client.dart';
@@ -103,16 +105,68 @@ class DiscoverView extends ConsumerStatefulWidget {
 }
 
 class _DiscoverViewState extends ConsumerState<DiscoverView> {
+  static const String _scopePrefsKey = 'discover.scope.v1';
+  static const String _yearPrefsKey = 'discover.year.v1';
+  static const String _genrePrefsKey = 'discover.genre.v1';
+
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
   Timer? _searchDebounce;
   DiscoverScope _scope = DiscoverScope.all;
+  TmdbDiscoverYear _filterYear = TmdbDiscoverYear.any;
+  TmdbDiscoverGenre _filterGenre = TmdbDiscoverGenre.any;
   bool _searchOpen = false;
   bool _searchPending = false;
   String _searchQuery = '';
 
   HeroPalette? _palette;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restoreDiscoverFilters());
+  }
+
+  Future<void> _restoreDiscoverFilters() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } on Object {
+      // 首帧保持默认筛选；存储不可用时不影响浏览。
+      return;
+    }
+    if (!mounted) return;
+    final String? scopeKey = prefs.getString(_scopePrefsKey);
+    final String? yearKey = prefs.getString(_yearPrefsKey);
+    final String? genreKey = prefs.getString(_genrePrefsKey);
+    DiscoverScope? scope;
+    for (final DiscoverScope value in DiscoverScope.values) {
+      if (value.tmdbKind == scopeKey) scope = value;
+    }
+    TmdbDiscoverYear year = TmdbDiscoverYear.any;
+    for (final TmdbDiscoverYear value in TmdbDiscoverYear.values) {
+      if (value.name == yearKey) year = value;
+    }
+    TmdbDiscoverGenre genre = TmdbDiscoverGenre.any;
+    for (final TmdbDiscoverGenre value in TmdbDiscoverGenre.values) {
+      if (value.name == genreKey) genre = value;
+    }
+    setState(() {
+      if (scope != null) _scope = scope;
+      _filterYear = year;
+      _filterGenre = genre;
+    });
+  }
+
+  Future<void> _persistDiscoverFilter(String key, String value) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(key, value);
+    } on Object {
+      // 持久化失败不回滚当前页面内已生效的筛选。
+    }
+  }
 
   /// Hero 底部渐变与页面底色共用的落点颜色。
   Color get _heroBottom => Color.alphaBlend(
@@ -216,6 +270,19 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
   void _onScopeChanged(DiscoverScope scope) {
     if (scope == _scope) return;
     setState(() => _scope = scope);
+    unawaited(_persistDiscoverFilter(_scopePrefsKey, scope.tmdbKind));
+  }
+
+  void _onFilterYearChanged(TmdbDiscoverYear year) {
+    if (year == _filterYear) return;
+    setState(() => _filterYear = year);
+    unawaited(_persistDiscoverFilter(_yearPrefsKey, year.name));
+  }
+
+  void _onFilterGenreChanged(TmdbDiscoverGenre genre) {
+    if (genre == _filterGenre) return;
+    setState(() => _filterGenre = genre);
+    unawaited(_persistDiscoverFilter(_genrePrefsKey, genre.name));
   }
 
   @override
@@ -427,7 +494,10 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
     BuildContext cardContext,
     TmdbCard card,
   ) async {
-    final RenderBox? box = cardContext.findRenderObject() as RenderBox?;
+    final RenderObject? renderObject = cardContext.findRenderObject();
+    final RenderBox? box = renderObject is RenderBox && renderObject.hasSize
+        ? renderObject
+        : null;
     final Size screen = MediaQuery.sizeOf(context);
     final Offset raw = box == null
         ? Offset(screen.width / 2, screen.height / 2)
@@ -501,6 +571,14 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
           onToggleSearch: _toggleSearch,
         ),
       ),
+      SliverToBoxAdapter(
+        child: DiscoverFilterBar(
+          year: _filterYear,
+          onYearChanged: _onFilterYearChanged,
+          genre: _filterGenre,
+          onGenreChanged: _onFilterGenreChanged,
+        ),
+      ),
       // P2-⑤：继续观看搬到发现页，放在 hero 与主题材栏之间 ——
       // 它是「你正在看的」而不是「推荐给你的」，层级压不过下面的内容模块，
       // 所以卡片更矮、没有副标题堆叠；没有在看记录时整块不渲染。
@@ -511,6 +589,8 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
       SliverToBoxAdapter(
         child: DiscoverCandidateSection(
           scope: _scope,
+          year: _filterYear,
+          genre: _filterGenre,
           onOpen: (TmdbCard card) {
             unawaited(_openWork(context, ref, card));
           },
@@ -626,6 +706,7 @@ class _DiscoverViewState extends ConsumerState<DiscoverView> {
                     onOpen: (TmdbCard card) {
                       unawaited(_openWork(context, ref, card));
                     },
+                    onLongPress: _showCandidateActions,
                   ),
                 ],
               );

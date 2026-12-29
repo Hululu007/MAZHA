@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/metadata/tmdb_card.dart';
 import 'package:m3_catvod/metadata/tmdb_diag.dart';
+import 'package:m3_catvod/metadata/tmdb_discover_filter.dart';
 import 'package:m3_catvod/metadata/tmdb_ranking.dart';
 import 'package:m3_catvod/providers/app_providers.dart';
 import 'package:m3_catvod/providers/tmdb_providers.dart';
@@ -30,11 +31,15 @@ class DiscoverCandidateSection extends ConsumerStatefulWidget {
     required this.scope,
     required this.onOpen,
     this.onLongPress,
+    this.year = TmdbDiscoverYear.any,
+    this.genre = TmdbDiscoverGenre.any,
   });
 
   final DiscoverScope scope;
   final ValueChanged<TmdbCard> onOpen;
   final void Function(BuildContext cardContext, TmdbCard card)? onLongPress;
+  final TmdbDiscoverYear year;
+  final TmdbDiscoverGenre genre;
 
   @override
   ConsumerState<DiscoverCandidateSection> createState() =>
@@ -70,18 +75,25 @@ class _DiscoverCandidateSectionState
   @override
   void didUpdateWidget(covariant DiscoverCandidateSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.scope != widget.scope) {
+    if (oldWidget.scope != widget.scope ||
+        oldWidget.year != widget.year ||
+        oldWidget.genre != widget.genre) {
       _reset();
     }
   }
 
+  TmdbCandidatePageRequest _request(String kind, int page) {
+    return TmdbCandidatePageRequest(
+      kind: kind,
+      page: page,
+      year: widget.year,
+      genre: widget.genre,
+    );
+  }
+
   void _invalidatePage(int page) {
     for (final String kind in _kinds) {
-      ref.invalidate(
-        tmdbCandidatePageProvider(
-          TmdbCandidatePageRequest(kind: kind, page: page),
-        ),
-      );
+      ref.invalidate(tmdbCandidatePageProvider(_request(kind, page)));
     }
   }
 
@@ -123,11 +135,8 @@ class _DiscoverCandidateSectionState
     try {
       results = await Future.wait<TmdbFeed<TmdbCard>>(
         kinds.map(
-          (String kind) => ref.read(
-            tmdbCandidatePageProvider(
-              TmdbCandidatePageRequest(kind: kind, page: page),
-            ).future,
-          ),
+          (String kind) =>
+              ref.read(tmdbCandidatePageProvider(_request(kind, page)).future),
         ),
       );
     } on Object {

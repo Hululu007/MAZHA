@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:m3_catvod/ui/expressive/expressive_haptics.dart';
@@ -19,6 +20,7 @@ import 'package:m3_catvod/ui/home/home_view.dart';
 import 'package:m3_catvod/ui/icons/app_glyphs.dart';
 import 'package:m3_catvod/ui/icons/glyph_icon.dart';
 import 'package:m3_catvod/ui/material_glass.dart';
+import 'package:m3_catvod/ui/material_glass_components.dart';
 import 'package:m3_catvod/ui/null_status.dart';
 import 'package:m3_catvod/ui/shape.dart';
 import 'package:m3_catvod/ui/subscription/subscription_view.dart';
@@ -235,6 +237,67 @@ class _SearchViewState extends ConsumerState<SearchView> {
             UnifiedDetailView(title: title, year: year, hits: alive),
       ),
     );
+  }
+
+  /// 搜索结果海报的长按菜单：与 Discover 的候选/模块卡共用同一套径向玻璃
+  /// 交互；动作直接复用真实结果数据，不生成模拟条目。
+  Future<void> _showHitActions(
+    BuildContext cardContext, {
+    required String title,
+    required String year,
+    required List<AggregateHit> hits,
+  }) async {
+    if (hits.isEmpty) return;
+    final RenderObject? renderObject = cardContext.findRenderObject();
+    final RenderBox? box = renderObject is RenderBox && renderObject.hasSize
+        ? renderObject
+        : null;
+    final Size screen = MediaQuery.sizeOf(context);
+    final Offset raw = box == null || !box.hasSize
+        ? Offset(screen.width / 2, screen.height / 2)
+        : box.localToGlobal(box.size.center(Offset.zero));
+    final Offset anchor = Offset(
+      raw.dx.clamp(72.0, math.max(72.0, screen.width - 72.0)),
+      raw.dy.clamp(72.0, math.max(72.0, screen.height - 72.0)),
+    );
+    final String cleanTitle = title.trim();
+    final String? action = await showMaterialGlassRadialMenu(
+      context: context,
+      anchor: anchor,
+      anchorIcon: Icons.touch_app_rounded,
+      items: <MaterialGlassRadialMenuItem>[
+        const MaterialGlassRadialMenuItem(
+          id: 'open',
+          icon: Icons.info_outline_rounded,
+          label: '查看详情',
+        ),
+        if (cleanTitle.isNotEmpty && cleanTitle != _keyword)
+          const MaterialGlassRadialMenuItem(
+            id: 'search',
+            icon: Icons.search_rounded,
+            label: '搜索同名',
+          ),
+        const MaterialGlassRadialMenuItem(
+          id: 'refresh',
+          icon: Icons.refresh_rounded,
+          label: '重新搜索',
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'open':
+        _openUnified(title: title, year: year, hits: hits);
+        break;
+      case 'search':
+        _submit(cleanTitle);
+        break;
+      case 'refresh':
+        if (_keyword.isNotEmpty) {
+          ref.invalidate(searchSessionProvider(_keyword));
+        }
+        break;
+    }
   }
 
   void _submit(String keyword) {
@@ -666,27 +729,45 @@ class _SearchViewState extends ConsumerState<SearchView> {
       if (active != null) {
         final hit = visibleHits[index];
         final group = groupOf[hit.identity];
-        return _HitPoster(
-          hit: hit,
-          sourceCount: group?.sourceCount ?? 1,
-          onTap: () => _openUnified(
-            title: hit.vod.vodName.isEmpty
-                ? group?.title ?? ''
-                : hit.vod.vodName,
-            year: hit.vod.vodYear,
-            hits: group?.hits ?? <AggregateHit>[hit],
+        final String itemTitle = hit.vod.vodName.isEmpty
+            ? group?.title ?? ''
+            : hit.vod.vodName;
+        final List<AggregateHit> itemHits = group?.hits ?? <AggregateHit>[hit];
+        return Builder(
+          builder: (BuildContext cardContext) => _HitPoster(
+            hit: hit,
+            sourceCount: group?.sourceCount ?? 1,
+            onTap: () => _openUnified(
+              title: itemTitle,
+              year: hit.vod.vodYear,
+              hits: itemHits,
+            ),
+            onLongPress: () => _showHitActions(
+              cardContext,
+              title: itemTitle,
+              year: hit.vod.vodYear,
+              hits: itemHits,
+            ),
           ),
         );
       }
       final group = groups[index];
-      return _HitPoster(
-        hit: group.primary,
-        sourceCount: group.sourceCount,
-        subtitleOverride: _groupSubtitle(group),
-        onTap: () => _openUnified(
-          title: group.title,
-          year: group.year,
-          hits: group.hits,
+      return Builder(
+        builder: (BuildContext cardContext) => _HitPoster(
+          hit: group.primary,
+          sourceCount: group.sourceCount,
+          subtitleOverride: _groupSubtitle(group),
+          onTap: () => _openUnified(
+            title: group.title,
+            year: group.year,
+            hits: group.hits,
+          ),
+          onLongPress: () => _showHitActions(
+            cardContext,
+            title: group.title,
+            year: group.year,
+            hits: group.hits,
+          ),
         ),
       );
     }
@@ -882,6 +963,7 @@ class _HitPoster extends StatelessWidget {
     required this.hit,
     required this.sourceCount,
     required this.onTap,
+    this.onLongPress,
     this.subtitleOverride,
   });
 
@@ -893,6 +975,7 @@ class _HitPoster extends StatelessWidget {
   /// 「全部」视图用：年份 + 来源站源（为空时退回 `vod_remarks`）。
   final String? subtitleOverride;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   String get _subtitle {
     final override = subtitleOverride?.trim() ?? '';
@@ -910,6 +993,12 @@ class _HitPoster extends StatelessWidget {
       onTap();
     }
 
+    void handleLongPress() {
+      if (onLongPress == null) return;
+      unawaited(ExpressiveHaptics.press());
+      onLongPress!();
+    }
+
     final countLabel = sourceCount > 1
         ? _s(
             context,
@@ -925,8 +1014,10 @@ class _HitPoster extends StatelessWidget {
       label: semanticLabel,
       excludeSemantics: true,
       onTap: handleTap,
+      onLongPress: onLongPress == null ? null : handleLongPress,
       child: GestureDetector(
         onTap: handleTap,
+        onLongPress: onLongPress == null ? null : handleLongPress,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:m3_catvod/l10n/app_strings.dart';
 import 'package:m3_catvod/metadata/tmdb_card.dart';
+import 'package:m3_catvod/metadata/tmdb_discover_filter.dart';
 import 'package:m3_catvod/ui/context.dart';
 import 'package:m3_catvod/ui/expressive/expressive_chips.dart';
 import 'package:m3_catvod/ui/expressive/expressive_icon_button.dart';
@@ -96,6 +97,109 @@ class DiscoverScopeBar extends StatelessWidget {
                 mode: ExpressiveChipGroupMode.single,
                 role: ExpressiveChipRole.filter,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 候选筛选：年份与类型两组单选 chips。
+///
+/// 只影响「发现候选」分页，不改变 Hero 与已发布的模块区。两组都保留
+/// 「不限」，筛选项可横向滚动；清空筛选只需点回「不限」。
+class DiscoverFilterBar extends StatelessWidget {
+  const DiscoverFilterBar({
+    super.key,
+    required this.year,
+    required this.onYearChanged,
+    required this.genre,
+    required this.onGenreChanged,
+  });
+
+  final TmdbDiscoverYear year;
+  final ValueChanged<TmdbDiscoverYear> onYearChanged;
+  final TmdbDiscoverGenre genre;
+  final ValueChanged<TmdbDiscoverGenre> onGenreChanged;
+
+  String _yearLabel(AppStrings s, TmdbDiscoverYear value) {
+    final String? numeric = value.year?.toString();
+    if (numeric != null) return numeric;
+    return s.id(value.labelKey);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings s = AppStrings.of(context);
+    final ColorScheme colors = context.colorScheme;
+    final TextStyle labelStyle = AppTextStyle.caption1
+        .of(context)
+        .copyWith(color: colors.onSurfaceVariant);
+
+    Widget group({
+      required Key key,
+      required String labelKey,
+      required Widget chips,
+    }) {
+      return Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(s.id(labelKey), style: labelStyle),
+          const SizedBox(height: ExpressiveTokens.space1),
+          Semantics(
+            label: s.id(labelKey),
+            container: true,
+            explicitChildNodes: true,
+            child: chips,
+          ),
+        ],
+      );
+    }
+
+    return Padding(
+      key: const ValueKey<String>('discover-filter-bar'),
+      padding: const EdgeInsets.fromLTRB(
+        ExpressiveTokens.space4,
+        ExpressiveTokens.space1,
+        ExpressiveTokens.space3,
+        ExpressiveTokens.space2,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          group(
+            key: const ValueKey<String>('discover-year-filter'),
+            labelKey: 'discover.filterYearLabel',
+            chips: ExpressiveChipGroup<TmdbDiscoverYear>(
+              values: TmdbDiscoverYear.values,
+              labelOf: (TmdbDiscoverYear value) => _yearLabel(s, value),
+              selected: <TmdbDiscoverYear>{year},
+              onChanged: (Set<TmdbDiscoverYear> next) {
+                if (next.isEmpty) return;
+                final TmdbDiscoverYear picked = next.first;
+                if (picked != year) onYearChanged(picked);
+              },
+              mode: ExpressiveChipGroupMode.single,
+              role: ExpressiveChipRole.filter,
+            ),
+          ),
+          const SizedBox(height: ExpressiveTokens.space2),
+          group(
+            key: const ValueKey<String>('discover-genre-filter'),
+            labelKey: 'discover.filterGenreLabel',
+            chips: ExpressiveChipGroup<TmdbDiscoverGenre>(
+              values: TmdbDiscoverGenre.values,
+              labelOf: (TmdbDiscoverGenre value) => s.id(value.labelKey),
+              selected: <TmdbDiscoverGenre>{genre},
+              onChanged: (Set<TmdbDiscoverGenre> next) {
+                if (next.isEmpty) return;
+                final TmdbDiscoverGenre picked = next.first;
+                if (picked != genre) onGenreChanged(picked);
+              },
+              mode: ExpressiveChipGroupMode.single,
+              role: ExpressiveChipRole.filter,
             ),
           ),
         ],

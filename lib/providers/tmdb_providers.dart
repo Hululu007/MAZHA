@@ -6,6 +6,7 @@ import 'package:m3_catvod/metadata/tmdb_card.dart';
 import 'package:m3_catvod/metadata/tmdb_default_credentials.dart';
 import 'package:m3_catvod/metadata/tmdb_client.dart';
 import 'package:m3_catvod/metadata/tmdb_diag.dart';
+import 'package:m3_catvod/metadata/tmdb_discover_filter.dart';
 import 'package:m3_catvod/metadata/tmdb_endpoint.dart';
 import 'package:m3_catvod/metadata/tmdb_match.dart';
 import 'package:m3_catvod/metadata/tmdb_models.dart';
@@ -121,10 +122,16 @@ final tmdbFeedProvider = FutureProvider.family<TmdbFeed<TmdbCard>, String>((
   if (feed.items.isNotEmpty) return feed;
   // 官方 API 走不通（网络层或凭据）时换映匣 Worker：这条线路在被墙的网络里
   // 仍然可用，且返回的是 TMDB 自己的数据（上游 Worker 持有服务端 Token）。
-  final TmdbFeed<TmdbCard> viaWorker = await ref
-      .watch(tmdbWorkerGatewayProvider)
-      .trending(kind: kind);
-  return viaWorker.items.isEmpty ? feed : viaWorker;
+  // Worker 自身也可能超时/离线；它的异常不能覆盖官方线路已经给出的失败
+  // 分类，否则页面只能显示笼统的「请求异常」。
+  try {
+    final TmdbFeed<TmdbCard> viaWorker = await ref
+        .watch(tmdbWorkerGatewayProvider)
+        .trending(kind: kind);
+    return viaWorker.items.isEmpty ? feed : viaWorker;
+  } on Object {
+    return feed;
+  }
 });
 
 /// 发现页就地搜索（P14-C）：按当前范围查 TMDB，保持自动释放与失败分类。
@@ -141,28 +148,61 @@ final tmdbSearchFeedProvider = FutureProvider.autoDispose
 
 /// 发现候选的分页请求键（`kind` ∈ {movie, tv}，`page` 从 1 开始）。
 class TmdbCandidatePageRequest {
-  const TmdbCandidatePageRequest({required this.kind, required this.page});
+  const TmdbCandidatePageRequest({
+    required this.kind,
+    required this.page,
+    this.year = TmdbDiscoverYear.any,
+    this.genre = TmdbDiscoverGenre.any,
+  });
 
   final String kind;
   final int page;
+  final TmdbDiscoverYear year;
+  final TmdbDiscoverGenre genre;
+
+  bool get hasFilters =>
+      year != TmdbDiscoverYear.any || genre != TmdbDiscoverGenre.any;
+
+  Map<String, Object?> get query {
+    final Map<String, Object?> query = <String, Object?>{};
+    final String? genreId = genre.idFor(kind);
+    if (genreId != null) query['with_genres'] = genreId;
+    if (year.isOlder) {
+      query[kind == 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte'] =
+          '2019-12-31';
+    } else if (year.year != null) {
+      query[kind == 'tv' ? 'first_air_date_year' : 'primary_release_year'] =
+          year.year;
+    }
+    return query;
+  }
 
   @override
   bool operator ==(Object other) {
     return other is TmdbCandidatePageRequest &&
         other.kind == kind &&
-        other.page == page;
+        other.page == page &&
+        other.year == year &&
+        other.genre == genre;
   }
 
   @override
-  int get hashCode => Object.hash(kind, page);
+  int get hashCode => Object.hash(kind, page, year, genre);
 }
 
 /// 发现候选分页（P14-F）：真实 `/discover` 分页 + 失败分类。
 ///
 /// 官方线路第一页为空/失败时问映匣 Worker；Worker 没有分页元数据，
 /// 因此 `totalPages` 为 0 时界面不会误报「已经到底」。
-final tmdbCandidatePageProvider = FutureProvider.autoDispose
-    .family<TmdbFeed<TmdbCard>, TmdbCandidatePageRequest>((
+///
+/// 不挂 autoDispose：`DiscoverCandidateSection` 通过 `ref.read(...future)`
+/// 持有分页请求（不是 build 里的持续监听）。若自动释放，`await
+/// ensureTmdbImageBase(ref)` 跨帧后 provider 已被销毁，下一次
+/// `ref.watch(tmdbClientProvider)` 会抛 "Ref ... after it has been disposed"，
+/// 页面只能显示笼统的「TMDB 请求异常」。与 [tmdbFeedProvider] 一样保留
+/// 请求结果，切换筛选/语言时由请求键与 invalidate 控制重建。
+final tmdbCandidatePageProvider =
+    FutureProvider.family<TmdbFeed<TmdbCard>, TmdbCandidatePageRequest>((
       Ref ref,
       TmdbCandidatePageRequest request,
     ) async {
@@ -171,14 +211,27 @@ final tmdbCandidatePageProvider = FutureProvider.autoDispose
           .watch(tmdbClientProvider)
           .discover(
             kind: request.kind,
-            query: const <String, Object?>{},
+            query: request.query,
             page: request.page,
           );
       if (feed.items.isNotEmpty || request.page != 1) return feed;
-      final TmdbFeed<TmdbCard> viaWorker = await ref
-          .watch(tmdbWorkerGatewayProvider)
-          .trending(kind: request.kind);
-      return viaWorker.items.isEmpty ? feed : viaWorker;
+      // 筛选条件属于用户意图：没有结果时保持空结果，绝不拿无筛选趋势榜
+      // 冒充筛选结果。
+      if (request.hasFilters) return feed;
+      // `/discover` 被线路或鉴权挡住、但同一账号的趋势榜可用时，退回发现页
+      // 已在用的趋势 provider（官方 trending → 映匣 Worker 的完整链路）。
+      // 这样「发现候选」不会因为 discover 单条接口受限而整块空白；若是真正
+      // 断网/凭据失败，仍返回原始 feed 的真实失败分类与说明，Worker 抛错
+      // 不再被 UI 吞成没有上下文的「TMDB 请求异常」。
+      try {
+        final TmdbFeed<TmdbCard> fallback = await ref.watch(
+          tmdbFeedProvider(request.kind).future,
+        );
+        if (fallback.items.isNotEmpty) return fallback;
+      } on Object {
+        // fall through to original failure
+      }
+      return feed;
     });
 
 /// 只要列表的旧接口。
