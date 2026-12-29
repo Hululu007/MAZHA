@@ -13,10 +13,10 @@
 | C 页面接入 | PASS | Discover 固定搜索栏 + FAB 快捷菜单 + 模块/候选卡长按径向菜单；Detail 顶栏玻璃圆钮；Search 输入框玻璃 |
 | D 播放器与真实视频 | PASS | 最终 2593 完成真实 B 站播放；播放器 HUD 沿用 P9 架构并更新按压 1.12×/收角；MediaControls 为独立组件，不替换 P9 HUD |
 | E 状态、无障碍、动效 | PARTIAL | 组件测试覆盖语义/48dp/200% 字号/减少动效/离环取消；真机验证 200% 字号 Discover；TalkBack、减少动效开关真机未测 |
-| F Fold6 / 自适应 | PARTIAL | 内屏 707×822.9dp、外屏 368.8×905.1dp、200% 字号内屏实测；分屏/铰链态与玻璃关闭真机切换未测 |
+| F Fold6 / 自适应 | PARTIAL | 内屏 707×822.9dp、外屏 368.8×905.1dp、200% 字号内屏实测；Theme Center 高质量→关闭→高质量实测（实色回退）；分屏/铰链态未测，低端设备未覆盖 |
 | G 许可审查 | PASS | 见 `MAZHA_P15_LICENSE_AUDIT.md`；MaterialGlass 为 MIT，本地 Lumora 副本为非目标 GPL-3.0 仓，P14-B 目标上游为 PolyForm Noncommercial 1.0.0 |
 | H 测试 / 分析 / 构建 | PASS | P15 组件+集成 18 通过；9 文件回归 75 通过；HUD/MaterialGlass 6 文件 124 通过；analyze 19 条既有 info/warning、0 error；release 2593 构建成功 |
-| I 真机证据 | PARTIAL | 内屏 Discover/FAB/搜索栏/径向菜单/Detail/真实视频/Search；外屏 Search/Discover/FAB；200% 字号；分屏与部分无障碍项未测 |
+| I 真机证据 | PARTIAL | 内屏 Discover/FAB/搜索栏/径向菜单/Detail/真实视频/Search；外屏 Search/Discover/FAB；200% 字号；玻璃关闭回退；分屏与部分无障碍项未测 |
 | J 交付文档 | PASS | 本报告、许可审查、`docs/evidence/p15/` 日志与截图 |
 | K P9 保护 | PASS | P9 27 文件 SHA 全部匹配（P9_MATCH=27，P9_DIFF=0）；P9/P10 WIP 保留且未暂存 |
 
@@ -86,7 +86,7 @@
 | 外屏 Search / Discover / FAB 菜单 | PASS | `p15_final_outer_search.png`、`p15_final_outer_discover.png`、`p15_final_outer_fab.png`；外屏自动切为底部横向 dock，三列网格与 FAB 无裁切 |
 | 200% 系统字号 Discover | PASS | `p15_final_font200_discover.png`（采样后已恢复 `font_scale=1.0`） |
 | 分屏 / 铰链态 | NOT TESTED | P15 未做分屏窗口与铰链/多窗口切换；P14-G 有既有自适应证据 |
-| 玻璃开关关闭 / 低端设备回退真机 | NOT TESTED（组件测试 PASS） | 组件测试覆盖 `forceFallback` 与 `LiquidGlassScope(enabled:false)` 实色回退；真机未切换设置 |
+| 玻璃开关关闭真机 / 低端设备回退 | PASS（关闭真机；低端设备未测） | Fold6 Theme Center：高质量→关闭→返回 Discover→重新打开 FAB 菜单→恢复高质量。截图 `p15_theme_off.png`（关闭勾选）、`p15_glassoff_discover.png`（dock/FAB 实色）、`p15_glassoff_fab.png`（菜单实色回退）、`p15_theme_restored.png`（高质量恢复）；低端 Android 硬件未覆盖，组件测试覆盖 `forceFallback` 与 `LiquidGlassScope(enabled:false)` |
 | TalkBack / 减少动效系统开关真机 | NOT TESTED（组件测试 PASS） | 语义 tap/selected、焦点、Reduce Motion 由 widget 测试覆盖 |
 | 性能 / 热 / 低刷新率采样 | PARTIAL | `dumpsys SurfaceFlinger --latency` 采到 Discover FAB 展开 spring 动画 122 帧 / 1.108s：呈现延迟 avg 16.04ms / max 21.70ms，相邻帧间隔 p50 8.33ms / max 41.66ms，1 次 >25ms（120Hz 面板）；长时热、低刷新率、连续滚动与视频播放帧率未采样。详见 `docs/evidence/p15/perf_summary.txt` 与 `perf_latency_fabopen2.txt`（`dumpsys gfxinfo` 对 Flutter 返回 0 帧，未采用） |
 
@@ -112,7 +112,7 @@
 3. **搜索页结果网格**：Discover 固定搜索态的结果网格只接 `onOpen`，没有 `onLongPress`；长按径向菜单只在 Discover 常态候选区与 TMDB 模块卡生效。
 4. **原生视频表面**：真实视频使用 Flutter `VideoPlayer` 纹理，不是原生 `SurfaceView/TextureView`；玻璃在 Flutter 合成层叠加，不改变 Media3 解码路径。
 5. **P15 性能采样**：`dumpsys gfxinfo` 对本应用 Flutter 渲染返回 0 帧，未作为结论；已补采 `dumpsys SurfaceFlinger --latency`（Discover FAB 展开 spring 动画，122 帧 / 1.108s，120Hz 面板）：呈现延迟 avg 16.04ms / max 21.70ms，相邻帧间隔 p50 8.33ms / max 41.66ms，1 次 >25ms。该单次观测为 PARTIAL，不覆盖长时热、低刷新率、连续滚动与视频播放帧率；见 `docs/evidence/p15/perf_summary.txt`。
-6. **TrueTalkBack / Reduce Motion / 分屏**：由 widget 测试覆盖逻辑，未在全系统开关状态下做 P15 真机验收；标记 NOT TESTED。
+6. **TrueTalkBack / Reduce Motion / 分屏 / 低端设备**：由 widget 测试覆盖逻辑，未在全系统开关状态或低端 Android 硬件上做 P15 真机验收；标记 NOT TESTED。玻璃关闭回退已在 Fold6 真机验证（见 §3）。
 7. **`navigation_dock.dart` 既有 WIP**：本次没有修改/暂存其 WIP diff；仍在工作区保留。
 
 ## 6. UI 评审自评（`MAZHA_UI_REVIEW_CHECKLIST.md`）
@@ -123,7 +123,7 @@
 | 信息层级 | 2/2 | 玻璃只用于固定/悬浮层，滚动列表保持普通表面；搜索栏固定后不再随内容滚走 |
 | 组件语义 | 2/2 | IconButton/FAB/selection/径向菜单使用按钮语义与状态，无 chip 当按钮新增 |
 | Token 纪律 | 2/2 | 新几何/时长/尺寸登记于 `MAZHA_DESIGN_TOKENS.md` §10.2 与 D-20；动效使用 `AppMotion`/`ExpressiveSpringProfile` |
-| 自适应 | 1/2 | 内屏/外屏/200% 已验证；分屏、铰链、玻璃关闭设备态未测 |
+| 自适应 | 1/2 | 内屏/外屏/200% 与玻璃关闭回退已验证；分屏、铰链未测 |
 | 状态与反馈 | 2/2 | 按下/选中/禁用/展开/收起/焦点/减少动效均有实现；FAB 隐藏项不可点不可读 |
 | 无障碍 | 1/2 | 48dp、语义标签、200% 字号组件与内屏实测通过；TalkBack/减少动效系统开关真机未测 |
 | Expressive 克制 | 2/2 | 弹簧/按压 morph 解释状态变化；未给普通内容加装饰性循环动画 |

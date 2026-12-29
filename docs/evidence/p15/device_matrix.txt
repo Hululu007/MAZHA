@@ -6,3 +6,4 @@ versionCode=4593
 adb_install=versionCode=4593
 font_scale=2.0 tested then restored to 1.0
 player=real Bilibili video (Doraemon), frames visible, watermark visible
+glass=Theme Center high -> off (solid fallback in Discover/dock/FAB menu) -> high restored; low-end device not tested

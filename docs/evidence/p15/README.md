@@ -12,6 +12,7 @@ P15 目标：MaterialGlass 组件生产化与 Discover / Details / Search 页面
 | APK | build 2593，19,816,059 bytes，SHA-256 `66A03FB2BE92F029D84D9028BAA7220B7164996725E1E65F657AFB89F9A08F63` |
 | 安装版本 | `versionCode=4593`，`minSdk=24`，`targetSdk=37` |
 | 字号测试 | 系统 `font_scale=2.0` 截图后已恢复 `1.0`（`device_matrix.txt`） |
+| 玻璃开关测试 | Theme Center：高质量 → 关闭（实色回退截图）→ 高质量恢复（2026-12-29 14:09–14:10，`device_matrix.txt`） |
 | 工具路径 | `D:\dev\flutter\bin\flutter.bat`、`D:\dev\android-sdk\platform-tools\adb.exe` |
 
 ## 2. 端侧截图（全部位于本目录）
@@ -32,6 +33,10 @@ P15 目标：MaterialGlass 组件生产化与 Discover / Details / Search 页面
 | `p15_final_outer_discover.png` | 外屏 Discover | 三列模块网格、底部横向 dock、FAB 位于 dock 上方 |
 | `p15_final_outer_fab.png` | 外屏 FAB 展开 | 菜单 3 项完整显示、无裁切 |
 | `p15_final_font200_discover.png` | 内屏 200% 字号 Discover | 标题/标签/排版放大，scope chips 与 FAB 可用，无崩溃 |
+| `p15_theme_off.png` | Theme Center「液态玻璃」选择关闭 | 关闭项蓝色勾选，证明玻璃开关真实切换 |
+| `p15_glassoff_discover.png` | 玻璃关闭后的 Discover（内屏） | 右侧 dock 与底部 FAB 回退为实色表面，卡片/继续观看布局不变 |
+| `p15_glassoff_fab.png` | 玻璃关闭后的 FAB 快捷菜单 | 3 项胶囊为实色回退表面，菜单可展开、无裁切 |
+| `p15_theme_restored.png` | 验收结束后恢复「高质量」 | 高质量项重新勾选，未把设备留在关闭态 |
 
 ## 3. 日志证据
 
@@ -59,10 +64,11 @@ P15 目标：MaterialGlass 组件生产化与 Discover / Details / Search 页面
 7. 点击模块卡进入详情；点击「播放」进入真实播放，控制条约 2 秒自动隐藏。
 8. 外屏：`cmd device_state state 0`；Search/Discover/FAB 截图；恢复 `cmd device_state state 3`。
 9. 200% 字号：`settings put system font_scale 2.0` → 重启应用 → Discover 截图 → `settings put system font_scale 1.0` 恢复。
+10. 玻璃关闭回退：我的 → 右上外观图标（约 device 1755,181）→ Theme Center「液态玻璃」→ 关闭（预览约 x233,y773 → device 约 363,1204）→ 返回 Discover 截图 → 点 FAB (1502,2018) 截图菜单 → 重开应用回 Theme Center 点「高质量」（device 约 1494,1204）并截图恢复确认。
 
 ## 5. 未覆盖 / NOT TESTED
 
 - 分屏窗口、铰链/多窗口切换。
-- 玻璃开关关闭、低端设备回退真机切换（组件测试覆盖 fallback）。
+- 低端/旧版 Android 硬件设备的真实性能与回退（Fold6 上玻璃关闭→实色→恢复已按 §2/§4 验证；组件测试覆盖 `forceFallback`/`LiquidGlassScope(enabled:false)`）。
 - TalkBack 系统开关、减少动效系统开关（widget 测试覆盖语义/Reduce Motion）。
 - 低刷新率/长时热/视频播放帧率/连续滚动性能未采样；仅补充了单次 Discover FAB 展开动画的 SurfaceFlinger 帧采样（见 `perf_summary.txt`，PARTIAL）。`dumpsys gfxinfo com.m3catvod` 对 Flutter 返回 `Total frames rendered: 0`，未采用为性能结论。
