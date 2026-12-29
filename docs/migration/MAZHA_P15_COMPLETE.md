@@ -88,7 +88,7 @@
 | 分屏 / 铰链态 | NOT TESTED | P15 未做分屏窗口与铰链/多窗口切换；P14-G 有既有自适应证据 |
 | 玻璃开关关闭 / 低端设备回退真机 | NOT TESTED（组件测试 PASS） | 组件测试覆盖 `forceFallback` 与 `LiquidGlassScope(enabled:false)` 实色回退；真机未切换设置 |
 | TalkBack / 减少动效系统开关真机 | NOT TESTED（组件测试 PASS） | 语义 tap/selected、焦点、Reduce Motion 由 widget 测试覆盖 |
-| 性能 / 热 / 低刷新率采样 | NOT TESTED | `dumpsys gfxinfo com.m3catvod` 对 Flutter 返回 0 帧，未作为性能结论；P14 有既有播放性能证据 |
+| 性能 / 热 / 低刷新率采样 | PARTIAL | `dumpsys SurfaceFlinger --latency` 采到 Discover FAB 展开 spring 动画 122 帧 / 1.108s：呈现延迟 avg 16.04ms / max 21.70ms，相邻帧间隔 p50 8.33ms / max 41.66ms，1 次 >25ms（120Hz 面板）；长时热、低刷新率、连续滚动与视频播放帧率未采样。详见 `docs/evidence/p15/perf_summary.txt` 与 `perf_latency_fabopen2.txt`（`dumpsys gfxinfo` 对 Flutter 返回 0 帧，未采用） |
 
 验证说明：
 - Fold6 内屏上通过 `adb shell input swipe` 对 Discover `CustomScrollView` 的触摸竖向滚动未生效（同一页面 `uiautomator dump` 标记 root/scroll 为 scrollable；`input keyevent 20/19` DPAD 可正常滚动并定位模块区）。这可能是 adb 手势注入/手势竞技场与嵌套横向 `ContinueWatchingRail` 的组合，不据此判定应用滚动缺陷；报告中仅把 DPAD 导航作为验收手段并如实记录。
@@ -111,7 +111,7 @@
 2. **候选区请求异常**：设备网络环境下候选区 TMDB 请求失败（重试仍失败）；TMDB 模块卡正常；径向菜单在此候选区空态下无卡片可长按，已用模块卡验证。
 3. **搜索页结果网格**：Discover 固定搜索态的结果网格只接 `onOpen`，没有 `onLongPress`；长按径向菜单只在 Discover 常态候选区与 TMDB 模块卡生效。
 4. **原生视频表面**：真实视频使用 Flutter `VideoPlayer` 纹理，不是原生 `SurfaceView/TextureView`；玻璃在 Flutter 合成层叠加，不改变 Media3 解码路径。
-5. **P15 性能采样**：未取得可用的 gfxinfo/刷新率数据；长时热与低刷新率性能沿用 P14 证据并标记 NOT TESTED。
+5. **P15 性能采样**：`dumpsys gfxinfo` 对本应用 Flutter 渲染返回 0 帧，未作为结论；已补采 `dumpsys SurfaceFlinger --latency`（Discover FAB 展开 spring 动画，122 帧 / 1.108s，120Hz 面板）：呈现延迟 avg 16.04ms / max 21.70ms，相邻帧间隔 p50 8.33ms / max 41.66ms，1 次 >25ms。该单次观测为 PARTIAL，不覆盖长时热、低刷新率、连续滚动与视频播放帧率；见 `docs/evidence/p15/perf_summary.txt`。
 6. **TrueTalkBack / Reduce Motion / 分屏**：由 widget 测试覆盖逻辑，未在全系统开关状态下做 P15 真机验收；标记 NOT TESTED。
 7. **`navigation_dock.dart` 既有 WIP**：本次没有修改/暂存其 WIP diff；仍在工作区保留。
 

@@ -1,0 +1,27 @@
+MAZHA P15 — Fold6 Discover FAB 展开帧采样（补充观测，非完整性能基准）
+
+设备: Samsung SM-W9025 (Fold6), Android 15, 内屏 1856x2160 px / 707.0x822.9 dp, 420dpi
+日期: 2026-12-29
+采样层: SurfaceView[com.m3catvod/com.m3catvod.MainActivity]@0(BLAST)#34546
+采样方式:
+  1) adb shell am force-stop com.m3catvod; am start -n com.m3catvod/.MainActivity
+  2) 点击 dock 发现进入 Discover
+  3) adb shell dumpsys SurfaceFlinger --latency-clear '<layer>'
+  4) adb shell input tap 1502 2018  (Discover FAB，展开三项快捷菜单)
+  5) 等待 900 ms，读取 adb shell dumpsys SurfaceFlinger --latency '<layer>'
+统计口径: 忽略 desired/actual 为 0 或 INT64_MAX 的未提交行；仅统计 desired>0 且 actual>=desired 的有效行。
+原始数据: perf_latency_fabopen2.txt（SurfaceFlinger 原始输出，首行 8333333 ns = 120Hz 采样周期）
+
+结果:
+  有效帧: 122
+  采样跨度: 1.108 s（含最后一个周期）
+  有效帧渲染节奏: 约 110.1 fps（120Hz 面板采样，动画期间并非每一帧都请求）
+  相邻实际呈现帧间隔: avg 9.09 ms / min 8.33 ms / max 41.66 ms
+  相邻间隔 >16.7 ms: 1 次；>25 ms: 1 次；>50 ms: 0 次
+  desired→actual 呈现延迟: avg 16.04 ms / min 8.76 ms / max 21.70 ms
+
+解读与限制:
+  - 仅代表一次 Discover FAB 展开 spring 动画（约 1.1 s、122 帧）的 SurfaceFlinger 观测；
+  - 观察到 1 次 41.66 ms（约 5 个 120Hz 周期）的帧提交间隙，可能来自点击注入或首帧调度；
+  - 不覆盖长时视频、热稳定、低端设备、分屏/铰链、多窗口与连续滚动；
+  - dumpsys gfxinfo 对 Flutter View 返回 Total frames rendered: 0，因此未用于本次结论。

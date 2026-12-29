@@ -46,6 +46,7 @@ P15 目标：MaterialGlass 组件生产化与 Discover / Details / Search 页面
 | `build_2593.log` / `build_2593.status.txt` | release arm64 构建日志与 APK 元数据/SHA-256 |
 | `p9_sha256_p15_now.txt` / `.status.txt` | P9 27 文件 SHA 对比：P9_MATCH=27，P9_DIFF=0 |
 | `device_matrix.txt` | 设备、版本、字号恢复与播放摘要 |
+| `perf_summary.txt` / `perf_latency_fabopen2.txt` | SurfaceFlinger 补充采样：Discover FAB 展开动画 122 帧 / 1.108s，呈现延迟 avg 16.04ms、max 21.70ms，帧间隔 p50 8.33ms、max 41.66ms；仅单次动画观测 |
 
 ## 4. 真机操作记录（复现要点）
 
@@ -64,4 +65,4 @@ P15 目标：MaterialGlass 组件生产化与 Discover / Details / Search 页面
 - 分屏窗口、铰链/多窗口切换。
 - 玻璃开关关闭、低端设备回退真机切换（组件测试覆盖 fallback）。
 - TalkBack 系统开关、减少动效系统开关（widget 测试覆盖语义/Reduce Motion）。
-- 低刷新率/长时热/帧率性能采样（`dumpsys gfxinfo com.m3catvod` 对 Flutter 返回 `Total frames rendered: 0`，未采用为性能结论）。
+- 低刷新率/长时热/视频播放帧率/连续滚动性能未采样；仅补充了单次 Discover FAB 展开动画的 SurfaceFlinger 帧采样（见 `perf_summary.txt`，PARTIAL）。`dumpsys gfxinfo com.m3catvod` 对 Flutter 返回 `Total frames rendered: 0`，未采用为性能结论。
